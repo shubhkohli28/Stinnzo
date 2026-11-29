@@ -1,0 +1,27 @@
+STINNZO EXPERIENCE
+Offline exhibition showroom
+
+1. Extract this entire ZIP to a folder on the podium computer.
+2. Open STINNZO-Experience.html with a recent version of Chrome or Edge.
+3. Tap the fullscreen control in the upper right. Tap Experiences to switch studios.
+4. Leave the screen idle for three minutes to return to the welcome screen.
+
+Demo walkthrough
+Open Build My Android. Select a motherboard, inspect the board, select a
+heatsink finish, then tap Explode. In Review, save or export the build.
+Open Experience Android to try navigation, audio, cameras and projection.
+In Build My Box, choose Assistant and describe a finish or apply a preset.
+
+The standalone HTML includes all graphics, code and styling. No external
+connection, package installation or API key is required. Enquiries, the saved
+build and box design use this browser's device storage. Use a regular browser
+profile and keep the same filename and location between demonstrations.
+Actual touch response, fullscreen support and audio depend on the podium.
+
+Developer source
+The source/ directory contains the editable HTML, JavaScript and CSS.
+Open source/index.html directly, or serve the directory on localhost.
+model.js builds the hardware geometry. hardware.js holds the demo catalogue,
+configuration rules and comparison. sim.js implements the simulated applications.
+box.js implements box construction, panel graphics and local design prompting.
+main.js handles kiosk navigation, idle reset and demo enquiries.

@@ -1,0 +1,94 @@
+.mdl-stage {
+  --mdl-y: -13deg;
+  --mdl-x: 4deg;
+  --mdl-metal: #82877e;
+  --mdl-round: 3.3%;
+  --mdl-zoom: 1;
+  --mdl-size: 1;
+  --mdl-chroma: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  position: relative;
+  container-type: size;
+  isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
+  color-scheme: dark;
+}
+.mdl-stage *, .mdl-stage *::before, .mdl-stage *::after { box-sizing: border-box; }
+.mdl-interactive { cursor: grab; touch-action: none; }
+.mdl-drag { cursor: grabbing; }
+.mdl-float {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  perspective: 1050px;
+  perspective-origin: 52% 45%;
+  z-index: 1;
+  pointer-events: none;
+}
+.mdl-rotor {
+  position: relative;
+  width: min(82cqw, 134cqh);
+  aspect-ratio: 1.71;
+  transform-style: preserve-3d;
+  transform: scale(calc(var(--mdl-size) * var(--mdl-zoom))) rotateX(var(--mdl-x)) rotateY(var(--mdl-y)) rotateZ(-2deg);
+  transition: transform 860ms cubic-bezier(.21,.72,.2,1);
+}
+.mdl-hero .mdl-rotor { width: min(86cqw, 137cqh); }
+.mdl-body {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+.mdl-hero .mdl-body { animation: mdl-settle 1.7s cubic-bezier(.17,.7,.22,1) both, mdl-float 9s ease-in-out 1.7s infinite; }
+.mdl-drag .mdl-body { animation-play-state: paused; }
+.mdl-drag .mdl-rotor { transition: none; }
+.mdl-ply {
+  position: absolute;
+  border-radius: var(--mdl-round) / calc(1.71 * var(--mdl-round));
+  transform-style: preserve-3d;
+  transition: transform 900ms cubic-bezier(.22,.75,.21,1), opacity 650ms, border-radius 350ms;
+}
+.mdl-ply svg { width: 100%; height: 100%; display: block; border-radius: inherit; }
+.mdl-frame {
+  inset: 0; background: linear-gradient(120deg,#ecede4 0%,var(--mdl-metal) 12%,#363936 35%,#151614 68%,#d2d2c8 93%,var(--mdl-metal));
+  box-shadow: inset 0 0 0 1px #b6b8ac,inset 0 0 0 3px #454843, 1px 2px 0 #61635b,2px 3px 0 #232723,3px 4px 0 #61635d,4px 5px 0 #222522;
+  transform: translateZ(0);
+}
+.mdl-frame::before { content: ''; position: absolute; inset: .6%; border-radius: inherit; background: linear-gradient(125deg,#232623,#090a09 47%,#171915); box-shadow: inset 0 0 2px #aaaa9b; }
+.mdl-lcd {
+  inset: 3.5% 2.3% 6.8%;
+  transform: translateZ(2px);
+  border-radius: 1.25% / 2.2%;
+  background: #10160f;
+  backface-visibility: hidden;
+}
+.mdl-lcd svg { filter:saturate(var(--mdl-chroma)); }
+.mdl-glass {
+  inset: .55%;
+  transform: translateZ(3px);
+  background: linear-gradient(119deg,rgba(219,225,206,.07),transparent 23%,transparent 68%,rgba(228,236,219,.025) 86%,transparent);
+  border: 1px solid rgba(230,232,216,.13);
+  backface-visibility: hidden;
+}
+.mdl-glass span {
+  position:absolute; left:0; right:0; bottom:1.55%; color:#b8bbb0; text-align:center; font: italic 800 clamp(5px,1.13cqw,13px)/1 Arial,sans-serif; letter-spacing:.23em;
+  text-transform: uppercase;
+}
+.mdl-lens { position:absolute; width: .6%; aspect-ratio:1; top:1%; left:50%; border-radius:50%; background:radial-gradient(circle at 40% 38%,#7b9688,#26302b 32%,#080a09 65%); }
+.mdl-board { inset: 18% 13% 16%; background:#31523d; border:1px solid #978959; border-radius:2%; transform:translateZ(-8px); }
+.mdl-housing { inset: 11% 9% 12%; background:linear-gradient(110deg,#242724,#515750 50%,#171a18); transform:translateZ(-12px); box-shadow:2px 3px 0 #22241e,4px 5px 0 #42463f,6px 7px 0 #222521,8px 9px 0 #333832; }
+.mdl-rear { inset: 14% 10% 15%; transform: translateZ(-23px) rotateY(180deg); border-radius:2%; backface-visibility: hidden; background:#434941; border:1px solid #92998c; }
+.mdl-separated .mdl-glass { transform: translateZ(min(14cqw,95px)); background:linear-gradient(115deg,#d8f4cc32,#c1cbcc05 50%,#ecffed17); border-color:#bdc1ab77; }
+.mdl-separated .mdl-lcd { transform:translateZ(min(8cqw,60px)); }
+.mdl-separated .mdl-board { transform: translateZ(max(-7cqw,-65px)); }
+.mdl-separated .mdl-housing { transform: translateZ(max(-16cqw,-140px)); }
+.mdl-separated .mdl-rear { transform:translateZ(max(-12cqw,-106px)) rotateY(180deg); backface-visibility: visible; }
+.mdl-inside .mdl-lcd, .mdl-inside .mdl-glass, .mdl-inside .mdl-frame { opacity:.12; }
+.mdl-ground { position:absolute; z-index:0; pointer-events:none; left:14%; right:8%; height:13%; top:79%; background:radial-gradient(ellipse,#020402a3,transparent 69%); transform:rotate(-4deg); filter:blur(5px); }
+@keyframes mdl-settle { from { transform:translate3d(0,5%,0) rotateX(8deg) rotateY(-13deg); } to { transform:none; } }
+@keyframes mdl-float { 0%,100% { transform:translateY(0) rotateY(0); } 50% { transform:translateY(-1.6%) rotateY(3deg); } }
+@media (prefers-reduced-motion:reduce) { .mdl-hero .mdl-body {animation:none;} .mdl-ply,.mdl-rotor {transition:none;} }
