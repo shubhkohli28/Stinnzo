@@ -10,9 +10,9 @@ const studios = [
   { id: 'oem', name: 'OEM & ODM Studio', type: 'PRIVATE LABEL', text: 'Develop an illustrative system for your brand.' },
 ];
 const products = [
-  { name: 'Diamond', label: '01 / THE DETAIL', image: '/diamond.webp', description: 'A study in form and finish.' },
-  { name: 'X80', label: '02 / THE DISPLAY', image: '/x80.webp', description: 'A wider view of what’s possible.' },
-  { name: 'TS7', label: '03 / THE ENGINEERING', image: '/ts7.webp', description: 'A closer look behind the screen.' },
+  { name: 'Diamond', label: '01 / THE DETAIL', image: '/collection/diamond.webp', description: 'A study in form and finish.' },
+  { name: 'X80', label: '02 / THE DISPLAY', image: '/collection/x80.webp', description: 'A wider view of what’s possible.' },
+  { name: 'TS7', label: '03 / THE ENGINEERING', image: '/collection/ts7.webp', description: 'A closer look behind the screen.' },
 ];
 function Mark() { return <span className="mark" aria-hidden="true"><svg viewBox="0 0 38 30"><path d="M12 2h25l-5 7H18l-2 3H4zm-8 12h22l-5 6H0zm19-2h11L22 28H1l5-7h11z"/></svg></span> }
 export default function Home() { return <>
