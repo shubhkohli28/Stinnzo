@@ -16,8 +16,11 @@ page=re.sub(r'<link rel="stylesheet" href="([^"]+)">',lambda m:'<style>\n'+(base
 page=re.sub(r'<script src="([^"]+)"></script>',lambda m:'<script>\n'+(base/m[1]).read_text()+'\n</script>',page)
 for image in images:
     page=page.replace("url('art/"+image.name+"')","url('data:image/webp;base64,"+b64encode(image.read_bytes()).decode()+"')")
+standalone=out/'STINNZO-Experience.html'
+standalone.write_text(page)
+copyfile(standalone,base.parent/'STINNZO-Experience.html')
 with ZipFile(out/'STINNZO-Showroom.zip','w',ZIP_DEFLATED) as archive:
-    archive.writestr('STINNZO-Experience.html',page)
+    archive.write(out/'STINNZO-Experience.html','STINNZO-Experience.html')
     archive.write(base/'START-HERE.txt','START-HERE.txt')
     for image in images: archive.write(image,'source/art/'+image.name)
     for file in assets: archive.write(file,'source/'+file.name)
