@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description: 'Explore six interactive STINNZO concept experiences: product gallery, hardware configuration, software simulation, comparison, packaging and OEM/ODM planning.',
 };
 
-export default async function StudiosPage({ searchParams }: { searchParams: Promise<{ studio?: string }> }) {
-  const { studio } = await searchParams;
-  return <StudioShell initialStudio={studio ?? 'explore'} />;
+export default async function StudiosPage({ searchParams }: { searchParams: Promise<{ studio?: string; concept?: string }> }) {
+  const { studio, concept } = await searchParams;
+  return <StudioShell initialStudio={studio ?? 'explore'} initialConcept={concept ?? ''} />;
 }
