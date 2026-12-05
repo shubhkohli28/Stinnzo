@@ -18,7 +18,7 @@ function BrandMark() {
   return <span className="mark" aria-hidden="true"><svg viewBox="0 0 38 30"><path d="M12 2h25l-5 7H18l-2 3H4zm-8 12h22l-5 6H0zm19-2h11L22 28H1l5-7h11z" /></svg></span>;
 }
 
-export default function StudioShell({ initialStudio }: { initialStudio: string }) {
+export default function StudioShell({ initialStudio, initialConcept }: { initialStudio: string; initialConcept: string }) {
   const first = studios.find((studio) => studio.id === initialStudio)?.id ?? 'explore';
   const [active, setActive] = useState<StudioId>(first);
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -34,15 +34,21 @@ export default function StudioShell({ initialStudio }: { initialStudio: string }
       const studio = studios.find((item) => item.id === data.route);
       if (!studio) return;
       setActive(studio.id);
-      window.history.replaceState(null, '', `/studios?studio=${studio.id}`);
+      updateAddress(studio.id);
     }
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
+  function updateAddress(id: StudioId) {
+    const params = new URLSearchParams({ studio: id });
+    if (id === 'build' && initialConcept === 'x80') params.set('concept', 'x80');
+    window.history.replaceState(null, '', `/studios?${params.toString()}`);
+  }
+
   function selectStudio(id: StudioId) {
     setActive(id);
-    window.history.replaceState(null, '', `/studios?studio=${id}`);
+    updateAddress(id);
     const child = frameRef.current?.contentWindow;
     if (child) child.location.hash = id;
   }
@@ -89,7 +95,7 @@ export default function StudioShell({ initialStudio }: { initialStudio: string }
           <iframe
             ref={frameRef}
             className={styles.frame}
-            src={`/STINNZO-Experience.html?embed=1#${first}`}
+            src={`/STINNZO-Experience.html?embed=1${initialConcept === 'x80' ? '&concept=x80' : ''}#${first}`}
             onLoad={() => {
               const child = frameRef.current?.contentWindow;
               if (child && child.location.hash.slice(1) !== activeRef.current) child.location.hash = activeRef.current;
