@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import CabinStudio from './cabin-studio';
 import styles from './studios.module.css';
 
 const studios = [
   { id: 'explore', number: '01', title: 'Explore Androids', category: 'Model gallery', description: 'Browse sample infotainment systems and concept directions.' },
   { id: 'build', number: '02', title: 'Build My Android', category: 'Hardware configurator', description: 'Choose components and inspect your system as you build.' },
-  { id: 'sim', number: '03', title: 'Experience Android', category: 'Software simulator', description: 'Try the interface in a working, interactive simulator.' },
+  { id: 'sim', number: '03', title: 'Experience Android', category: 'Cabin & software', description: 'Explore the 3D cabin and try the Android interface.' },
   { id: 'compare', number: '04', title: 'Compare Technology', category: 'Technical comparison', description: 'Compare up to four systems side by side.' },
   { id: 'box', number: '05', title: 'Build My Box', category: 'Packaging studio', description: 'Design a branded retail package and explore its panels.' },
   { id: 'oem', number: '06', title: 'OEM & ODM Studio', category: 'Private label', description: 'Shape a starting brief for a branded system.' },
@@ -21,7 +22,10 @@ function BrandMark() {
 export default function StudioShell({ initialStudio, initialConcept }: { initialStudio: string; initialConcept: string }) {
   const first = studios.find((studio) => studio.id === initialStudio)?.id ?? 'explore';
   const [active, setActive] = useState<StudioId>(first);
+  const [androidMode, setAndroidMode] = useState<'cabin' | 'software'>('cabin');
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const cabinRef = useRef<HTMLDivElement>(null);
+  const showCabin = active === 'sim' && androidMode === 'cabin';
   const activeRef = useRef<StudioId>(first);
   activeRef.current = active;
 
@@ -54,10 +58,9 @@ export default function StudioShell({ initialStudio, initialConcept }: { initial
   }
 
   function enterFullscreen() {
-    const frame = frameRef.current;
-    if (!frame) return;
+    const experience = showCabin ? cabinRef.current : frameRef.current;
     if (document.fullscreenElement) void document.exitFullscreen();
-    else void frame.requestFullscreen?.();
+    else void experience?.requestFullscreen?.();
   }
 
   const selected = studios.find((studio) => studio.id === active)!;
@@ -89,12 +92,24 @@ export default function StudioShell({ initialStudio, initialConcept }: { initial
 
         <section className={styles.workspace} aria-label={selected.title}>
           <div className={styles.workspaceTop}>
-            <div><span>NOW EXPLORING / {selected.number}</span><strong>{selected.category}</strong></div>
+            <div><span>NOW EXPLORING / {selected.number}</span><strong>{active === 'sim' ? (showCabin ? '3D cabin' : 'Software simulator') : selected.category}</strong></div>
             <button type="button" onClick={enterFullscreen}>Expand experience ↗</button>
           </div>
+          {active === 'sim' && (
+            <div className={styles.androidModes} role="group" aria-label="Experience Android mode">
+              <button type="button" aria-pressed={showCabin} onClick={() => setAndroidMode('cabin')}>3D cabin</button>
+              <button type="button" aria-pressed={!showCabin} onClick={() => setAndroidMode('software')}>Software simulator</button>
+            </div>
+          )}
+          {showCabin && (
+            <div className={styles.cabinViewport} ref={cabinRef}>
+              <CabinStudio />
+            </div>
+          )}
           <iframe
             ref={frameRef}
             className={styles.frame}
+            hidden={showCabin}
             src={`/STINNZO-Experience.html?embed=1${initialConcept === 'x80' ? '&concept=x80' : ''}#${first}`}
             onLoad={() => {
               const child = frameRef.current?.contentWindow;
