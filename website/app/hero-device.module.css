@@ -153,6 +153,7 @@
   background: #111410;
   color: #f4f4ec;
   cursor: pointer;
+  touch-action: manipulation;
 }
 .views button:hover { border-color: var(--lime); }
 @media (max-width: 800px) {

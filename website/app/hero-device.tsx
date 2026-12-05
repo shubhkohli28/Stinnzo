@@ -78,6 +78,10 @@ export default function HeroDevice() {
     if (model.current) delete model.current.dataset.dragging;
   }
 
+  function selectTouchView(event: PointerEvent<HTMLButtonElement>, target: Pose) {
+    if (event.pointerType === 'touch') showView(target);
+  }
+
   function rotateWithKeys(event: KeyboardEvent<HTMLDivElement>) {
     const offsets: Record<string, [number, number]> = {
       ArrowLeft: [-15, 0], ArrowRight: [15, 0], ArrowUp: [0, 10], ArrowDown: [0, -10],
@@ -122,8 +126,8 @@ export default function HeroDevice() {
       <div className={styles.controls}>
         <span id="x80-rotation-help">Drag or use arrow keys to rotate</span>
         <div className={styles.views}>
-          <button type="button" onClick={() => showView(front)}>Front</button>
-          <button type="button" onClick={() => showView(rear)}>Rear</button>
+          <button type="button" onPointerUp={(event) => selectTouchView(event, front)} onClick={() => showView(front)}>Front</button>
+          <button type="button" onPointerUp={(event) => selectTouchView(event, rear)} onClick={() => showView(rear)}>Rear</button>
         </div>
       </div>
     </div>
