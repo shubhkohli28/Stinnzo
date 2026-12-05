@@ -22,15 +22,15 @@
   .hero-image .image-label small { display: none; }
 }
 
-/* Keep the card label and badge in place while the image zooms. */
+/* Let the artwork extend above its card without moving the caption. */
 .product-card { position: relative; }
 .product-card-link { position: relative; }
-.product-image { overflow: hidden; }
 .product-image-art {
   position: absolute;
   inset: 0;
   background: center / cover no-repeat;
-  transition: transform .36s cubic-bezier(.2,.75,.25,1), filter .25s ease;
+  transform-origin: center bottom;
+  transition: transform .32s cubic-bezier(.2,.75,.25,1), box-shadow .32s ease;
 }
 .product-card-link:focus-visible,
 .product-card-link:active {
@@ -38,30 +38,19 @@
   outline-offset: 4px;
   z-index: 1;
 }
-.product-card-link:focus-visible .product-image-art { filter: brightness(1.09); }
-.product-card-link:focus-visible .product-info,
-.product-card-link:active .product-info { border-color: var(--lime); }
+.product-card-link:focus-visible .product-info h3,
+.product-card-link:active .product-info h3 { color: var(--lime); }
 
 @media (hover: hover) and (pointer: fine) {
-  .product-card-link:hover {
-    z-index: 1;
-    outline: 1px solid var(--lime);
-    outline-offset: 4px;
-    transform: translateY(-6px);
-    box-shadow: 0 16px 30px -16px #000c;
-  }
-  .product-card-link:hover:focus-visible { outline-width: 2px; }
+  .product-card-link:hover { z-index: 1; }
   .product-card-link:hover .product-image-art {
-    transform: scale(1.065);
-    filter: brightness(1.09);
+    transform: scale(1.022);
+    box-shadow: 0 8px 18px #0005;
   }
-  .product-card-link:hover .product-info { border-color: var(--lime); }
-  .product-card-link:hover .product-number { transform: translate(3px,-3px); }
+  .product-card-link:hover .product-info h3 { color: var(--lime); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .product-card-link, .product-image-art { transition: none; }
-  .product-card-link:hover,
-  .product-card-link:hover .product-image-art,
-  .product-card-link:hover .product-number { transform: none; }
+  .product-image-art { transition: none; }
+  .product-card-link:hover .product-image-art { transform: none; }
 }
