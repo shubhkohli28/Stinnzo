@@ -1,0 +1,38 @@
+name: Website build
+
+on:
+  push:
+    branches:
+      - codex/integrated-showroom-studios
+  pull_request:
+    branches:
+      - landing-page-preview
+    paths:
+      - "website/**"
+      - ".github/workflows/website-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Next.js website
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Build website
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
