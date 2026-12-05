@@ -27,6 +27,7 @@
 .product-card-link { position: relative; }
 .product-image-art {
   position: absolute;
+  pointer-events: none;
   inset: 0;
   background: center / cover no-repeat;
   transform-origin: center bottom;
@@ -41,16 +42,15 @@
 .product-card-link:focus-visible .product-info h3,
 .product-card-link:active .product-info h3 { color: var(--lime); }
 
-@media (hover: hover) and (pointer: fine) {
+@media (any-hover: hover), (any-pointer: fine) {
   .product-card-link:hover { z-index: 1; }
   .product-card-link:hover .product-image-art {
-    transform: scale(1.022);
-    box-shadow: 0 8px 18px #0005;
+    transform: scale(1.032);
+    box-shadow: 0 12px 24px #0006;
   }
   .product-card-link:hover .product-info h3 { color: var(--lime); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .product-image-art { transition: none; }
-  .product-card-link:hover .product-image-art { transform: none; }
 }
