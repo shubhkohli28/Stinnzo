@@ -14,3 +14,10 @@
 /* Integrated showroom directory */
 .studios{background:#e9e8df;color:#171a16;padding:100px 7% 110px}.studio-heading{display:flex;justify-content:space-between;align-items:end;gap:30px;margin-bottom:42px}.studio-heading h2{font-size:clamp(50px,6vw,88px);margin:25px 0 0}.studio-heading>p{max-width:330px;color:#62695c;line-height:1.7;font-size:14px}.studio-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.studio-card{min-height:190px;padding:22px;background:#f5f5ef;border:1px solid #c8c9be;color:#171a16;transition:transform .2s,border-color .2s,background .2s}.studio-card:hover{transform:translateY(-3px);border-color:#718746;background:#fff}.studio-number{font:10px 'Courier New',monospace;letter-spacing:.08em;color:#65705d}.studio-card h3{display:flex;justify-content:space-between;align-items:center;font:600 23px Manrope,Arial,sans-serif;letter-spacing:-.05em;margin:24px 0 7px}.studio-card h3 span{color:#718746}.studio-card p{font-size:12px;color:#687064;margin:0 0 18px}.studio-card>b{font:700 10px Arial,sans-serif;color:#566b34}.concept-actions{display:flex;flex-wrap:wrap;gap:10px}.concept-secondary{border:1px solid #5c6654;color:#f4f4ec}.concept-secondary:hover{background:#2a3224}
 @media(max-width:800px){.studios{padding:75px 6%}.studio-heading{align-items:start;flex-direction:column;gap:12px}.studio-grid{grid-template-columns:repeat(2,1fr)}}@media(max-width:540px){.studio-grid{grid-template-columns:1fr}.studio-card{min-height:160px}}
+
+@media (max-width: 800px) {
+  .hero-image { height: clamp(340px, 80vw, 570px); }
+  .hero-image .image-label { top: 16px; bottom: auto; right: 6%; gap: 2px; }
+  .hero-image .image-label strong { font-size: 23px; }
+  .hero-image .image-label small { display: none; }
+}

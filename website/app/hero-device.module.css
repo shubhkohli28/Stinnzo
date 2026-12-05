@@ -156,7 +156,7 @@
 }
 .views button:hover { border-color: var(--lime); }
 @media (max-width: 800px) {
-  .orbit { inset: 0 2% 19%; }
-  .controls { bottom: 5%; right: 32%; }
+  .orbit { inset: 13% 2% 21%; }
+  .controls { bottom: 5%; right: 5%; justify-content: space-between; }
 }
 @media (prefers-reduced-motion: reduce) { .device { transition: none; } }
