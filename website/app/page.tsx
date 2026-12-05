@@ -4,7 +4,7 @@ import HeroDevice from './hero-device';
 const studios = [
   { id: 'explore', name: 'Explore Androids', type: 'MODEL GALLERY', text: 'Browse sample infotainment systems.' },
   { id: 'build', name: 'Build My Android', type: 'HARDWARE CONFIGURATOR', text: 'Choose the components in your system.' },
-  { id: 'sim', name: 'Experience Android', type: '3D CABIN & SIMULATOR', text: 'Explore a 3D cabin and try the Android interface.' },
+  { id: 'sim', name: 'Experience Android', type: '3D CABIN & SIMULATOR', text: 'Get in the driver’s seat and try the in-dash Android display.' },
   { id: 'compare', name: 'Compare Technology', type: 'TECHNICAL COMPARISON', text: 'Inspect up to four systems side by side.' },
   { id: 'box', name: 'Build My Box', type: 'PACKAGING STUDIO', text: 'Design a signature retail package.' },
   { id: 'oem', name: 'OEM & ODM Studio', type: 'PRIVATE LABEL', text: 'Develop an illustrative system for your brand.' },

@@ -8,6 +8,7 @@ export default function CabinStudio() {
   const status = useRef<HTMLParagraphElement>(null);
   const view = useRef<HTMLSelectElement>(null);
   const model = useRef<HTMLSelectElement>(null);
+  const feedback = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     const elements = {
@@ -15,6 +16,7 @@ export default function CabinStudio() {
       status: status.current!,
       view: view.current!,
       model: model.current!,
+      feedback: feedback.current!,
     };
     let cancelled = false;
     let dispose: (() => void) | undefined;
@@ -38,7 +40,8 @@ export default function CabinStudio() {
       <div className={styles.cabinStage} ref={stage}>
         <p className={styles.cabinStatus} ref={status} role="status">Loading the 3D cabin…</p>
       </div>
-      <p className={styles.cabinHelp}>Drag to look around. Inside, drag the steering wheel or focus the viewer and use the arrow keys. Select a front door, seat, or gear selector to move it.</p>
+      <p className={styles.cabinHelp} id="cabin-instructions">Tap the Android screen to open an app. Choose Android display in the view menu for a closer look. With the viewer focused, use 1–4 for screen controls, Esc for Home, or the arrow keys to steer.</p>
+      <span ref={feedback} role="status" className={styles.cabinFeedback} />
     </div>
   );
 }

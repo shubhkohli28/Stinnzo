@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-export function mountCabin({ stage, status, view, model }) {
+export function mountCabin({ stage, status, view, model, feedback }) {
   const controller = new AbortController();
   const { signal } = controller;
   const cleanup = [];
@@ -15,7 +15,7 @@ export function mountCabin({ stage, status, view, model }) {
     for (const release of cleanup.reverse()) release();
   };
 
-  start(stage, status, view, model, signal, cleanup).catch(error => {
+  start(stage, status, view, model, feedback, signal, cleanup).catch(error => {
     if (signal.aborted) return;
     dispose();
     status.hidden = false;
@@ -39,15 +39,14 @@ function disposeScene(scene) {
   for (const resource of resources) resource.dispose();
 }
 
-async function start(stage, status, view, model, signal, cleanup) {
+async function start(stage, status, view, model, feedback, signal, cleanup) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.13;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.domElement.tabIndex = 0;
-  renderer.domElement.setAttribute('aria-label', 'Interactive 3D cabin. Use left and right arrow keys to steer.');
+  renderer.domElement.setAttribute('aria-label', 'Interactive cabin and Android display');
+  renderer.domElement.setAttribute('aria-describedby', 'cabin-instructions');
   stage.prepend(renderer.domElement);
   cleanup.push(() => {
     renderer.setAnimationLoop(null);
@@ -57,7 +56,6 @@ async function start(stage, status, view, model, signal, cleanup) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xa9b4be);
-  scene.fog = new THREE.Fog(scene.background, 10, 29);
   const room = new RoomEnvironment();
   const pmrem = new THREE.PMREMGenerator(renderer);
   const environment = pmrem.fromScene(room, 0.04);
@@ -69,11 +67,6 @@ async function start(stage, status, view, model, signal, cleanup) {
 
   const daylight = new THREE.DirectionalLight(0xe9f1ff, 1.8);
   daylight.position.set(-3.6, 7.5, -4.6);
-  daylight.castShadow = true;
-  daylight.shadow.mapSize.set(1024,1024);
-  Object.assign(daylight.shadow.camera,{left:-4.1,right:4.1,bottom:-4.1,top:4.1,near:.1,far:17});
-  daylight.shadow.normalBias=.018;
-  daylight.shadow.bias=-.00016;
   scene.add(daylight);
   const bounce = new THREE.HemisphereLight(0xe9f0f1, 0x343b39,.76);
   scene.add(bounce);
@@ -83,9 +76,9 @@ async function start(stage, status, view, model, signal, cleanup) {
   cleanup.push(() => orbit.dispose());
   orbit.enableDamping = true;
   orbit.dampingFactor = .09;
-  orbit.minDistance = .20;
-  orbit.maxDistance = 18;
-  orbit.maxPolarAngle = Math.PI * .91;
+  orbit.enableZoom = false;
+  orbit.enablePan = false;
+  orbit.rotateSpeed = .4;
 
   let needsRender = true;
   let viewFov = camera.fov;
@@ -118,73 +111,39 @@ async function start(stage, status, view, model, signal, cleanup) {
     return;
   }
   scene.add(cabin.scene);
-  const windowMaterials = new Set();
   cabin.scene.traverse(object => {
-    if (!object.isMesh) return;
-    const glazing = object.material?.name === 'Glazed cabin';
-    if (glazing) {
+    if (object.material?.name === 'Glazed cabin') {
       object.material.envMapIntensity = 1.65;
-      windowMaterials.add(object.material);
+      object.material.opacity = .24;
     }
-    object.castShadow = !glazing;
-    object.receiveShadow = !glazing;
   });
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(150, 150),
-    new THREE.MeshStandardMaterial({ color: 0x75828e, roughness: 1 })
+  const { screen, android } = installDisplays(
+    cabin.scene, model, () => { needsRender = true; },
+    message => { feedback.textContent = message; }, signal,
   );
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -.010;
-  floor.receiveShadow = true;
-  scene.add(floor);
-  const shadowCanvas = document.createElement('canvas');
-  shadowCanvas.width = shadowCanvas.height = 256;
-  const ctx = shadowCanvas.getContext('2d');
-  const shadowFill = ctx.createRadialGradient(128,128,16,128,128,128);
-  shadowFill.addColorStop(0,'rgba(20,27,29,.55)');
-  shadowFill.addColorStop(1,'rgba(20,27,29,0)');
-  ctx.fillStyle = shadowFill;
-  ctx.fillRect(0,0,256,256);
-  const shadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.8,6.6),
-    new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(shadowCanvas),transparent:true,depthWrite:false})
-  );
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = -.005;
-  scene.add(shadow);
-  installDisplays(cabin.scene, model, () => { needsRender = true; }, signal);
 
   const presets = {
+    cam_driver_eye: ['Driver seat', [.45,1.124,.23], [.18,.84,-.84], 55],
     cam_wide_dashboard: ['Dashboard', [0,1.11,.58], [0,.75,-.76], 55],
-    cam_driver_eye: ['Inside · Driver seat', [.45,1.124,.135], [.28,.81,-.84], 57],
-    cam_angled_passenger: ['Inside · Passenger seat', [-.43,1.11,.19], [-.21,.80,-.79], 54],
-    cam_screen_closeup: ['Android display', [-.08,1.00,-.28], [0,.89,-.60], 46],
+    cam_angled_passenger: ['Passenger seat', [-.43,1.11,.19], [-.21,.80,-.79], 54],
+    cam_screen_closeup: ['Android display', [0,.98,-.12], [0,.89,-.60], 45],
     cam_center_console: ['Center console', [-.20,1.02,.18], [0,.55,-.33], 50],
   };
   view.replaceChildren();
-  view.add(new Option('Exterior · Orbit the car', 'exterior'));
   for (const [name, [label]] of Object.entries(presets)) view.add(new Option(label, name));
 
   function chooseView() {
-    const outside = view.value === 'exterior';
     orbit.enableDamping = false;
     orbit.update();
-    orbit.minDistance = outside ? 3.1 : .20;
-    orbit.maxDistance = outside ? 18 : 2.0;
-    orbit.maxPolarAngle = outside ? Math.PI * .49 : Math.PI * .91;
-    floor.visible = shadow.visible = outside;
-    daylight.castShadow = outside;
-    for (const material of windowMaterials) material.opacity = outside ? .64 : .24;
-    if (outside) {
-      camera.position.set(3.53, 1.52, -5.08);
-      orbit.target.set(0, .69, 0);
-      viewFov = 37;
-    } else {
-      const [,eye,target,fov] = presets[view.value];
-      camera.position.set(...eye);
-      orbit.target.set(...target);
-      viewFov = fov;
-    }
+    const [,eye,target,fov] = presets[view.value];
+    camera.position.set(...eye);
+    orbit.target.set(...target);
+    const angle = new THREE.Spherical().setFromVector3(camera.position.clone().sub(orbit.target));
+    orbit.minAzimuthAngle = angle.theta - .22;
+    orbit.maxAzimuthAngle = angle.theta + .22;
+    orbit.minPolarAngle = Math.max(.1, angle.phi - .18);
+    orbit.maxPolarAngle = Math.min(Math.PI - .1, angle.phi + .18);
+    viewFov = fov;
     orbit.enableDamping = true;
     fitView();
     orbit.update();
@@ -244,8 +203,9 @@ async function start(stage, status, view, model, signal, cleanup) {
     ray.setFromCamera(pointer, camera);
     const hit = ray.intersectObject(cabin.scene, true).find(({object}) =>
       object.isMesh && !/windows|d_glass|glazed/.test(object.material?.name?.toLowerCase() ?? ''));
+    if (hit?.object === screen) return { screenAction: android.actionAt(hit.uv) };
     for (let object = hit?.object; object; object = object.parent) {
-      if (object === wheel && view.value !== 'exterior') return wheel;
+      if (object === wheel) return wheel;
       if (toggles.has(object)) return object;
     }
     return null;
@@ -255,7 +215,17 @@ async function start(stage, status, view, model, signal, cleanup) {
     if (event.button !== 0 || drag) return;
     const part = pointAt(event);
     if (part !== wheel) {
-      pressedPart = toggles.has(part) ? { part, id: event.pointerId, x: event.clientX, y: event.clientY } : null;
+      pressedPart = null;
+      const screenAction = part?.screenAction;
+      if (screenAction) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        canvas.focus({ preventScroll: true });
+        canvas.setPointerCapture(event.pointerId);
+      }
+      if (screenAction || toggles.has(part)) {
+        pressedPart = { part, screenAction, id: event.pointerId, x: event.clientX, y: event.clientY };
+      }
       return;
     }
     pressedPart = null;
@@ -281,8 +251,10 @@ async function start(stage, status, view, model, signal, cleanup) {
       if (event.pointerType === 'mouse' && performance.now() - lastPick > 85) {
         lastPick = performance.now();
         const part = pointAt(event);
-        canvas.style.cursor = part === wheel ? 'grab' : toggles.has(part) ? 'pointer' : '';
-        canvas.title = part === wheel ? 'Drag to steer' : toggles.get(part)?.label ?? '';
+        const screenAction = part?.screenAction;
+        android.hover(screenAction?.id ?? '');
+        canvas.style.cursor = part === wheel ? 'grab' : screenAction || toggles.has(part) ? 'pointer' : '';
+        canvas.title = part === wheel ? 'Drag to steer' : (screenAction?.title ?? toggles.get(part)?.label ?? '');
       }
       return;
     }
@@ -298,7 +270,10 @@ async function start(stage, status, view, model, signal, cleanup) {
     if (pressedPart?.id === event.pointerId) {
       const start = pressedPart;
       pressedPart = null;
-      if (event.type === 'pointerup' && Math.hypot(event.clientX-start.x,event.clientY-start.y)<7) {
+      const isTap = event.type === 'pointerup' && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 9;
+      if (start.screenAction) {
+        if (isTap && pointAt(event)?.screenAction?.id === start.screenAction.id) android.activate(start.screenAction.id);
+      } else if (isTap) {
         const part = toggles.get(start.part);
         part.target = 1 - part.target;
       }
@@ -311,9 +286,15 @@ async function start(stage, status, view, model, signal, cleanup) {
   }
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(event, finishDrag, { signal });
 
+  canvas.addEventListener('pointerleave', () => android.hover(''), { signal });
+
   canvas.addEventListener('keydown', event => {
+    if (android.key(event.key)) {
+      event.preventDefault();
+      return;
+    }
     const direction = { ArrowLeft: 1, ArrowRight: -1 }[event.key];
-    if (!direction || view.value === 'exterior') return;
+    if (!direction) return;
     event.preventDefault();
     steer(steering + direction * 8);
   }, { signal });

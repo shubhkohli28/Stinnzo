@@ -1,3 +1,4 @@
+import { createAndroidScreen } from './cabin-android.js';
 import { CanvasTexture, Color, SRGBColorSpace } from 'three';
 
 export const products = {
@@ -38,27 +39,6 @@ function label(ctx, value, x, y, font, color) {
   ctx.fillText(value, x, y);
 }
 
-function paintLauncher(surface, profile) {
-  background(surface, profile);
-  const { context: ctx, width, height } = surface;
-  label(ctx, '09:41', 34, 44, '600 25px system-ui', '#fff');
-  label(ctx, profile.name.toUpperCase(), width - 215, 44, '600 25px system-ui', profile.tint);
-  label(ctx, 'Home', 34, 130, '600 51px system-ui', '#fff');
-  const gap = 14;
-  const tileWidth = (width - 68 - gap * (profile.tiles.length - 1)) / profile.tiles.length;
-  for (const [index, title] of profile.tiles.entries()) {
-    const x = 34 + index * (tileWidth + gap);
-    ctx.beginPath();
-    ctx.roundRect(x, 163, tileWidth, 167, 14);
-    ctx.fillStyle = '#ffffff11';
-    ctx.fill();
-    label(ctx, String(index + 1).padStart(2, '0'), x + 18, 213, '600 29px system-ui', profile.tint);
-    label(ctx, title, x + 18, 293, '600 25px system-ui', '#edf1f5');
-  }
-  label(ctx, 'STINNZO', 34, height - 24, '600 18px system-ui', '#a5adb9');
-  surface.texture.needsUpdate = true;
-}
-
 function paintCluster(surface, profile) {
   background(surface, profile);
   const { context: ctx, width, height } = surface;
@@ -78,11 +58,11 @@ function paintCluster(surface, profile) {
   surface.texture.needsUpdate = true;
 }
 
-export function installDisplays(scene, select, requestRender, signal) {
+export function installDisplays(scene, select, requestRender, announce, signal) {
   const screen = scene.getObjectByName('infotainment_screen');
   const cluster = scene.getObjectByName('instrument_cluster');
   const frame = scene.getObjectByName('screen_bezel');
-  const launcher = createSurface(screen, 960, 400);
+  const android = createAndroidScreen(createSurface(screen, 960, 400), requestRender, announce);
   const instruments = createSurface(cluster, 720, 300);
   frame.material = frame.material.clone();
   const faceScale = screen.scale.clone(), frameScale = frame.scale.clone();
@@ -91,7 +71,7 @@ export function installDisplays(scene, select, requestRender, signal) {
   for (const [key, profile] of Object.entries(products)) select.add(new Option(profile.name, key));
   function showProduct() {
     const profile = products[select.value];
-    paintLauncher(launcher, profile);
+    android.setProfile(profile);
     paintCluster(instruments, profile);
     // Both parts share the same center so the fitted screen stays inside its bezel.
     screen.scale.set(faceScale.x * profile.width, faceScale.y * profile.height, faceScale.z);
@@ -104,4 +84,5 @@ export function installDisplays(scene, select, requestRender, signal) {
   select.addEventListener('change', showProduct, { signal });
   showProduct();
   select.disabled = false;
+  return { screen, android };
 }

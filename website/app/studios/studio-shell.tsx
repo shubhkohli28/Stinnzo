@@ -37,6 +37,7 @@ export default function StudioShell({ initialStudio, initialConcept }: { initial
       if (data?.type !== 'stinnzo-studio-route') return;
       const studio = studios.find((item) => item.id === data.route);
       if (!studio) return;
+      if (studio.id === 'sim' && activeRef.current !== 'sim') setAndroidMode('cabin');
       setActive(studio.id);
       updateAddress(studio.id);
     }
@@ -51,6 +52,7 @@ export default function StudioShell({ initialStudio, initialConcept }: { initial
   }
 
   function selectStudio(id: StudioId) {
+    if (id === 'sim') setAndroidMode('cabin');
     setActive(id);
     updateAddress(id);
     const child = frameRef.current?.contentWindow;
