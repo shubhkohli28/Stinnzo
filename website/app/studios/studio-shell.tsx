@@ -76,7 +76,7 @@ export default function StudioShell({ initialStudio }: { initialStudio: string }
         <nav className={styles.studioNav} aria-label="Choose a showroom experience">
           {studios.map((studio) => (
             <button key={studio.id} type="button" onClick={() => selectStudio(studio.id)} aria-pressed={active === studio.id}>
-              <span>{studio.number}</span>{studio.title}<b aria-hidden="true">↗</b>
+              <span className={styles.studioNumber}>{studio.number}</span><span className={styles.studioTitle}>{studio.title}</span><b aria-hidden="true">↗</b>
             </button>
           ))}
         </nav>
