@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Reveal from './reveal';
 import HeroDevice from './hero-device';
 
@@ -22,7 +23,38 @@ export default function Home() { return <>
     <div className="ticker"><span>AN EXPERIENCE IN MOTION</span><span>✳</span><span>CONCEPTS FOR THE ROAD AHEAD</span><span>✳</span><span>EXPLORE THE POSSIBILITIES</span><span>✳</span></div>
     <section className="story reveal" id="story"><div className="section-index"><span>01 / THE IDEA</span><span>THE SPACE IN BETWEEN</span></div><div className="story-main"><div className="eyebrow dark"><i/> A DIFFERENT POINT OF VIEW</div><h2>More than a screen.<br/><em>A part of the journey.</em></h2><div className="story-bottom"><p>The dashboard is where technology meets the everyday. Explore a concept showroom that brings that experience into focus.</p><a className="circle-arrow" href="#products" aria-label="Explore the product concepts">↗</a></div></div></section>
     <section className="products reveal" id="products"><div className="products-heading"><div><div className="eyebrow"><i/> THE CONCEPT COLLECTION</div><h2>Meet the<br/><em>possibilities.</em></h2></div><p>Three perspectives. One place to explore.<br/><span>Concept renders · Illustrative demo content</span></p></div><div className="product-grid">{products.map(p=><article className="product-card" key={p.name}><a className="product-card-link" href={p.name === "X80" ? "/products/x80" : `/showroom/${p.name.toLowerCase()}`} aria-label={`Explore ${p.name} concept`}><div className="product-image"><span className="product-image-art" style={{backgroundImage:`url(${p.image})`}} aria-hidden="true"/><span className="card-label">{p.label}</span><span className="card-badge">CONCEPT</span></div><div className="product-info"><div><h3>{p.name}</h3><p>{p.description}</p></div><span className="product-number" aria-hidden="true">↗</span></div><span className="card-action">Explore {p.name} concept <span aria-hidden="true">↗</span></span></a></article>)}</div></section>
-    <section className="studios reveal" id="studios"><div className="studio-heading"><div><div className="eyebrow dark"><i/> SIX INTERACTIVE STUDIOS</div><h2>Choose your<br/><em>experience.</em></h2></div><p>Move from first impressions to detailed choices with six working concept tools.</p></div><div className="studio-grid">{studios.map((s,i)=><a className="studio-card" key={s.id} href={`/studios?studio=${s.id}`}><span className="studio-number">0{i+1} / {s.type}</span><h3>{s.name}<span>↗</span></h3><p>{s.text}</p><b>Open studio</b></a>)}</div></section>
+    <section className="studios reveal" id="studios" aria-labelledby="studios-title">
+      <div className="studio-heading">
+        <div>
+          <div className="eyebrow dark"><i/> SIX INTERACTIVE STUDIOS</div>
+          <h2 id="studios-title">Choose your<br/><em>experience.</em></h2>
+        </div>
+        <p>Move from first impressions to detailed choices with six working concept tools.</p>
+      </div>
+      <div className="studio-grid">
+        {studios.map(studio => (
+          <a className="studio-card" key={studio.id} href={`/studios?studio=${studio.id}`} aria-labelledby={`studio-${studio.id}`}>
+            <div className="studio-art">
+              <Image
+                src={`/experiences/${studio.id}.webp`}
+                alt=""
+                width={1200}
+                height={600}
+                sizes="(max-width: 540px) 88vw, (max-width: 800px) 44vw, 29vw"
+              />
+            </div>
+            <div className="studio-card-copy">
+              <span className="studio-category">{studio.type}</span>
+              <div className="studio-card-title">
+                <h3 id={`studio-${studio.id}`}>{studio.name}</h3>
+                <span className="studio-card-arrow" aria-hidden="true" />
+              </div>
+              <p>{studio.text}</p>
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
     <section className="closing reveal" id="experiences"><div><div className="eyebrow dark"><i/> THE SHOWROOM</div><h2>See the bigger<br/><em>picture.</em></h2></div><div className="closing-copy"><p>From the screen to the details behind it, this is a first look at the Stinnzo experience.</p><a className="button dark-button" href="/studios">Explore all six studios <span>↗</span></a><small>Product discovery, system building, simulation, comparison, packaging and OEM/ODM tools are ready to explore.</small></div></section>
   </main><footer><a className="brand" href="#top"><Mark/><span>STINNZO</span></a><span>AN AUTOMOTIVE EXPERIENCE CONCEPT</span><a href="#top">BACK TO TOP ↑</a><small>Concept imagery and illustrative demo content.</small></footer>
 </> }
