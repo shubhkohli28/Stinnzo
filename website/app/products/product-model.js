@@ -136,18 +136,48 @@ function display(group, id, materials, texture) {
   }
   for (let i = -8; i <= 8; i++) box(group, alloy, [.058,h*.41,.19], [i*.15,h*.17,-.84]);
   rearConnectors(group, materials, false);
+  const screenMaterial = new THREE.MeshBasicMaterial({ map: texture, toneMapped: false });
+  mountDisplayFace(group, id, { steel, glass }, screenMaterial, screenGeometry(sw,sh,sc,config.corners));
+}
+
+function interactiveGlass(width, height, corner) {
+  const geometry = new THREE.ShapeGeometry(shapeFor(width, height, corner));
+  const positions = geometry.attributes.position;
+  const uv = geometry.attributes.uv;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, .5 + positions.getX(i) / width, .5 - positions.getY(i) / height);
+  }
+  return geometry;
+}
+
+function mountDisplayFace(group, id, { steel, glass }, material, geometry) {
+  const config = displays[id];
+  const [w,h] = config.size;
   const rim = plate(w,h,config.cut,.145,id === 'diamond' ? .07 : .042,steel);
   rim.position.z = -.11;
   group.add(rim);
   const face = plate(w-.16,h-.17,config.cut*.85,.028,.015,glass);
   face.position.z = .080;
   group.add(face);
-  const screen = new THREE.Mesh(screenGeometry(sw,sh,sc,config.corners), new THREE.MeshBasicMaterial({
-    map: texture, toneMapped: false,
-  }));
+  const screen = new THREE.Mesh(geometry, material);
   screen.position.set(0,.052,.126);
   group.add(screen);
   wordmark(group,0,-h/2+.137,.132,.65);
+  return screen;
+}
+
+export function buildCabinDisplay(id, material) {
+  const config = displays[id];
+  const [w, h] = config.size;
+  const model = new THREE.Group();
+  const metal = new THREE.MeshStandardMaterial({color:id === 'diamond' ? 0xb8b4ae : 0x62686b, metalness:.87, roughness:.21});
+  const glass = new THREE.MeshStandardMaterial({color:0x0d1011, metalness:.38, roughness:.21});
+  const housing = new THREE.MeshStandardMaterial({color:id === 'ts7' ? 0x552321 : 0x24292c, metalness:.51, roughness:.34});
+  const shell = plate(w-.14,h-.17,config.cut,.35,.048,housing);
+  shell.position.z = -.43;
+  model.add(shell);
+  const screen = mountDisplayFace(model, id, {steel:metal, glass}, material, interactiveGlass(...config.face));
+  return { model, screen };
 }
 
 function redModule(group, materials) {

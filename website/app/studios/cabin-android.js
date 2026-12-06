@@ -14,8 +14,9 @@ const icons = {
   Camera: 'M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
 };
 
-export function createAndroidScreen(surface, invalidate, announce, onControlsChange) {
+export function createAndroidScreen(surface, invalidate, announce, onControlsChange, signal) {
   const { context: ctx, texture } = surface;
+  const wallpapers = new Map();
   let profile;
   let page = 'Home';
   let buttons = [];
@@ -53,26 +54,40 @@ export function createAndroidScreen(surface, invalidate, announce, onControlsCha
     const width = (WIDTH - 64 - gap * (names.length - 1)) / names.length;
     names.forEach((name, index) => {
       const x = 32 + index * (width + gap);
-      const y = 145;
-      const height = 187;
+      const y = 237;
+      const height = 120;
       const isHovered = name === hovered;
       buttons.push({ id: name, title: name, x, y, width, height, action: () => { page = name; } });
-      box(x, y, width, height, isHovered ? profile.tint : '#1b2534', 19);
-      ctx.strokeStyle = isHovered ? profile.tint : '#3d4e65';
-      ctx.lineWidth = 2;
+      box(x, y, width, height, isHovered ? profile.tint : '#111718e8', 16);
+      ctx.strokeStyle = isHovered ? profile.tint : '#747c6d';
+      ctx.lineWidth = 1.5;
       ctx.stroke();
-      box(x + 18, y + 19, 61, 61, isHovered ? '#1a2636' : '#2c3b50', 14);
       const icon = mapApps.has(name) ? icons.map : mediaApps.has(name) ? icons.music : icons[name];
       ctx.save();
-      ctx.translate(x + 31, y + 32);
-      ctx.scale(1.45, 1.45);
-      ctx.lineWidth = 1.65;
+      ctx.translate(x + 16, y + 18);
+      ctx.scale(1.26, 1.26);
+      ctx.lineWidth = 1.8;
       ctx.lineCap = ctx.lineJoin = 'round';
-      ctx.strokeStyle = profile.tint;
+      ctx.strokeStyle = isHovered ? '#111923' : profile.tint;
       ctx.stroke(new Path2D(icon));
       ctx.restore();
-      text(name, x + 18, y + 141, 31, isHovered ? '#111923' : '#f5f8fc', 700);
+      text(name, x + 16, y + 91, 27, isHovered ? '#111923' : '#f5f8fc', 680);
     });
+  }
+
+  function drawWallpaper() {
+    const [source, ...crop] = profile.wallpaper;
+    const image = wallpapers.get(source);
+    if (!image?.naturalWidth) return;
+    ctx.globalAlpha = .8;
+    ctx.drawImage(image, ...crop, 0, 0, WIDTH, HEIGHT);
+    ctx.globalAlpha = 1;
+    const shade = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT);
+    shade.addColorStop(0, '#080c0ce8');
+    shade.addColorStop(.58, '#0c110b30');
+    shade.addColorStop(1, '#0b1012ac');
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
   }
 
   function line(points, width, color) {
@@ -136,19 +151,23 @@ export function createAndroidScreen(surface, invalidate, announce, onControlsCha
     gradient.addColorStop(1, '#080d13');
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
-    text('09:41', 32, 44, 29);
-    text(profile.name.toUpperCase(), 776, 44, 27, profile.tint, 700);
-    text(page, 32, 111, 52, '#f5f8fc', 700);
-    if (page !== 'Home') button('home', 'Home', 778, 64, 150, 54, () => { page = 'Home'; });
-    if (page === 'Home') tiles(profile.tiles);
-    else if (page === 'Apps') tiles(profile.tiles.filter(name => name !== 'Apps'));
-    else if (mapApps.has(page)) drawMap();
-    else if (mediaApps.has(page)) drawMedia();
-    else if (page === 'Phone') drawPhone();
-    else if (page === 'Drive') drawDrive();
-    else if (page === 'Camera') drawCamera();
-    line([[32, 351], [928, 351]], 1, '#718199');
-    text('STINNZO', 32, 381, 22, '#b9c9df', 700);
+    if (page === 'Home' || page === 'Apps') {
+      drawWallpaper();
+      text('STINNZO   /   ' + profile.name.toUpperCase(), 32, 44, 24, profile.tint, 690);
+      text(page === 'Home' ? '09:41' : page, 32, 172, 83, '#f5f8fc', 480);
+      if (page === 'Apps') button('home', 'Home', 778, 30, 150, 54, () => { page = 'Home'; });
+      tiles(page === 'Home' ? profile.tiles : profile.tiles.filter(name => name !== 'Apps'));
+    } else {
+      text('STINNZO   /   ' + profile.name.toUpperCase(), 32, 43, 23, profile.tint, 650);
+      text(page, 32, 111, 52, '#f5f8fc', 700);
+      button('home', 'Home', 778, 64, 150, 54, () => { page = 'Home'; });
+      if (mapApps.has(page)) drawMap();
+      else if (mediaApps.has(page)) drawMedia();
+      else if (page === 'Phone') drawPhone();
+      else if (page === 'Drive') drawDrive();
+      else if (page === 'Camera') drawCamera();
+    }
+    line([[433, 381], [527, 381]], 4, '#d8e4d7');
     texture.needsUpdate = true;
     invalidate();
   }
@@ -182,6 +201,13 @@ export function createAndroidScreen(surface, invalidate, announce, onControlsCha
   return {
     setProfile(next) {
       profile = next;
+      const [source] = next.wallpaper;
+      if (!wallpapers.has(source)) {
+        const image = new Image();
+        wallpapers.set(source, image);
+        image.addEventListener('load', draw, { signal, once: true });
+        image.src = source;
+      }
       page = 'Home';
       hovered = '';
       draw();

@@ -1,10 +1,11 @@
+import { buildCabinDisplay } from '../products/product-model.js';
 import { createAndroidScreen } from './cabin-android.js';
-import { CanvasTexture, Color, MeshBasicMaterial, SRGBColorSpace } from 'three';
+import { CanvasTexture, MeshBasicMaterial, SRGBColorSpace } from 'three';
 
-export const products = {
-  diamond: { name: 'Diamond', tint: '#eccc93', backdrop: '#211b17', frame: '#44392a', width: .88, height: 1.09, tiles: ['Navigation','Media','Phone'] },
-  x80: { name: 'X80', tint: '#a9d8ff', backdrop: '#101d2b', frame: '#1b2632', width: 1.06, height: 1, tiles: ['Maps','Music','Phone','Apps'] },
-  ts7: { name: 'TS7', tint: '#fa9184', backdrop: '#28171b', frame: '#3c2224', width: .92, height: .93, tiles: ['Drive','Audio','Camera'] },
+const products = {
+  diamond: { name: 'Diamond', tint: '#efd199', backdrop: '#261b13', wallpaper: ['/diamond.webp', 119, 259, 407, 234], tiles: ['Navigation','Media','Phone'] },
+  x80: { name: 'X80', tint: '#d6f884', backdrop: '#151c1b', wallpaper: ['/x80.webp', 104, 292, 451, 192], tiles: ['Maps','Music','Phone','Apps'] },
+  ts7: { name: 'TS7', tint: '#ff9b86', backdrop: '#281917', wallpaper: ['/x80.webp', 104, 292, 451, 192], tiles: ['Drive','Audio','Camera'] },
 };
 
 function createSurface(mesh, width, height, direct = false) {
@@ -68,24 +69,41 @@ function paintCluster(surface, profile) {
 }
 
 export function installDisplays(scene, select, requestRender, announce, onControlsChange, signal) {
-  const screen = scene.getObjectByName('infotainment_screen');
+  const originalScreen = scene.getObjectByName('infotainment_screen');
   const cluster = scene.getObjectByName('instrument_cluster');
-  const frame = scene.getObjectByName('screen_bezel');
-  const android = createAndroidScreen(createSurface(screen, 960, 400, true), requestRender, announce, onControlsChange);
+  const originalBezel = scene.getObjectByName('screen_bezel');
+  const anchor = originalScreen.parent;
+  const origin = originalScreen.position.clone();
+  originalScreen.removeFromParent();
+  originalBezel.removeFromParent();
+  const surface = createSurface(originalScreen, 960, 400, true);
+  const android = createAndroidScreen(surface, requestRender, announce, onControlsChange, signal);
   const instruments = createSurface(cluster, 720, 300);
-  frame.material = frame.material.clone();
-  const faceScale = screen.scale.clone(), frameScale = frame.scale.clone();
-
+  const variants = new Map();
+  const screens = new Set();
   select.replaceChildren();
-  for (const [key, profile] of Object.entries(products)) select.add(new Option(profile.name, key));
+
+  for (const [id, profile] of Object.entries(products)) {
+    const { model, screen } = buildCabinDisplay(id, originalScreen.material);
+    model.scale.setScalar(.100);
+    model.position.copy(origin);
+    model.position.y += .018;
+    model.position.z -= .003;
+    anchor.add(model);
+    variants.set(id, model);
+    screens.add(screen);
+    select.add(new Option(profile.name, id));
+  }
+
   function showProduct() {
     const profile = products[select.value];
+    for (const [id, model] of variants) {
+      model.visible = id === select.value;
+      // Raycaster layers keep hidden configurations out of the touchscreen hit test.
+      model.traverse(part => part.layers.set(model.visible ? 0 : 1));
+    }
     android.setProfile(profile);
     paintCluster(instruments, profile);
-    // Both parts share the same center so the fitted screen stays inside its bezel.
-    screen.scale.set(faceScale.x * profile.width, faceScale.y * profile.height, faceScale.z);
-    frame.scale.set(frameScale.x * profile.width, frameScale.y * profile.height, frameScale.z);
-    frame.material.color.copy(new Color(profile.frame));
     requestRender();
   }
   const fromURL = new URLSearchParams(location.search).get('model')?.toLowerCase();
@@ -93,5 +111,5 @@ export function installDisplays(scene, select, requestRender, announce, onContro
   select.addEventListener('change', showProduct, { signal });
   showProduct();
   select.disabled = false;
-  return { screen, android };
+  return { screens, android };
 }

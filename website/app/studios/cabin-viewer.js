@@ -155,7 +155,7 @@ async function start({ stage, status, view, model, feedback, onViewChange, onCon
     if (color) material.color.multiply(new THREE.Color(color));
     Object.assign(material, properties);
   });
-  const { screen, android } = installDisplays(
+  const { screens, android } = installDisplays(
     cabin.scene, model, () => { needsRender = true; },
     message => { feedback.textContent = message; }, onControlsChange, signal,
   );
@@ -164,7 +164,7 @@ async function start({ stage, status, view, model, feedback, onViewChange, onCon
     cam_driver_eye: ['Driver seat', [.32,1.075,.085], [.065,.863,-.64], 46],
     cam_wide_dashboard: ['Dashboard', [0,1.11,.58], [0,.75,-.76], 55],
     cam_angled_passenger: ['Passenger seat', [-.43,1.11,.19], [-.21,.80,-.79], 54],
-    cam_screen_closeup: ['Android display', [0,.935,-.235], [0,.894,-.60], 44],
+    cam_screen_closeup: ['Android display', [0,.949,-.216], [0,.905,-.60], 43],
     cam_center_console: ['Center console', [-.20,1.02,.18], [0,.55,-.33], 50],
   };
   view.replaceChildren();
@@ -245,7 +245,7 @@ async function start({ stage, status, view, model, feedback, onViewChange, onCon
     ray.setFromCamera(pointer, camera);
     const hit = ray.intersectObject(cabin.scene, true).find(({object}) =>
       object.isMesh && !/windows|d_glass|glazed/.test(object.material?.name?.toLowerCase() ?? ''));
-    if (hit?.object === screen) return { screenAction: android.actionAt(hit.uv) };
+    if (screens.has(hit?.object)) return { screenAction: android.actionAt(hit.uv) };
     for (let object = hit?.object; object; object = object.parent) {
       if (object === wheel) return wheel;
       if (toggles.has(object)) return object;
