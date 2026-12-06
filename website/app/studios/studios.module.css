@@ -140,3 +140,29 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.studioNav button, .androidModes button {
+  border-radius: 9px;
+}
+.studioNav button[aria-pressed='true'] {
+  border-color: #51644a;
+  background: linear-gradient(155deg, #2d3b2a, #192118 78%);
+  box-shadow: 0 7px 16px -9px #263523aa;
+}
+.studioNav button[aria-pressed='true'] b { color: var(--lime); }
+.studioNav button:focus-visible, .workspaceTop button:focus-visible {
+  outline: 2px solid #658840;
+  outline-offset: 3px;
+}
+.frame { border-radius: 14px; }
+.frame:fullscreen { border-radius: 0; }
+.cabinViewport { background: linear-gradient(153deg, #263126, #141a17 42%); }
+.cabinStage { border: 1px solid #536255; }
+.displayActions button[aria-pressed='true'] {
+  background: #34432e;
+  color: #e8facb;
+}
+@media (prefers-reduced-motion: reduce) {
+  .studioNav button { transition: none; }
+  .studioNav button:hover { transform: none; }
+}

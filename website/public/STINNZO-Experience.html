@@ -131,42 +131,42 @@ body.embed-mode{background:var(--paper)}body.embed-mode #top{display:none!import
     #111410;
 }
 .hw-explore .hw-stage .hw-caption { z-index: 3; }
-.mdl-collection .mdl-float { perspective: 760px; perspective-origin: 50% 45%; }
-.mdl-collection .mdl-rotor {
+.mdl-studio .mdl-float { perspective: 760px; perspective-origin: 50% 45%; }
+.mdl-studio .mdl-rotor {
   width: min(78cqw, 126cqh);
   --case-depth: clamp(22px, 9cqw, 58px);
   --case-front: calc(var(--case-depth) * -.12);
   --case-back: calc(var(--case-depth) * -.96);
   --case-middle: calc((var(--case-front) + var(--case-back)) / 2);
 }
-.mdl-collection .mdl-body { transform: rotateZ(2deg); }
-.mdl-collection .mdl-frame {
+.mdl-studio .mdl-body { transform: rotateZ(2deg); }
+.mdl-studio .mdl-frame {
   background: linear-gradient(133deg, #caccc5, #8e938d 16%, #444944 37%, #1e221f 73%, #a6ada3 95%, #7e847c);
   box-shadow: inset 0 0 0 1px #e0e4dc6e, 0 1px 1px #060807;
 }
-.mdl-collection .mdl-frame::before {
+.mdl-studio .mdl-frame::before {
   inset: 1%;
   background: linear-gradient(143deg, #2c312e 0%, #111413 24%, #101210 74%, #242925 100%);
   box-shadow: inset 0 0 0 1px #0a0c0a;
 }
-.mdl-collection .mdl-lcd { inset: 3.7% 2.7% 8.1%; }
-.mdl-collection .mdl-glass {
+.mdl-studio .mdl-lcd { inset: 3.7% 2.7% 8.1%; }
+.mdl-studio .mdl-glass {
   inset: 1.25%;
   border-color: #b7bfb536;
   background: linear-gradient(115deg, #e4ebec20 0%, #d1e1e007 25%, transparent 26% 73%, #a8b8b412 99%);
 }
-.mdl-collection .mdl-glass span {
+.mdl-studio .mdl-glass span {
   bottom: 1.85%;
   color: #d3d8d1;
   font-style: normal;
   font-weight: 600;
 }
-.mdl-collection .mdl-housing {
+.mdl-studio .mdl-housing {
   inset: 7% 2.2% 5%;
   transform: translateZ(var(--case-back));
   box-shadow: inset 0 0 0 1px #7e867d;
 }
-.mdl-collection .mdl-rear {
+.mdl-studio .mdl-rear {
   inset: 8% 2.6% 6%;
   transform: translateZ(calc(var(--case-back) - 1px)) rotateY(180deg);
 }
@@ -212,16 +212,16 @@ body.embed-mode{background:var(--paper)}body.embed-mode #top{display:none!import
   background: #131814;
   box-shadow: inset 1px 0 1px #000, 0 0 0 1px #aebba06b;
 }
-.mdl-collection.mdl-separated .mdl-case-wall { opacity: 0; }
-.mdl-collection.mdl-separated .mdl-housing { transform: translateZ(max(-16cqw,-140px)); }
-.mdl-collection.mdl-separated .mdl-rear { transform: translateZ(max(-12cqw,-106px)) rotateY(180deg); }
-.mdl-collection.mdl-separated:not(.mdl-inside) .mdl-rotor { width: min(60cqw, 103cqh); margin-right: 5%; }
-.mdl-collection.mdl-separated:not(.mdl-inside) .mdl-glass { transform: translate3d(-15%, 0, min(14cqw, 95px)); }
-.mdl-collection.mdl-separated:not(.mdl-inside) .mdl-lcd { transform: translate3d(-11%, 0, min(8cqw, 60px)); }
-.mdl-collection.mdl-separated:not(.mdl-inside) .mdl-board { transform: translate3d(18%, 0, max(-7cqw, -65px)); }
-.mdl-collection.mdl-separated:not(.mdl-inside) .mdl-housing { transform: translate3d(23%, 0, max(-16cqw, -140px)); }
-.mdl-collection.mdl-separated:not(.mdl-inside) .mdl-rear { transform: translate3d(23%, 0, max(-12cqw, -106px)) rotateY(180deg); }
-.mdl-collection .mdl-ground {
+.mdl-studio.mdl-separated .mdl-case-wall { opacity: 0; }
+.mdl-studio.mdl-separated .mdl-housing { transform: translateZ(max(-16cqw,-140px)); }
+.mdl-studio.mdl-separated .mdl-rear { transform: translateZ(max(-12cqw,-106px)) rotateY(180deg); }
+.mdl-studio.mdl-separated:not(.mdl-inside) .mdl-rotor { width: min(60cqw, 103cqh); margin-right: 5%; }
+.mdl-studio.mdl-separated:not(.mdl-inside) .mdl-glass { transform: translate3d(-15%, 0, min(14cqw, 95px)); }
+.mdl-studio.mdl-separated:not(.mdl-inside) .mdl-lcd { transform: translate3d(-11%, 0, min(8cqw, 60px)); }
+.mdl-studio.mdl-separated:not(.mdl-inside) .mdl-board { transform: translate3d(18%, 0, max(-7cqw, -65px)); }
+.mdl-studio.mdl-separated:not(.mdl-inside) .mdl-housing { transform: translate3d(23%, 0, max(-16cqw, -140px)); }
+.mdl-studio.mdl-separated:not(.mdl-inside) .mdl-rear { transform: translate3d(23%, 0, max(-12cqw, -106px)) rotateY(180deg); }
+.mdl-studio .mdl-ground {
   left: 17%;
   right: 13%;
   top: 75%;
@@ -463,6 +463,184 @@ body.embed-mode{background:var(--paper)}body.embed-mode #top{display:none!import
 @media(prefers-reduced-motion:reduce){.bx-object{transition:none}}
 .bx-features span{display:inline-flex;gap:.5cqw;align-items:center}.bx-features svg{width:2.6cqw;height:2.6cqw;flex:none}
 
+
+/* Shared showroom surfaces and product lighting. */
+:root {
+  --studio-paper: #e9e8df;
+  --studio-panel: #f7f7ef;
+  --studio-line: #c7cbbd;
+  --studio-accent: #d6f884;
+  --studio-shadow: 0 14px 34px -24px #17201870;
+  --studio-light: radial-gradient(ellipse at 45% 39%, #3b4039, #252a24 40%, transparent 74%), #111410;
+}
+.hw, .sx, .bx-studio { background: var(--studio-paper); }
+.hw-build {
+  --hw-ink: #1b2118;
+  --hw-muted: #586252;
+  --hw-rule: var(--studio-line);
+  --hw-panel: var(--studio-panel);
+  --hw-green: var(--studio-accent);
+}
+.hw-build .hw-heading .hw-kicker, .hw-build .hw-note { color: #48602e; }
+.hw :is(button, select, input):focus-visible, .oem :is(button, select, input, textarea):focus-visible {
+  outline: 2px solid #597d33;
+  outline-offset: 2px;
+}
+.hw-switch:focus-visible, .hw-toggle input:focus-visible + i { outline-color: #597d33; }
+.hw-pane, .bx-inspector, .oem #enquiry {
+  background: var(--studio-panel);
+  border-color: var(--studio-line);
+  border-radius: 14px;
+  box-shadow: var(--studio-shadow);
+}
+.hw-stage {
+  border-radius: 14px;
+  background: var(--studio-light);
+  box-shadow: var(--studio-shadow);
+}
+.hw-stage .hw-view, .hw-stage .hw-zoom {
+  background: #151a15ed;
+  border-color: #687160;
+  border-radius: 8px;
+}
+.hw-stage .hw-view button[aria-pressed=true] {
+  color: #192316;
+  background: var(--studio-accent);
+}
+.hw-families button, .hw-stepnav button, .hw-choices button { border-radius: 7px; }
+.hw-build .hw-stepnav button[aria-pressed=true] {
+  color: #f0f5e9;
+  background: #222a20;
+}
+.hw-build .hw-choices button[aria-pressed=true] {
+  background: #e4efce;
+  border-color: #798958;
+  color: #232a1c;
+}
+.hw .hw-primary { background: var(--studio-accent); }
+.hw .hw-primary:hover { background: #c6eb76; }
+.hw-model .mdl-studio .mdl-frame, .oem-device .mdl-studio .mdl-frame {
+  background: linear-gradient(133deg, #d5d9d1, var(--mdl-metal) 17%, #3b413c 39%, #171b18 73%, color-mix(in srgb, var(--mdl-metal), white 46%) 95%, var(--mdl-metal));
+}
+
+/* Keep the spec labels visible when comparing several families on a small screen. */
+.hw-compare .hw-tablewrap {
+  border: 1px solid var(--studio-line);
+  border-radius: 14px;
+  background: var(--studio-panel);
+  box-shadow: var(--studio-shadow);
+}
+.hw-compare thead th { background: #e0e5d8; }
+.hw-compare tbody tr:nth-child(even) { background: #eff1e7; }
+.hw-compare tbody tr:last-child > * { border-bottom: 0; }
+.hw-compare tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: #e9ecdf;
+  border-right: 1px solid var(--studio-line);
+}
+.hw-compare thead tr > :first-child { background: #dce2d2; }
+.hw-compare .hw-chip {
+  width: 57px;
+  height: 49px;
+  margin: 4px 0 14px 5px;
+  transform: rotate(-9deg) skewX(-5deg);
+  background:
+    repeating-linear-gradient(90deg, #c5a777 0 2px, transparent 2px 5px) top / 100% 6px no-repeat,
+    repeating-linear-gradient(90deg, #c5a777 0 2px, transparent 2px 5px) bottom / 100% 6px no-repeat,
+    linear-gradient(140deg, #b3b9ae, #535c52);
+  border-color: #5c6658;
+  box-shadow: 3px 4px 0 #6f796a, 5px 8px 9px #26362342;
+}
+.hw-compare .hw-chip i {
+  inset: 5px 7px;
+  border: 1px solid #7c8c77;
+  border-radius: 3px;
+  background: linear-gradient(141deg, #313933, #111814);
+  box-shadow: inset 1px 1px #85928755;
+}
+.hw-compare .hw-chip i::before { content: none; }
+
+/* Package stock, folds and a soft contact shadow. */
+.bx-stage {
+  border-color: #abb4a5;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at 42% 28%, #fcfbf3, #dce1d5 54%, #b8c1b3 100%);
+  box-shadow: var(--studio-shadow);
+}
+.bx-face {
+  border-color: #e7eddf52;
+  box-shadow: inset 0 0 0 1px #121b1a3d, inset -2px -2px 2px #181f1533;
+}
+.bx-face::after {
+  background:
+    repeating-linear-gradient(113deg, #e4efe412 0 1px, transparent 1px 4px),
+    linear-gradient(119deg, #fffff8a6, transparent 31%, #171b1a8a);
+}
+.bx-top {
+  background-image: linear-gradient(156deg, #fcfff25c, #303b2f30 75%);
+  box-shadow: inset 0 1px #f8fff6a8, inset 0 -3px #151d1855;
+}
+.bx-shadow {
+  width: 59%;
+  left: 23%;
+  bottom: 5%;
+  background: radial-gradient(ellipse, #202b238a, #29332a30 41%, transparent 72%);
+  filter: blur(9px);
+}
+.bx-tabs button[aria-pressed=true] { border-color: #648043; }
+.bx-studio :is(input, select, textarea) { border-radius: 7px; }
+.bx-views button { border-radius: 7px; }
+
+/* Simulator glass and controls. */
+.sx-device {
+  background: linear-gradient(142deg, #858b83, #343b33 14%, #0b100e 36% 83%, #536052 100%);
+  border-color: #869083;
+  box-shadow: 0 22px 46px -24px #18241bba, 0 3px 0 #303a31, inset 0 0 0 3px #232a25;
+}
+.sx-glass { border-color: #596458; }
+.sx-status { background: #121b16; }
+.sx-view { background: radial-gradient(ellipse at 93% 0%, #324a36 0, transparent 58%), #17231c; }
+.sx-media.sx-compact, .sx-grid .sx-appbutton {
+  background: linear-gradient(145deg, #314335, #202d24);
+  border-color: #536552;
+  box-shadow: inset 0 1px #cce0c41a;
+}
+.sx-cphome .sx-appbutton {
+  background: #25362b;
+  border: 1px solid #536552;
+}
+.sx-grid .sx-appbutton:hover, .sx-dock .sx-dockkey:hover { border-color: var(--studio-accent); }
+.sx-dock .sx-dockkey[aria-pressed=true] { border-color: #839975; color: var(--studio-accent); }
+
+/* Private-label hardware and form. */
+.oem-preview {
+  background: #171e17;
+  border-color: #3b483b;
+  border-radius: 14px;
+  box-shadow: var(--studio-shadow);
+}
+.oem-preview-head { color: #d1dfc8; }
+.oem-device { background: var(--studio-light); border-radius: 9px; }
+.oem-view-controls button {
+  background: #242e24;
+  border-color: #596758;
+  color: #f0f4eb;
+  font-size: 12px;
+  min-height: 36px;
+}
+.oem-view-controls button[aria-pressed=true] {
+  color: #172214;
+  background: var(--studio-accent);
+  border-color: var(--studio-accent);
+}
+.oem-config label { color: #d0dbce; }
+.oem-config input, .oem-config select { border-radius: 7px; }
+@media (max-width: 600px) {
+  .hw-compare th, .hw-compare td { min-width: 108px; padding: 13px 10px; }
+  .hw-compare thead th:first-child { min-width: 124px; }
+}
 </style></head><body><header id="top"></header><main id="main"></main><dialog id="menu"></dialog><div id="notice" role="status"></div><script>
 // Axonometric drawings share a single projection, material palette and light direction.
 window.studioDrawing = function(kind) {
@@ -584,16 +762,16 @@ window.studioDrawing = function(kind) {
     }
     return svg('<rect width="560" height="220" rx="8" fill="'+finish+'"/><rect x="21" y="15" width="516" height="134" rx="8" fill="#343a36"/>'+fins+ports+'<text x="525" y="206" fill="#e0e3d8" font-size="10" text-anchor="end" font-family="monospace">'+escape(c.processor||'STINNZO')+'   /   '+escape(c.ports||'I/O')+'</text>'+[[12,12],[548,12],[12,208],[548,208]].map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="5" fill="#222"/><path d="m'+(x-2)+' '+(y+2)+' 4 -4" stroke="#b8bbb1"/>').join(''),'0 0 560 220');
   }
-  function deviceHTML(c={}, collection=false) {
-    const chassis = collection ? '<div class="mdl-case-wall mdl-case-left"><i></i><i></i></div><div class="mdl-case-wall mdl-case-right"><i></i><i></i></div><div class="mdl-case-wall mdl-case-top"></div><div class="mdl-case-wall mdl-case-bottom"></div>' : '';
+  function deviceHTML(c={}, studio=false) {
+    const chassis = studio ? '<div class="mdl-case-wall mdl-case-left"><i></i><i></i></div><div class="mdl-case-wall mdl-case-right"><i></i><i></i></div><div class="mdl-case-wall mdl-case-top"></div><div class="mdl-case-wall mdl-case-bottom"></div>' : '';
     return '<div class="mdl-stage" role="img" aria-label="Procedural three-dimensional infotainment system"><div class="mdl-float"><div class="mdl-rotor"><div class="mdl-body">'+chassis+'<div class="mdl-ply mdl-housing"></div><div class="mdl-ply mdl-rear">'+rear(c)+'</div><div class="mdl-ply mdl-board">'+board(c)+'</div><div class="mdl-ply mdl-frame"></div><div class="mdl-ply mdl-lcd">'+screen(c)+'</div><div class="mdl-ply mdl-glass"><i class="mdl-lens"></i><span>'+escape(c.brand||'STINNZO')+'</span></div></div></div></div><div class="mdl-ground"></div></div>';
   }
   function mountDevice(el,config={},options={}) {
-    el.innerHTML=deviceHTML(config,options.collection);
+    el.innerHTML=deviceHTML(config,options.studio);
     let c={...config}, yaw=options.hero?-19:-13, pitch=options.hero?9:4, zoom=1, mode='front', start;
     const stage=el.querySelector('.mdl-stage'), rotor=stage.querySelector('.mdl-rotor');
     stage.classList.toggle('mdl-hero',!!options.hero);
-    stage.classList.toggle('mdl-collection',!!options.collection);
+    stage.classList.toggle('mdl-studio',!!options.studio);
     stage.classList.toggle('mdl-interactive',options.interactive!==false);
     function pose(){
       rotor.style.setProperty('--mdl-y',yaw+'deg');
@@ -611,8 +789,8 @@ window.studioDrawing = function(kind) {
       mode=v;
       stage.classList.toggle('mdl-separated',v==='exploded'||v==='inside');
       stage.classList.toggle('mdl-inside',v==='inside');
-      yaw=v==='rear'?(options.collection?153:161):v==='inside'?55:v==='exploded'?-42:options.collection?26:options.hero?-19:-13;
-      pitch=v==='rear'?-7:v==='inside'?-12:v==='exploded'?-14:options.collection?5:options.hero?9:4;
+      yaw=v==='rear'?(options.studio?153:161):v==='inside'?55:v==='exploded'?-42:options.studio?26:options.hero?-19:-13;
+      pitch=v==='rear'?-7:v==='inside'?-12:v==='exploded'?-14:options.studio?5:options.hero?9:4;
       pose();
     }
     function down(e){
@@ -625,7 +803,7 @@ window.studioDrawing = function(kind) {
     }
     function up(){start=null;stage.classList.remove('mdl-drag');}
     stage.addEventListener('pointerdown',down);stage.addEventListener('pointermove',move);stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);
-    pose();materials();
+    setView(mode);materials();
     return {
       update(next={}){const previous=c;c={...c,...next};materials();
         if(['boardColor','processor','ram','storage'].some(k=>previous[k]!==c[k]))stage.querySelector('.mdl-board').innerHTML=board(c);
@@ -699,7 +877,7 @@ window.studioDrawing = function(kind) {
     return '<div class="hw-stage"><div class="hw-caption"><span class="hw-kicker">'+label+'</span><b data-modelname>'+esc(config.concept||config.processor)+'</b><span class="hw-livevalue" aria-live="polite"></span></div><div class="hw-model" aria-label="Interactive 3D infotainment system"></div><div class="hw-stagebar"><div class="hw-view">'+['front','rear','inside','exploded'].map(v=>'<button data-view="'+v+'" aria-pressed="'+(v===view)+'">'+({front:'Front',rear:'Rear',inside:'Board',exploded:'Explode'}[v])+'</button>').join('')+'</div><div class="hw-zoom"><button data-spin aria-label="Rotate 30 degrees">↻</button><button data-zoom="-1" aria-label="Zoom out">−</button><button data-zoom="1" aria-label="Zoom in">+</button></div></div></div>';
   }
   function attachStage(root,cfg){
-    device=window.mountDevice(root.querySelector('.hw-model'),cfg,{interactive:true,collection:!!root.querySelector('.hw-explore')});
+    device=window.mountDevice(root.querySelector('.hw-model'),cfg,{interactive:true,studio:true});
     device.setView(view);
     let factor=1;
     root.querySelectorAll('[data-view]').forEach(btn=>btn.onclick=()=>showView(root,btn.dataset.view));
@@ -1149,7 +1327,7 @@ function home(){
 }
 function enterShowroom(){homeSection('showcase');document.querySelector('.room')?.focus({preventScroll:true})}
 const services=['Custom hardware','Private labeling','Retail packaging','Startup logo','Custom software','Heatsink tooling','Bulk configuration'];
-function oem(){main.innerHTML='<section class="oem"><div class="oem-copy"><div class="eyebrow"><i></i> PRIVATE LABEL PROGRAMME</div><h1>OEM & ODM<br>Studio<span>.</span></h1><p>Explore a complete product direction, bringing hardware choices, software, identity and packaging into one considered concept.</p><div class="oem-preview"><div class="oem-preview-head"><span>LIVE SYSTEM MODEL</span><span>DRAG TO ROTATE</span></div><div class="oem-device"></div><div class="oem-view-controls"><button type="button" data-oem-view="front" aria-pressed="true">Front</button><button type="button" data-oem-view="rear" aria-pressed="false">Rear</button><button type="button" data-oem-view="inside" aria-pressed="false">Board</button><button type="button" data-oem-view="exploded" aria-pressed="false">Exploded</button></div><div class="oem-config"><label>Platform<select data-oem-setting="processor"><option>TS7</option><option>T100</option><option>T133</option><option>T9</option><option>NWD8581</option></select></label><label>Finish<select data-oem-setting="frameColor"><option>Graphite</option><option>Titanium</option><option>Champagne</option></select></label><label>Interface<select data-oem-setting="launcher"><option>Horizon</option><option>Instrument</option><option>Minimal</option></select></label><label class="oem-brand-field">Device branding<input data-oem-brand maxlength="24" value="STINNZO"></label></div></div><div class="oem-capabilities"><h2>What you can shape</h2><ul><li><b>01</b><span><strong>Platform direction</strong><small>Processor family, display, connectivity and expansion options.</small></span></li><li><b>02</b><span><strong>Interface and identity</strong><small>Launcher, startup treatment, brand name and visual tone.</small></span></li><li><b>03</b><span><strong>Product presentation</strong><small>Finish, heatsink style, retail packaging and private-label direction.</small></span></li></ul><div class="oem-flow"><span>BRIEF</span><i></i><span>CONFIGURE</span><i></i><span>EXPERIENCE</span><i></i><span>PRESENT</span></div></div></div><form id="enquiry"><div class="eyebrow"><i></i> START A CONCEPT BRIEF</div><h2>Project enquiry</h2><p>This presentation form stores a sample enquiry in this browser only. It does not send information to STINNZO.</p><fieldset><legend>Project requirements</legend><div class="checks">'+services.map(s=>'<label><input type="checkbox" name="requirements" value="'+s+'"> '+s+'</label>').join('')+'</div></fieldset><div class="formgrid">'+[['Company','organization','text'],['Contact name','contact','text'],['Business email','email','email'],['Estimated order quantity','quantity','number']].map(([l,k,t])=>'<label>'+l+'<input required name="'+k+'" type="'+t+'" '+(t==='number'?'min="1" step="1"':'maxlength="140"')+'></label>').join('')+'</div><label>Project notes<textarea name="notes" rows="3" maxlength="2000" placeholder="Product direction, target market or key requirements"></textarea></label><button class="limebtn">Save demo enquiry</button><output></output></form></section>';const liveConfig={processor:'TS7',architecture:'Octa-core',size:10,ram:4,storage:64,display:'In-Cell',frame:'Slimline',frameColor:'Graphite',boardColor:'Emerald',heatsink:'Linear fins',finish:'Brushed silver',ports:'Dual USB + RCA',carplay:true,androidAuto:true,bluetooth:true,gps:true,wifi:true,sim:true,dsp:true,frontCamera:true,rearCamera:true,surround:true,launcher:'Horizon',apps:'Maps + Music',startup:'Wordmark',brand:'STINNZO'};const oemDevice=window.mountDevice(main.querySelector('.oem-device'),liveConfig,{interactive:true});main.querySelectorAll('[data-oem-view]').forEach(button=>button.onclick=()=>{oemDevice.setView(button.dataset.oemView);main.querySelectorAll('[data-oem-view]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)))});main.querySelectorAll('[data-oem-setting]').forEach(input=>input.onchange=()=>oemDevice.update({[input.dataset.oemSetting]:input.value}));main.querySelector('[data-oem-brand]').oninput=event=>oemDevice.update({brand:event.target.value});main.querySelector('form').onsubmit=e=>{e.preventDefault();let form=e.target,fd=new FormData(form),req=fd.getAll('requirements'),status=form.querySelector('output');if(!req.length){status.textContent='Select at least one project requirement.';return}try{let data=JSON.parse(localStorage.getItem('stinnzo.enquiries')||'[]');data.push({...Object.fromEntries(fd),requirements:req,date:new Date().toISOString()});localStorage.setItem('stinnzo.enquiries',JSON.stringify(data));form.reset();status.textContent='Enquiry saved on this device. Reference EX-'+String(data.length).padStart(4,'0')}catch{status.textContent='Device storage is unavailable. Your enquiry is still in the form.'}}}
+function oem(){main.innerHTML='<section class="oem"><div class="oem-copy"><div class="eyebrow"><i></i> PRIVATE LABEL PROGRAMME</div><h1>OEM & ODM<br>Studio<span>.</span></h1><p>Explore a complete product direction, bringing hardware choices, software, identity and packaging into one considered concept.</p><div class="oem-preview"><div class="oem-preview-head"><span>LIVE SYSTEM MODEL</span><span>DRAG TO ROTATE</span></div><div class="oem-device"></div><div class="oem-view-controls"><button type="button" data-oem-view="front" aria-pressed="true">Front</button><button type="button" data-oem-view="rear" aria-pressed="false">Rear</button><button type="button" data-oem-view="inside" aria-pressed="false">Board</button><button type="button" data-oem-view="exploded" aria-pressed="false">Exploded</button></div><div class="oem-config"><label>Platform<select data-oem-setting="processor"><option>TS7</option><option>T100</option><option>T133</option><option>T9</option><option>NWD8581</option></select></label><label>Finish<select data-oem-setting="frameColor"><option>Graphite</option><option>Titanium</option><option>Champagne</option></select></label><label>Interface<select data-oem-setting="launcher"><option>Horizon</option><option>Instrument</option><option>Minimal</option></select></label><label class="oem-brand-field">Device branding<input data-oem-brand maxlength="24" value="STINNZO"></label></div></div><div class="oem-capabilities"><h2>What you can shape</h2><ul><li><b>01</b><span><strong>Platform direction</strong><small>Processor family, display, connectivity and expansion options.</small></span></li><li><b>02</b><span><strong>Interface and identity</strong><small>Launcher, startup treatment, brand name and visual tone.</small></span></li><li><b>03</b><span><strong>Product presentation</strong><small>Finish, heatsink style, retail packaging and private-label direction.</small></span></li></ul><div class="oem-flow"><span>BRIEF</span><i></i><span>CONFIGURE</span><i></i><span>EXPERIENCE</span><i></i><span>PRESENT</span></div></div></div><form id="enquiry"><div class="eyebrow"><i></i> START A CONCEPT BRIEF</div><h2>Project enquiry</h2><p>This presentation form stores a sample enquiry in this browser only. It does not send information to STINNZO.</p><fieldset><legend>Project requirements</legend><div class="checks">'+services.map(s=>'<label><input type="checkbox" name="requirements" value="'+s+'"> '+s+'</label>').join('')+'</div></fieldset><div class="formgrid">'+[['Company','organization','text'],['Contact name','contact','text'],['Business email','email','email'],['Estimated order quantity','quantity','number']].map(([l,k,t])=>'<label>'+l+'<input required name="'+k+'" type="'+t+'" '+(t==='number'?'min="1" step="1"':'maxlength="140"')+'></label>').join('')+'</div><label>Project notes<textarea name="notes" rows="3" maxlength="2000" placeholder="Product direction, target market or key requirements"></textarea></label><button class="limebtn">Save demo enquiry</button><output></output></form></section>';const liveConfig={processor:'TS7',architecture:'Octa-core',size:10,ram:4,storage:64,display:'In-Cell',frame:'Slimline',frameColor:'Graphite',boardColor:'Emerald',heatsink:'Linear fins',finish:'Brushed silver',ports:'Dual USB + RCA',carplay:true,androidAuto:true,bluetooth:true,gps:true,wifi:true,sim:true,dsp:true,frontCamera:true,rearCamera:true,surround:true,launcher:'Horizon',apps:'Maps + Music',startup:'Wordmark',brand:'STINNZO'};const oemDevice=window.mountDevice(main.querySelector('.oem-device'),liveConfig,{interactive:true,studio:true});main.querySelectorAll('[data-oem-view]').forEach(button=>button.onclick=()=>{oemDevice.setView(button.dataset.oemView);main.querySelectorAll('[data-oem-view]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)))});main.querySelectorAll('[data-oem-setting]').forEach(input=>input.onchange=()=>oemDevice.update({[input.dataset.oemSetting]:input.value}));main.querySelector('[data-oem-brand]').oninput=event=>oemDevice.update({brand:event.target.value});main.querySelector('form').onsubmit=e=>{e.preventDefault();let form=e.target,fd=new FormData(form),req=fd.getAll('requirements'),status=form.querySelector('output');if(!req.length){status.textContent='Select at least one project requirement.';return}try{let data=JSON.parse(localStorage.getItem('stinnzo.enquiries')||'[]');data.push({...Object.fromEntries(fd),requirements:req,date:new Date().toISOString()});localStorage.setItem('stinnzo.enquiries',JSON.stringify(data));form.reset();status.textContent='Enquiry saved on this device. Reference EX-'+String(data.length).padStart(4,'0')}catch{status.textContent='Device storage is unavailable. Your enquiry is still in the form.'}}}
 function render(){cleanPage?.();cleanPage=null;heroDevice?.destroy();heroDevice=null;route=location.hash.slice(1)||'home';if(embedMode&&route==='home')route='explore';window.scrollTo(0,0);main.className='route-'+route;main.replaceChildren();if(route==='home')home();else if(['explore','build','compare'].includes(route))hardwarePage(route,main);else if(route==='box')cleanPage=boxPage(main);else if(route==='sim')cleanPage=simPage(main);else if(route==='oem')oem();else go('home');document.title=(rooms.find(r=>r[0]===route)?.[1]||'Digital Showroom')+' | STINNZO Experience';if(embedMode)window.parent.postMessage({type:'stinnzo-studio-route',route},location.origin)}
 function resetIdle(){if(embedMode||sleeping)return;clearTimeout(idleTimer);idleTimer=setTimeout(()=>{if(menu.open)menu.close();window.resetHardwareSession?.();slide=0;go('home');sleeping=true;const wake=document.createElement('button');wake.id='wake';wake.innerHTML=logo+'<strong>BEYOND THE<br>DASHBOARD<span>.</span></strong><span>Touch to explore</span>';wake.onclick=()=>{wake.remove();sleeping=false;resetIdle()};document.body.append(wake);wake.focus()},180000)}
 ['pointerdown','pointermove','keydown','input','scroll'].forEach(ev=>window.addEventListener(ev,resetIdle,{passive:true}));window.addEventListener('hashchange',render);if(embedMode)document.body.classList.add('embed-mode');if(embedMode&&new URLSearchParams(location.search).get('concept')==='x80'&&location.hash==='#build')window.startConceptBuild('X80');header();render();if(!embedMode)resetIdle();
