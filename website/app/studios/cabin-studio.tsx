@@ -1,7 +1,16 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import styles from './studios.module.css';
+
+type DisplayControls = {
+  page: string;
+  buttons: { id: string; title: string; selected?: boolean }[];
+  activate: (id: string) => boolean;
+};
+
+const driverSeat = 'cam_driver_eye';
+const displayView = 'cam_screen_closeup';
 
 export default function CabinStudio() {
   const stage = useRef<HTMLDivElement>(null);
@@ -9,6 +18,9 @@ export default function CabinStudio() {
   const view = useRef<HTMLSelectElement>(null);
   const model = useRef<HTMLSelectElement>(null);
   const feedback = useRef<HTMLSpanElement>(null);
+  const [camera, setCamera] = useState(driverSeat);
+  const [controls, setControls] = useState<DisplayControls>();
+  const isFocused = camera === displayView;
 
   useEffect(() => {
     const elements = {
@@ -17,6 +29,8 @@ export default function CabinStudio() {
       view: view.current!,
       model: model.current!,
       feedback: feedback.current!,
+      onViewChange: setCamera,
+      onControlsChange: setControls,
     };
     let cancelled = false;
     let dispose: (() => void) | undefined;
@@ -31,16 +45,48 @@ export default function CabinStudio() {
     };
   }, []);
 
+  function showCamera(cameraId: string) {
+    const select = view.current;
+    if (!select || select.disabled || select.value === cameraId) return;
+    select.value = cameraId;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
   return (
     <div className={styles.cabin}>
       <div className={styles.cabinToolbar}>
-        <label>View <select aria-label="Camera view" ref={view} disabled /></label>
-        <label>Android model <select ref={model} disabled /></label>
+        <div className={styles.cabinOptions}>
+          <label>Model <select aria-label="Android model" ref={model} disabled /></label>
+          <label>View <select aria-label="Camera view" ref={view} disabled /></label>
+        </div>
+        <button className={styles.focusDisplay} type="button" disabled={!controls} onClick={() => showCamera(isFocused ? driverSeat : displayView)}>
+          {isFocused ? 'Back to driver’s seat' : 'Focus display'}
+        </button>
       </div>
-      <div className={styles.cabinStage} ref={stage}>
+      <div className={styles.cabinStage} data-focused={isFocused} ref={stage}>
         <p className={styles.cabinStatus} ref={status} role="status">Loading the 3D cabin…</p>
       </div>
-      <p className={styles.cabinHelp} id="cabin-instructions">Tap the Android screen to open an app. Choose Android display in the view menu for a closer look. With the viewer focused, use 1–4 for screen controls, Esc for Home, or the arrow keys to steer.</p>
+      {controls && (
+        <div className={styles.displayControls} role="group" aria-label="Android display controls">
+          <div className={styles.displayContext}>
+            <span>ANDROID DISPLAY</span>
+            <strong>{controls.page}</strong>
+          </div>
+          <div className={styles.displayActions}>
+            {controls.buttons.map(button => (
+              <button
+                type="button"
+                key={button.id}
+                aria-pressed={button.selected}
+                onClick={() => { showCamera(displayView); controls.activate(button.id); }}
+              >{button.title}</button>
+            ))}
+          </div>
+        </div>
+      )}
+      <p className={styles.cabinHelp} id="cabin-instructions">
+        Tap the screen or use the controls below it. With the viewer focused, press 1–4 for actions or Esc for Home.
+      </p>
       <span ref={feedback} role="status" className={styles.cabinFeedback} />
     </div>
   );

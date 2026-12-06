@@ -1,5 +1,5 @@
 import { createAndroidScreen } from './cabin-android.js';
-import { CanvasTexture, Color, SRGBColorSpace } from 'three';
+import { CanvasTexture, Color, MeshBasicMaterial, SRGBColorSpace } from 'three';
 
 export const products = {
   diamond: { name: 'Diamond', tint: '#eccc93', backdrop: '#211b17', frame: '#44392a', width: .88, height: 1.09, tiles: ['Navigation','Media','Phone'] },
@@ -7,13 +7,22 @@ export const products = {
   ts7: { name: 'TS7', tint: '#fa9184', backdrop: '#28171b', frame: '#3c2224', width: .92, height: .93, tiles: ['Drive','Audio','Camera'] },
 };
 
-function createSurface(mesh, width, height) {
+function createSurface(mesh, width, height, direct = false) {
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  const density = direct ? 2 : 1;
+  canvas.width = width * density;
+  canvas.height = height * density;
+  const context = canvas.getContext('2d');
+  context.scale(density, density);
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.flipY = false;
+  texture.anisotropy = direct ? 8 : 1;
+  if (direct) {
+    // The screen emits its own light; the canvas colors should survive scene lighting unchanged.
+    mesh.material = new MeshBasicMaterial({ map: texture, toneMapped: false });
+    return { context, texture, width, height };
+  }
   mesh.material = mesh.material.clone();
   mesh.material.emissiveMap = texture;
   mesh.material.emissive.set(0xffffff);
@@ -21,7 +30,7 @@ function createSurface(mesh, width, height) {
   mesh.material.roughness = .27;
   mesh.material.envMapIntensity = .24;
   mesh.material.needsUpdate = true;
-  return { context: canvas.getContext('2d'), texture, width, height };
+  return { context, texture, width, height };
 }
 
 function background(surface, profile) {
@@ -58,11 +67,11 @@ function paintCluster(surface, profile) {
   surface.texture.needsUpdate = true;
 }
 
-export function installDisplays(scene, select, requestRender, announce, signal) {
+export function installDisplays(scene, select, requestRender, announce, onControlsChange, signal) {
   const screen = scene.getObjectByName('infotainment_screen');
   const cluster = scene.getObjectByName('instrument_cluster');
   const frame = scene.getObjectByName('screen_bezel');
-  const android = createAndroidScreen(createSurface(screen, 960, 400), requestRender, announce);
+  const android = createAndroidScreen(createSurface(screen, 960, 400, true), requestRender, announce, onControlsChange);
   const instruments = createSurface(cluster, 720, 300);
   frame.material = frame.material.clone();
   const faceScale = screen.scale.clone(), frameScale = frame.scale.clone();

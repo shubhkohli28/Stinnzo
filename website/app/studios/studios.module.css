@@ -35,40 +35,79 @@
   outline-offset: -3px;
 }
 .cabinViewport {
-  background: #1a1e19;
-  color: #f5f5ef;
+  border: 1px solid #363d36;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #141a17;
+  color: #f5f6f1;
+  box-shadow: 0 18px 44px #14191324;
 }
-.cabinViewport:fullscreen { overflow: auto; }
-.cabin { padding: clamp(12px, 2vw, 24px); }
-.cabinToolbar {
+.cabinViewport:fullscreen { overflow: auto; border: 0; border-radius: 0; }
+.cabin { padding: clamp(10px, 1.45vw, 20px); }
+.cabinToolbar, .cabinOptions {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 8px 20px;
-  margin-bottom: 12px;
+  gap: 8px 16px;
 }
+.cabinToolbar { justify-content: space-between; margin-bottom: 12px; }
 .cabinToolbar label {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
+  font-size: 12px;
+  color: #d0d8cd;
+}
+.cabinToolbar select, .focusDisplay, .displayActions button {
+  min-height: 44px;
+  padding: 7px 12px;
+  border: 1px solid #454f47;
+  border-radius: 8px;
+  color: #f4f7f0;
+  background: #202821;
+  font: inherit;
   font-size: 13px;
 }
-.cabinToolbar select {
-  color-scheme: dark;
-  min-height: 36px;
-  padding: 5px 9px;
-  border: 1px solid #616b5d;
-  color: #f5f5ef;
-  background: #252b24;
-  font: inherit;
+.cabinToolbar select { color-scheme: dark; }
+.focusDisplay {
+  display: inline-flex;
+  align-items: center;
+  border-color: #d6f884;
+  background: #d6f884;
+  color: #182116;
+  font-weight: 700;
 }
+.focusDisplay:disabled { opacity: .5; }
 .cabinStage {
   position: relative;
-  height: clamp(340px, 50vw, 680px);
-  height: clamp(340px, min(50vw, 62svh), 680px);
+  height: clamp(330px, min(46vw, 61svh), 650px);
   overflow: hidden;
-  background: #252b24;
+  border-radius: 11px;
+  background: #172027;
 }
-.cabinViewport:fullscreen .cabinStage { height: calc(100dvh - 130px); }
+.cabinViewport:fullscreen .cabinStage { height: max(330px, calc(100dvh - 165px)); }
+.displayControls {
+  display: flex;
+  gap: 12px 22px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.displayContext { display: grid; gap: 3px; min-width: 122px; }
+.displayContext span { color: #abb8ac; font: 10px 'Courier New', monospace; letter-spacing: .1em; }
+.displayContext strong { font-size: 14px; }
+.displayActions { display: flex; flex-wrap: wrap; gap: 6px; }
+.displayActions button:hover, .displayActions button[aria-pressed='true'] { border-color: #d6f884; color: #d6f884; }
+.focusDisplay:focus-visible, .displayActions button:focus-visible { outline: 2px solid #d6f884; outline-offset: 3px; }
+@media (max-width: 550px) {
+  .cabinOptions { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); width: 100%; gap: 8px; }
+  .cabinOptions label { display: grid; gap: 5px; }
+  .cabinOptions select { width: 100%; }
+  .cabinStage { height: clamp(307px, 48svh, 410px); }
+  .cabinViewport:not(:fullscreen) .cabinStage[data-focused='true'] { height: clamp(240px, 70vw, 340px); }
+  .displayActions { width: 100%; }
+  .displayActions button { flex: 1 1 auto; }
+}
 .cabinStage canvas {
   display: block;
   width: 100%;

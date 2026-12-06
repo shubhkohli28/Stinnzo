@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-export function mountCabin({ stage, status, view, model, feedback }) {
+export function mountCabin({ stage, status, view, model, feedback, onViewChange, onControlsChange }) {
   const controller = new AbortController();
   const { signal } = controller;
   const cleanup = [];
@@ -15,7 +15,7 @@ export function mountCabin({ stage, status, view, model, feedback }) {
     for (const release of cleanup.reverse()) release();
   };
 
-  start(stage, status, view, model, feedback, signal, cleanup).catch(error => {
+  start({ stage, status, view, model, feedback, onViewChange, onControlsChange }, signal, cleanup).catch(error => {
     if (signal.aborted) return;
     dispose();
     status.hidden = false;
@@ -39,11 +39,11 @@ function disposeScene(scene) {
   for (const resource of resources) resource.dispose();
 }
 
-async function start(stage, status, view, model, feedback, signal, cleanup) {
+async function start({ stage, status, view, model, feedback, onViewChange, onControlsChange }, signal, cleanup) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.13;
+  renderer.toneMappingExposure = 1.02;
   renderer.domElement.tabIndex = 0;
   renderer.domElement.setAttribute('aria-label', 'Interactive cabin and Android display');
   renderer.domElement.setAttribute('aria-describedby', 'cabin-instructions');
@@ -55,21 +55,49 @@ async function start(stage, status, view, model, feedback, signal, cleanup) {
   });
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xa9b4be);
+  // The studio backdrop is rendered in world space so it stays put as the camera moves.
+  const backdrop = new THREE.Mesh(
+    new THREE.SphereGeometry(13, 32, 20),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      vertexShader: `
+        varying vec3 vDirection;
+        void main() {
+          vDirection = position;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vDirection;
+        void main() {
+          vec3 direction = normalize(vDirection);
+          float horizon = exp(-abs(direction.y - 0.03) * 7.0);
+          float softbox = pow(max(dot(direction, normalize(vec3(-0.45, 0.12, -1.0))), 0.0), 11.0);
+          vec3 color = vec3(0.010, 0.014, 0.019)
+            + horizon * vec3(0.023, 0.030, 0.035)
+            + softbox * vec3(0.073, 0.094, 0.111);
+          gl_FragColor = vec4(color, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
+      `,
+    })
+  );
+  scene.add(backdrop);
   const room = new RoomEnvironment();
   const pmrem = new THREE.PMREMGenerator(renderer);
   const environment = pmrem.fromScene(room, 0.04);
   scene.environment = environment.texture;
   cleanup.push(() => environment.dispose(), () => disposeScene(scene));
-  scene.environmentIntensity = .90;
+  scene.environmentIntensity = .60;
   room.dispose();
   pmrem.dispose();
 
-  const daylight = new THREE.DirectionalLight(0xe9f1ff, 1.8);
-  daylight.position.set(-3.6, 7.5, -4.6);
-  scene.add(daylight);
-  const bounce = new THREE.HemisphereLight(0xe9f0f1, 0x343b39,.76);
-  scene.add(bounce);
+  const key = new THREE.DirectionalLight(0xdbeaff, 1.45);
+  key.position.set(-2.1, 2.4, -0.8);
+  const fill = new THREE.DirectionalLight(0xffe5c6, .68);
+  fill.position.set(2, 1.5, 1.3);
+  scene.add(key, fill, new THREE.HemisphereLight(0xdcecff, 0x2b2420, .49));
 
   const camera = new THREE.PerspectiveCamera(44, 1, .015, 30);
   const orbit = new OrbitControls(camera, renderer.domElement);
@@ -111,22 +139,32 @@ async function start(stage, status, view, model, feedback, signal, cleanup) {
     return;
   }
   scene.add(cabin.scene);
+  const finish = new Map([
+    ['textured silver fascia', { color: 0x91918b, roughness: .58 }],
+    ['brushed titanium trim', { color: 0x8b8980, roughness: .46 }],
+    ['Saddle leather fascia', { color: 0x94694e, roughness: .81 }],
+    ['Saddle rear upholstery', { color: 0x895d45, roughness: .83 }],
+    ['Glazed cabin', { envMapIntensity: .72, opacity: .16 }],
+  ]);
+  const tuned = new Set();
   cabin.scene.traverse(object => {
-    if (object.material?.name === 'Glazed cabin') {
-      object.material.envMapIntensity = 1.65;
-      object.material.opacity = .24;
-    }
+    const material = object.material;
+    if (!finish.has(material?.name) || tuned.has(material)) return;
+    tuned.add(material);
+    const { color, ...properties } = finish.get(material.name);
+    if (color) material.color.multiply(new THREE.Color(color));
+    Object.assign(material, properties);
   });
   const { screen, android } = installDisplays(
     cabin.scene, model, () => { needsRender = true; },
-    message => { feedback.textContent = message; }, signal,
+    message => { feedback.textContent = message; }, onControlsChange, signal,
   );
 
   const presets = {
-    cam_driver_eye: ['Driver seat', [.45,1.124,.23], [.18,.84,-.84], 55],
+    cam_driver_eye: ['Driver seat', [.32,1.075,.085], [.065,.863,-.64], 46],
     cam_wide_dashboard: ['Dashboard', [0,1.11,.58], [0,.75,-.76], 55],
     cam_angled_passenger: ['Passenger seat', [-.43,1.11,.19], [-.21,.80,-.79], 54],
-    cam_screen_closeup: ['Android display', [0,.98,-.12], [0,.89,-.60], 45],
+    cam_screen_closeup: ['Android display', [0,.935,-.235], [0,.894,-.60], 44],
     cam_center_console: ['Center console', [-.20,1.02,.18], [0,.55,-.33], 50],
   };
   view.replaceChildren();
@@ -136,17 +174,21 @@ async function start(stage, status, view, model, feedback, signal, cleanup) {
     orbit.enableDamping = false;
     orbit.update();
     const [,eye,target,fov] = presets[view.value];
+    const close = view.value === 'cam_screen_closeup';
     camera.position.set(...eye);
     orbit.target.set(...target);
     const angle = new THREE.Spherical().setFromVector3(camera.position.clone().sub(orbit.target));
-    orbit.minAzimuthAngle = angle.theta - .22;
-    orbit.maxAzimuthAngle = angle.theta + .22;
-    orbit.minPolarAngle = Math.max(.1, angle.phi - .18);
-    orbit.maxPolarAngle = Math.min(Math.PI - .1, angle.phi + .18);
+    const swing = close ? .035 : .22;
+    const tilt = close ? .025 : .18;
+    orbit.minAzimuthAngle = angle.theta - swing;
+    orbit.maxAzimuthAngle = angle.theta + swing;
+    orbit.minPolarAngle = Math.max(.1, angle.phi - tilt);
+    orbit.maxPolarAngle = Math.min(Math.PI - .1, angle.phi + tilt);
     viewFov = fov;
     orbit.enableDamping = true;
     fitView();
     orbit.update();
+    onViewChange(view.value);
   }
   view.addEventListener('change', chooseView, { signal });
   chooseView();

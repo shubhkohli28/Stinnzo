@@ -5,8 +5,16 @@ const contacts = ['Alex Morgan', 'Sam Taylor'];
 const driveModes = ['Comfort', 'Sport', 'Eco'];
 const mediaApps = new Set(['Music', 'Media', 'Audio']);
 const mapApps = new Set(['Maps', 'Navigation']);
+const icons = {
+  map: 'M3 10L21 3l-7 18-3-8-8-3Z',
+  music: 'M9 18V5l11-2v13M9 7l11-2M9 18c0 3-6 4-6 1s6-4 6-1ZM20 16c0 3-6 4-6 1s6-4 6-1Z',
+  Phone: 'M6 3h4l2 5-3 2a14 14 0 0 0 5 5l2-3 5 2v4c0 2-2 3-4 3C10 20 4 14 3 7c0-2 1-4 3-4Z',
+  Apps: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  Drive: 'M3 15a9 9 0 1 1 18 0M3 15h18M12 15l4-6M7 19h10',
+  Camera: 'M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
+};
 
-export function createAndroidScreen(surface, invalidate, announce) {
+export function createAndroidScreen(surface, invalidate, announce, onControlsChange) {
   const { context: ctx, texture } = surface;
   let profile;
   let page = 'Home';
@@ -34,16 +42,37 @@ export function createAndroidScreen(surface, invalidate, announce) {
   }
 
   function button(id, title, x, y, width, height, action, selected = false) {
-    buttons.push({ id, title, x, y, width, height, action });
+    buttons.push({ id, title, x, y, width, height, action, selected });
     const highlighted = selected || id === hovered;
-    box(x, y, width, height, highlighted ? profile.tint : '#ffffff19');
-    text(title, x + 17, y + height / 2 + 9, 25, highlighted ? '#131c22' : '#f2f6fb');
+    box(x, y, width, height, highlighted ? profile.tint : '#263346', 16);
+    text(title, x + 16, y + height / 2 + 10, 28, highlighted ? '#111923' : '#f8fbff', 700);
   }
 
   function tiles(names) {
-    const gap = 13;
+    const gap = 14;
     const width = (WIDTH - 64 - gap * (names.length - 1)) / names.length;
-    names.forEach((name, i) => button(name, name, 32 + i * (width + gap), 157, width, 169, () => { page = name; }));
+    names.forEach((name, index) => {
+      const x = 32 + index * (width + gap);
+      const y = 145;
+      const height = 187;
+      const isHovered = name === hovered;
+      buttons.push({ id: name, title: name, x, y, width, height, action: () => { page = name; } });
+      box(x, y, width, height, isHovered ? profile.tint : '#1b2534', 19);
+      ctx.strokeStyle = isHovered ? profile.tint : '#3d4e65';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      box(x + 18, y + 19, 61, 61, isHovered ? '#1a2636' : '#2c3b50', 14);
+      const icon = mapApps.has(name) ? icons.map : mediaApps.has(name) ? icons.music : icons[name];
+      ctx.save();
+      ctx.translate(x + 31, y + 32);
+      ctx.scale(1.45, 1.45);
+      ctx.lineWidth = 1.65;
+      ctx.lineCap = ctx.lineJoin = 'round';
+      ctx.strokeStyle = profile.tint;
+      ctx.stroke(new Path2D(icon));
+      ctx.restore();
+      text(name, x + 18, y + 141, 31, isHovered ? '#111923' : '#f5f8fc', 700);
+    });
   }
 
   function line(points, width, color) {
@@ -107,9 +136,9 @@ export function createAndroidScreen(surface, invalidate, announce) {
     gradient.addColorStop(1, '#080d13');
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
-    text('09:41', 32, 43, 26);
-    text(profile.name.toUpperCase(), 776, 43, 25, profile.tint);
-    text(page, 32, 110, 47);
+    text('09:41', 32, 44, 29);
+    text(profile.name.toUpperCase(), 776, 44, 27, profile.tint, 700);
+    text(page, 32, 111, 52, '#f5f8fc', 700);
     if (page !== 'Home') button('home', 'Home', 778, 64, 150, 54, () => { page = 'Home'; });
     if (page === 'Home') tiles(profile.tiles);
     else if (page === 'Apps') tiles(profile.tiles.filter(name => name !== 'Apps'));
@@ -118,7 +147,8 @@ export function createAndroidScreen(surface, invalidate, announce) {
     else if (page === 'Phone') drawPhone();
     else if (page === 'Drive') drawDrive();
     else if (page === 'Camera') drawCamera();
-    text('STINNZO', 32, 378, 20, '#aab9c3');
+    line([[32, 351], [928, 351]], 1, '#718199');
+    text('STINNZO', 32, 381, 22, '#b9c9df', 700);
     texture.needsUpdate = true;
     invalidate();
   }
@@ -136,8 +166,17 @@ export function createAndroidScreen(surface, invalidate, announce) {
     hovered = '';
     button.action();
     draw();
+    publishControls();
     announce(`${button.title}. ${page}. Available actions: ${buttons.map(item => item.title).join(', ')}.`);
     return true;
+  }
+
+  function publishControls() {
+    onControlsChange({
+      page,
+      buttons: buttons.map(({ id, title, selected }) => ({ id, title, selected })),
+      activate,
+    });
   }
 
   return {
@@ -146,6 +185,7 @@ export function createAndroidScreen(surface, invalidate, announce) {
       page = 'Home';
       hovered = '';
       draw();
+      publishControls();
     },
     actionAt,
     activate,
