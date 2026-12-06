@@ -21,8 +21,6 @@
   outline-offset: 3px;
 }
 .device {
-  --pitch: 4deg;
-  --yaw: 18deg;
   --width: min(94cqw, 900px);
   --height: calc(var(--width) * .55);
   --depth: calc(var(--width) * .083);

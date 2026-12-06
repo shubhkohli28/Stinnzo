@@ -1,9 +1,14 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import type { KeyboardEvent, PointerEvent } from 'react';
+import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react';
 import styles from './hero-device.module.css';
 
+const openingPose = { pitch: 4, yaw: 40 };
+const openingStyle = {
+  '--pitch': `${openingPose.pitch}deg`,
+  '--yaw': `${openingPose.yaw}deg`,
+} as CSSProperties;
 const front = { pitch: 4, yaw: 18 };
 const rear = { pitch: 4, yaw: 198 };
 type Pose = typeof front;
@@ -11,7 +16,7 @@ type Pose = typeof front;
 export default function HeroDevice() {
   const model = useRef<HTMLDivElement>(null);
   const screen = useRef<HTMLDivElement>(null);
-  const pose = useRef<Pose>({ ...front });
+  const pose = useRef<Pose>(openingPose);
   const frame = useRef(0);
   const drag = useRef<{ id: number; x: number; y: number; pose: Pose } | null>(null);
 
@@ -108,7 +113,7 @@ export default function HeroDevice() {
         onKeyDown={rotateWithKeys}
       >
         <div className={styles.shadow} aria-hidden="true" />
-        <div className={styles.device} ref={model} aria-hidden="true">
+        <div className={styles.device} ref={model} style={openingStyle} aria-hidden="true">
           <div className={styles.front}>
             <div className={styles.screen} ref={screen}><div className={styles.texture} /></div>
             <span className={styles.wordmark}>STINNZO</span>
