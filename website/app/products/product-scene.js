@@ -7,7 +7,7 @@ export async function mountProduct(stage, id, signal) {
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.25;
+  renderer.toneMappingExposure = id === 'ts7' ? 1.10 : 1.25;
   renderer.domElement.setAttribute('aria-hidden', 'true');
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(34, 1, .1, 50);
@@ -16,6 +16,7 @@ export async function mountProduct(stage, id, signal) {
     observer?.disconnect();
     controls?.dispose();
     environment?.dispose();
+    for (const light of scene.children) if (light.shadow) light.shadow.dispose();
     if (model) {
       const resources = new Set();
       model.traverse(object => {
@@ -45,6 +46,27 @@ export async function mountProduct(stage, id, signal) {
     const rim = new THREE.DirectionalLight(0xe2ebff, 2.2);
     rim.position.set(4, 1, -3);
     scene.add(key, rim, new THREE.HemisphereLight(0xfbfbfa, 0x6e6c6a, 1.0), model);
+
+    if (id === 'ts7') {
+      key.position.set(-3.5, 4.1, 2.8);
+      scene.environmentIntensity = 1.04;
+      key.castShadow = true;
+      key.shadow.mapSize.set(1024, 1024);
+      key.shadow.camera.left = key.shadow.camera.bottom = -3.2;
+      key.shadow.camera.right = key.shadow.camera.top = 3.2;
+      key.shadow.normalBias = .009;
+      key.shadow.bias = -.00025;
+      model.traverse(object => {
+        if (object.isMesh && !object.material.transparent) {
+          object.castShadow = true;
+          object.receiveShadow = true;
+        }
+      });
+      renderer.shadowMap.enabled = true;
+      // Only the camera moves in this viewer, so the product's shadows can be cached.
+      renderer.shadowMap.autoUpdate = false;
+      renderer.shadowMap.needsUpdate = true;
+    }
 
     controls = new OrbitControls(camera, renderer.domElement);
     controls.enablePan = false;

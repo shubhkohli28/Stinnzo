@@ -3,7 +3,7 @@ import * as THREE from 'three';
 export const openings = {
   diamond: [-.48, .035],
   x80: [-.49, .08],
-  ts7: [-.34, .09],
+  ts7: [-.53, .15],
 };
 
 const silverRibbon = { source: '/x80.webp', corners: [[92,224],[572,286],[571,505],[92,539]] };
@@ -180,26 +180,93 @@ export function buildCabinDisplay(id, material) {
   return { model, screen };
 }
 
+function coolingFin(group, material, x, y, length, height, depth, rake = 0) {
+  // The fin has a tapered leading edge and a machined shoulder at each end.
+  const profile = new THREE.Shape();
+  profile.moveTo(-length / 2, 0);
+  profile.lineTo(-length / 2 + .11, depth * .72);
+  profile.lineTo(-length / 2 + .21, depth);
+  profile.lineTo(length / 2 - .12, depth);
+  profile.lineTo(length / 2, depth * .72);
+  profile.lineTo(length / 2, 0);
+  profile.closePath();
+  const geometry = new THREE.ExtrudeGeometry(profile, {
+    depth: height, bevelEnabled: true, bevelSize: .012, bevelThickness: .012, bevelSegments: 2,
+  });
+  geometry.rotateX(Math.PI / 2);
+  geometry.rotateZ(Math.PI / 2 + rake);
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(x, y, .21);
+  group.add(mesh);
+}
+
+function ts7Sockets(group, materials) {
+  const { glass, plastic, pin } = materials;
+  const well = plate(2.67,.48,.063,.024,.014,glass);
+  well.position.set(0,-.46,.204);
+  group.add(well);
+
+  for (const [x,w] of [[-.81,.76],[-.18,.43],[.31,.42],[.79,.41]]) {
+    // The four walls sit ahead of the contacts, leaving an open socket.
+    box(group, plastic, [w,.055,.14], [x,-.31,.288]);
+    box(group, plastic, [w,.055,.14], [x,-.61,.288]);
+    for (const side of [-1,1]) box(group, plastic, [.049,.25,.14], [x+side*(w-.049)/2,-.46,.288]);
+    box(group, plastic, [.13,.029,.11], [x,-.34,.31]);
+    const columns = Math.floor((w-.07)/.064);
+    for (let col = 0; col < columns; col++) {
+      for (const y of [-.512,-.45,-.388]) box(group, pin, [.023,.013,.030], [x + (col-(columns-1)/2)*.064,y,.247]);
+    }
+  }
+
+  for (const x of [1.055,1.244]) {
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(.077,.082,.13,18,1,true),pin);
+    collar.rotation.x = Math.PI/2;
+    collar.position.set(x,-.46,.305);
+    group.add(collar);
+    cylinder(group,.062,.019,plastic,[x,-.46,.254]);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(.069,.011,10,24),pin);
+    rim.position.set(x,-.46,.371);
+    group.add(rim);
+    cylinder(group,.017,.031,pin,[x,-.46,.273]);
+  }
+}
+
 function redModule(group, materials) {
-  const { red, redFin, alloy, glass, fastener, plastic } = materials;
-  const body = plate(3.18,1.95,.12,.44,.047,alloy);
-  body.position.z = -.29;
+  const { red, alloy, fastener, plastic } = materials;
+  const body = plate(3.10,1.91,.12,.43,.045,alloy);
+  body.position.z = -.45;
   group.add(body);
-  const cover = plate(3.15,1.94,.12,.16,.052,red);
-  cover.position.z = .13;
+
+  const cover = plate(3.13,1.91,.10,.19,.046,red);
+  cover.position.z = -.01;
   group.add(cover);
+
+  // The raised casting and staggered fins reproduce the visible shape of the red module.
+  const spine = plate(1.05,.57,.09,.045,.041,red);
+  spine.position.set(.31,-.14,.208);
+  group.add(spine);
   for (let i = 0; i < 16; i++) {
-    const x = -1.37+i*.181;
-    box(group,redFin,[.074,.69,.30],[x,.56,.36]);
-    box(group,redFin,[.068,.17,.20],[x,-.80,.34]);
+    const x = -1.34+i*.177;
+    const length = i < 4 ? .49+i*.075 : i > 11 ? .84 : .62;
+    coolingFin(group,red,x,.86-length/2,length,.060,.24 + (i%4 === 0 ? .026 : 0), i < 3 ? .23 : 0);
+    coolingFin(group,red,x,-.825,.20,.053,.127);
   }
-  box(group,glass,[2.61,.51,.074],[0,-.40,.31]);
-  rearConnectors(group, materials, true);
-  for (const x of [-1.40,1.40]) for (const y of [-.77,.77]) {
-    cylinder(group,.085,.044,fastener,[x,y,.346]);
-    box(group,plastic,[.087,.013,.007],[x,y,.372]);
+
+  ts7Sockets(group,materials);
+  for (const x of [-1.418,1.418]) for (const y of [-.785,.785]) {
+    cylinder(group,.098,.018,plastic,[x,y,.239]);
+    cylinder(group,.071,.041,fastener,[x,y,.254]);
+    box(group,plastic,[.081,.016,.007],[x,y,.277]).rotation.z=.45;
+    box(group,plastic,[.081,.016,.007],[x,y,.277]).rotation.z=.45+Math.PI/2;
   }
-  wordmark(group,.35,.021,.35,.72);
+  wordmark(group,.34,-.139,.307,.66);
+
+  for (const x of [-1.274,1.274]) {
+    const mount = plate(.31,1.50,.08,.085,.020,alloy);
+    mount.position.set(x,0,-.57);
+    group.add(mount);
+    for (const y of [-.49,.49]) cylinder(group,.068,.022,plastic,[x,y,-.591]);
+  }
 }
 
 export async function buildProduct(id, renderer) {
@@ -209,24 +276,23 @@ export async function buildProduct(id, renderer) {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
   const materials = {
-    steel: standard(id === 'diamond' ? 0xa5a6a7 : 0x92989b,.94,.17),
+    steel: standard(id === 'diamond' ? 0xa5a6a7 : id === 'ts7' ? 0x686e72 : 0x92989b,.94,.23),
     alloy: standard(0x565d63,.77,.35),
     glass: standard(0x111315,.40,.17),
     plastic: standard(0x101217,.08,.43),
     fastener: standard(0x969ba1,.82,.30),
     pin: standard(0xcba158,.76,.26),
-    red: standard(0x7d090d,.72,.28),
-    redFin: standard(0xa40d11,.71,.29),
+    red: new THREE.MeshPhysicalMaterial({ color: 0x610d14, metalness: .78, roughness: .34, clearcoat: .24, clearcoatRoughness: .35 }),
   };
   const result = new THREE.Group();
   if (id === 'ts7') {
     const screen = new THREE.Group();
     display(screen, id, materials, texture);
-    screen.position.set(.69,.65,-.68);
+    screen.position.set(.62,.74,-.52);
     result.add(screen);
     const module = new THREE.Group();
     redModule(module, materials);
-    module.position.set(-.43,-.39,.63);
+    module.position.set(-.32,-.39,.64);
     result.add(module);
   } else {
     display(result, id, materials, texture);
