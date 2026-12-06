@@ -34,22 +34,24 @@ export default function Home() { return <>
       <div className="studio-grid">
         {studios.map(studio => (
           <a className="studio-card" key={studio.id} href={`/studios?studio=${studio.id}`} aria-labelledby={`studio-${studio.id}`}>
-            <div className="studio-art">
-              <Image
-                src={`/experiences/${studio.id}.webp`}
-                alt=""
-                width={1200}
-                height={600}
-                sizes="(max-width: 540px) 88vw, (max-width: 800px) 44vw, 29vw"
-              />
-            </div>
-            <div className="studio-card-copy">
-              <span className="studio-category">{studio.type}</span>
-              <div className="studio-card-title">
-                <h3 id={`studio-${studio.id}`}>{studio.name}</h3>
-                <span className="studio-card-arrow" aria-hidden="true" />
+            <div className="studio-card-surface">
+              <div className="studio-art">
+                <Image
+                  src={`/experiences/${studio.id}.webp`}
+                  alt=""
+                  width={1200}
+                  height={600}
+                  sizes="(max-width: 540px) 88vw, (max-width: 800px) 44vw, 29vw"
+                />
               </div>
-              <p>{studio.text}</p>
+              <div className="studio-card-copy">
+                <span className="studio-category">{studio.type}</span>
+                <div className="studio-card-title">
+                  <h3 id={`studio-${studio.id}`}>{studio.name}</h3>
+                  <span className="studio-card-arrow" aria-hidden="true" />
+                </div>
+                <p>{studio.text}</p>
+              </div>
             </div>
           </a>
         ))}
