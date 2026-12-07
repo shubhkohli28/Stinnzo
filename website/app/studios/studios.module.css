@@ -166,3 +166,34 @@
   .studioNav button { transition: none; }
   .studioNav button:hover { transform: none; }
 }
+
+.cockpitScreen {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 1;
+  border: 0;
+  margin: 0;
+  background: #141c17;
+  transform-origin: 0 0;
+  visibility: hidden;
+}
+.cockpitScreen:fullscreen {
+  width: 100% !important;
+  height: 100% !important;
+  transform: none !important;
+  clip-path: none !important;
+  visibility: visible !important;
+}
+.cockpitActions { display: flex; justify-content: flex-end; margin-top: 12px; }
+.fullDisplay {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid #617259;
+  border-radius: 8px;
+  background: #202821;
+  color: #edf4e5;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.fullDisplay:hover, .fullDisplay:focus-visible { border-color: var(--lime); color: var(--lime); }

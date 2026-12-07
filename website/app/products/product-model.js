@@ -182,6 +182,7 @@ export function buildCabinDisplay(id, material) {
   shell.position.z = -.43;
   model.add(shell);
   const screen = mountDisplayFace(model, id, {steel:metal, glass}, material, interactiveGlass(...config.face));
+  screen.userData.cornerCut = config.face[2];
   return { model, screen };
 }
 

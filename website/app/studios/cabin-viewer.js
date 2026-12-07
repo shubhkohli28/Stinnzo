@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { installDisplays } from './cabin-displays.js';
+import { pinCockpitScreen } from './cabin-screen.js';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-export function mountCabin({ stage, status, view, model, feedback, onViewChange, onControlsChange }) {
+export function mountCabin({ stage, status, view, model, display, feedback, onViewChange, onControlsChange }) {
   const controller = new AbortController();
   const { signal } = controller;
   const cleanup = [];
@@ -15,7 +16,7 @@ export function mountCabin({ stage, status, view, model, feedback, onViewChange,
     for (const release of cleanup.reverse()) release();
   };
 
-  start({ stage, status, view, model, feedback, onViewChange, onControlsChange }, signal, cleanup).catch(error => {
+  start({ stage, status, view, model, display, feedback, onViewChange, onControlsChange }, signal, cleanup).catch(error => {
     if (signal.aborted) return;
     dispose();
     status.hidden = false;
@@ -39,7 +40,7 @@ function disposeScene(scene) {
   for (const resource of resources) resource.dispose();
 }
 
-async function start({ stage, status, view, model, feedback, onViewChange, onControlsChange }, signal, cleanup) {
+async function start({ stage, status, view, model, display, feedback, onViewChange, onControlsChange }, signal, cleanup) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -155,10 +156,28 @@ async function start({ stage, status, view, model, feedback, onViewChange, onCon
     if (color) material.color.multiply(new THREE.Color(color));
     Object.assign(material, properties);
   });
-  const { screens, android } = installDisplays(
+  const { screens, android, activeScreen } = installDisplays(
     cabin.scene, model, () => { needsRender = true; },
     message => { feedback.textContent = message; }, onControlsChange, signal,
   );
+
+  const updateCockpit = pinCockpitScreen(display, stage, cabin.scene, camera);
+  let cockpitReady = false;
+  const syncCockpitModel = () => display.contentWindow?.postMessage({ type: 'stinnzo-cockpit-model', model: model.value }, location.origin);
+  const onCockpitReady = event => {
+    if (event.origin !== location.origin || event.source !== display.contentWindow || event.data?.type !== 'stinnzo-cockpit-ready') return;
+    cockpitReady = true;
+    syncCockpitModel();
+    needsRender = true;
+  };
+  window.addEventListener('message', onCockpitReady, { signal });
+  model.addEventListener('change', syncCockpitModel, { signal });
+  document.addEventListener('fullscreenchange', () => {
+    display.contentWindow?.postMessage({ type: 'stinnzo-cockpit-fullscreen', expanded: document.fullscreenElement === display }, location.origin);
+    needsRender = true;
+  }, { signal });
+  // Start loading only after the ready listener and display model are in place.
+  display.src = '/STINNZO-Experience.html?embed=1&cockpit=1#sim';
 
   const presets = {
     cam_driver_eye: ['Driver seat', [.32,1.075,.085], [.065,.863,-.64], 46],
@@ -245,7 +264,7 @@ async function start({ stage, status, view, model, feedback, onViewChange, onCon
     ray.setFromCamera(pointer, camera);
     const hit = ray.intersectObject(cabin.scene, true).find(({object}) =>
       object.isMesh && !/windows|d_glass|glazed/.test(object.material?.name?.toLowerCase() ?? ''));
-    if (screens.has(hit?.object)) return { screenAction: android.actionAt(hit.uv) };
+    if (screens.has(hit?.object) && !cockpitReady) return { screenAction: android.actionAt(hit.uv) };
     for (let object = hit?.object; object; object = object.parent) {
       if (object === wheel) return wheel;
       if (toggles.has(object)) return object;
@@ -331,7 +350,7 @@ async function start({ stage, status, view, model, feedback, onViewChange, onCon
   canvas.addEventListener('pointerleave', () => android.hover(''), { signal });
 
   canvas.addEventListener('keydown', event => {
-    if (android.key(event.key)) {
+    if (!cockpitReady && android.key(event.key)) {
       event.preventDefault();
       return;
     }
@@ -350,5 +369,6 @@ async function start({ stage, status, view, model, feedback, onViewChange, onCon
     needsRender = false;
     mixer.update(0);
     renderer.render(scene, camera);
+    if (cockpitReady) updateCockpit(activeScreen());
   });
 }

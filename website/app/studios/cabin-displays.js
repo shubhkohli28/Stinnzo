@@ -90,14 +90,14 @@ export function installDisplays(scene, select, requestRender, announce, onContro
     model.position.y += .018;
     model.position.z -= .003;
     anchor.add(model);
-    variants.set(id, model);
+    variants.set(id, { model, screen });
     screens.add(screen);
     select.add(new Option(profile.name, id));
   }
 
   function showProduct() {
     const profile = products[select.value];
-    for (const [id, model] of variants) {
+    for (const [id, { model }] of variants) {
       model.visible = id === select.value;
       // Raycaster layers keep hidden configurations out of the touchscreen hit test.
       model.traverse(part => part.layers.set(model.visible ? 0 : 1));
@@ -111,5 +111,5 @@ export function installDisplays(scene, select, requestRender, announce, onContro
   select.addEventListener('change', showProduct, { signal });
   showProduct();
   select.disabled = false;
-  return { screens, android };
+  return { screens, android, activeScreen: () => variants.get(select.value)?.screen };
 }

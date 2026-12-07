@@ -18,6 +18,8 @@ export default function CabinStudio() {
   const view = useRef<HTMLSelectElement>(null);
   const model = useRef<HTMLSelectElement>(null);
   const feedback = useRef<HTMLSpanElement>(null);
+  const display = useRef<HTMLIFrameElement>(null);
+  const [hasCockpit, setHasCockpit] = useState(false);
   const [camera, setCamera] = useState(driverSeat);
   const [controls, setControls] = useState<DisplayControls>();
   const isFocused = camera === displayView;
@@ -29,9 +31,16 @@ export default function CabinStudio() {
       view: view.current!,
       model: model.current!,
       feedback: feedback.current!,
+      display: display.current!,
       onViewChange: setCamera,
       onControlsChange: setControls,
     };
+    const ready = (event: MessageEvent) => {
+      if (event.origin === window.location.origin && event.source === elements.display.contentWindow && event.data?.type === 'stinnzo-cockpit-ready') {
+        setHasCockpit(true);
+      }
+    };
+    window.addEventListener('message', ready);
     let cancelled = false;
     let dispose: (() => void) | undefined;
     import('./cabin-viewer.js').then(({ mountCabin }) => {
@@ -41,6 +50,7 @@ export default function CabinStudio() {
     });
     return () => {
       cancelled = true;
+      window.removeEventListener('message', ready);
       dispose?.();
     };
   }, []);
@@ -65,8 +75,25 @@ export default function CabinStudio() {
       </div>
       <div className={styles.cabinStage} data-focused={isFocused} ref={stage}>
         <p className={styles.cabinStatus} ref={status} role="status">Loading the 3D cabin…</p>
+        <iframe
+          ref={display}
+          className={styles.cockpitScreen}
+          title="Interactive STINNZO cockpit"
+          allow="fullscreen"
+          allowFullScreen
+          tabIndex={-1}
+        />
       </div>
-      {controls && (
+      {hasCockpit && (
+        <div className={styles.cockpitActions}>
+          <button className={styles.fullDisplay} type="button" onClick={() => {
+            const request = display.current?.requestFullscreen?.();
+            if (request) void request.catch(() => showCamera(displayView));
+            else showCamera(displayView);
+          }}>Expand touchscreen</button>
+        </div>
+      )}
+      {controls && !hasCockpit && (
         <div className={styles.displayControls} role="group" aria-label="Android display controls">
           <div className={styles.displayContext}>
             <span>ANDROID DISPLAY</span>
@@ -85,7 +112,7 @@ export default function CabinStudio() {
         </div>
       )}
       <p className={styles.cabinHelp} id="cabin-instructions">
-        Tap the screen or use the controls below it. With the viewer focused, press 1–4 for actions or Esc for Home.
+        {hasCockpit ? 'Tap the dashboard to use its apps. Focus or expand the touchscreen for a closer look.' : 'Tap the screen or use the controls below it. With the viewer focused, press 1–4 for actions or Esc for Home.'}
       </p>
       <span ref={feedback} role="status" className={styles.cabinFeedback} />
     </div>
