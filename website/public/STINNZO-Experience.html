@@ -806,7 +806,8 @@ window.studioDrawing = function(kind) {
     const indicators=[config.sim?'4G LTE':'',config.surround?'360°':'',config.dsp?'DSP':'',config.gps?'GPS':''].filter(Boolean).join('   ·   ');
     const projectionPalette=['#111111','#111111','#111111','#111111'];
     const projected=(label,i)=>'<g transform="translate('+(95+172*i)+' 191)"><rect width="88" height="88" rx="22" fill="'+projectionPalette[i]+'"/>'+icon(['nav','music','phone','grid'][i],23,22,1.8)+'<text x="44" y="118" text-anchor="middle" font-size="18" fill="#fff">'+label+'</text></g>';
-    if(isCP||isAA) return svg('<g font-family="Arial, sans-serif">'+background+'<rect width="800" height="445" fill="#070707" opacity=".64"/><text x="42" y="52" font-size="22" fill="#FFFFFF">09:41</text>'+status+'<text x="86" y="136" font-size="44" fill="#FFFFFF">'+system+'</text>'+titles.map(projected).join('')+'<rect x="362" y="411" width="76" height="4" rx="2" fill="#FFFFFF"/></g>');
+    const carPlayBackdrop=config.solidBlackDisplay?'<rect width="800" height="445" fill="#050505"/>':background+'<rect width="800" height="445" fill="#070707" opacity=".64"/>';
+    if(isCP||isAA) return svg('<g font-family="Arial, sans-serif">'+carPlayBackdrop+'<text x="42" y="52" font-size="22" fill="#FFFFFF">09:41</text>'+status+'<text x="86" y="136" font-size="44" fill="#FFFFFF">'+system+'</text>'+titles.map(projected).join('')+'<rect x="362" y="411" width="76" height="4" rx="2" fill="#FFFFFF"/></g>');
     const appTiles=titles.map((label,i)=>(i===0&&/music only/i.test(config.apps)||i===2&&config.apps&&!/calls/i.test(config.apps))?'':tile(label,i)).join('');
     const mode = /minimal|mono/i.test(face)?'opacity=".55"':'';
     return svg('<g font-family="Arial, sans-serif"><g '+mode+'>'+background+'</g><text x="36" y="40" font-size="14" font-weight="700" letter-spacing="2.2" fill="#e5ebdf">'+brand.toUpperCase()+'  /  '+escape(system.toUpperCase())+'</text>'+status+'<text x="30" y="171" font-size="114" fill="#f6f8e9" font-weight="300" letter-spacing="-6">09:41</text><text x="38" y="205" font-size="19" fill="#c8d2b8" letter-spacing=".6">Thursday, 4 February</text>'+appTiles+'<text x="762" y="71" text-anchor="end" font-size="11" fill="#b0bca9">'+indicators+'</text></g>');
@@ -852,8 +853,9 @@ window.studioDrawing = function(kind) {
     return '<div class="mdl-stage" role="img" aria-label="Procedural three-dimensional infotainment system"><div class="mdl-float"><div class="mdl-rotor"><div class="mdl-body">'+chassis+'<div class="mdl-ply mdl-housing"></div><div class="mdl-ply mdl-rear">'+rear(c)+'</div><div class="mdl-ply mdl-board">'+board(c)+'</div><div class="mdl-ply mdl-frame"></div><div class="mdl-ply mdl-lcd">'+screen(c)+'</div><div class="mdl-ply mdl-glass"><i class="mdl-lens"></i><span>'+escape(c.brand||'STINNZO')+'</span></div></div></div></div><div class="mdl-ground"></div></div>';
   }
   function mountDevice(el,config={},options={}) {
-    el.innerHTML=deviceHTML(config,options.studio);
-    let c={...config}, yaw=options.hero?-19:-13, pitch=options.hero?9:4, zoom=1, mode='front', start;
+    let c={...config,solidBlackDisplay:el.classList.contains('oem-device')||config.solidBlackDisplay};
+    el.innerHTML=deviceHTML(c,options.studio);
+    let yaw=options.hero?-19:-13, pitch=options.hero?9:4, zoom=1, mode='front', start;
     const stage=el.querySelector('.mdl-stage'), rotor=stage.querySelector('.mdl-rotor');
     stage.classList.toggle('mdl-hero',!!options.hero);
     stage.classList.toggle('mdl-studio',!!options.studio);
