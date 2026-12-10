@@ -75,16 +75,15 @@
   inset: 3.5% 2.3% 6.8%;
   transform: translateZ(2px);
   border-radius: 1.25% / 2.2%;
-  background: #10160f;
+ background: #111111;
   backface-visibility: hidden;
 }
-.mdl-lcd svg { filter:saturate(var(--mdl-chroma)); }
-.mdl-studio .mdl-lcd svg { filter:grayscale(1); }
+.mdl-lcd svg { filter:grayscale(1); }
 .mdl-glass {
   inset: .55%;
   transform: translateZ(3px);
-  background: linear-gradient(119deg,rgba(219,225,206,.07),transparent 23%,transparent 68%,rgba(228,236,219,.025) 86%,transparent);
-  border: 1px solid rgba(230,232,216,.13);
+  background: linear-gradient(119deg,rgba(255,255,255,.07),transparent 23%,transparent 68%,rgba(255,255,255,.025) 86%,transparent);
+  border: 1px solid rgba(255,255,255,.13);
   backface-visibility: hidden;
 }
 .mdl-glass span {
@@ -95,7 +94,7 @@
 .mdl-board { inset: 18% 13% 16%; background:#31523d; border:1px solid #978959; border-radius:2%; transform:translateZ(-8px); }
 .mdl-housing { inset: 11% 9% 12%; background:linear-gradient(110deg,#242724,#515750 50%,#171a18); transform:translateZ(-12px); box-shadow:2px 3px 0 #22241e,4px 5px 0 #42463f,6px 7px 0 #222521,8px 9px 0 #333832; }
 .mdl-rear { inset: 14% 10% 15%; transform: translateZ(-23px) rotateY(180deg); border-radius:2%; backface-visibility: hidden; background:#434941; border:1px solid #92998c; }
-.mdl-separated .mdl-glass { transform: translateZ(min(14cqw,95px)); background:linear-gradient(115deg,#d8f4cc32,#c1cbcc05 50%,#ecffed17); border-color:#bdc1ab77; }
+.mdl-separated .mdl-glass { transform: translateZ(min(14cqw,95px)); background:linear-gradient(115deg,rgba(255,255,255,.20),rgba(255,255,255,.02) 50%,rgba(255,255,255,.09)); border-color:rgba(255,255,255,.47); }
 .mdl-separated .mdl-lcd { transform:translateZ(min(8cqw,60px)); }
 .mdl-separated .mdl-board { transform: translateZ(max(-7cqw,-65px)); }
 .mdl-separated .mdl-housing { transform: translateZ(max(-16cqw,-140px)); }
