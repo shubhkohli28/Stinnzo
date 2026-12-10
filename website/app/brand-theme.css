@@ -1,0 +1,38 @@
+:root {
+  --ink: #111111;
+  --cream: #FFFFFF;
+  --lime: #B7D800;
+  --brand-white: #FFFFFF;
+  --brand-black: #111111;
+}
+
+.brand {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+
+.brand-logo {
+  display: block;
+  width: clamp(112px, 12vw, 150px);
+  max-height: 52px;
+  height: auto;
+}
+
+footer .brand-logo {
+  width: 140px;
+}
+
+.hero .eyebrow span {
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.eyebrow.dark span {
+  color: rgba(17, 17, 17, 0.62);
+}
+
+@media (max-width: 800px) {
+  .brand-logo {
+    width: 124px;
+  }
+}

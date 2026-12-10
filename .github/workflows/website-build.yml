@@ -3,9 +3,11 @@ name: Website build
 on:
   push:
     branches:
+      - main
       - codex/integrated-showroom-studios
   pull_request:
     branches:
+      - main
       - landing-page-preview
     paths:
       - "website/**"

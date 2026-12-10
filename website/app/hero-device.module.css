@@ -3,7 +3,7 @@
   inset: 0;
   isolation: isolate;
   container-type: inline-size;
-  background: radial-gradient(ellipse at 66% 35%, #393027 0%, #201b16 41%, #111410 78%);
+  background: radial-gradient(ellipse at 66% 35%, #111111 0%, #111111 41%, #111111 78%);
 }
 .orbit {
   position: absolute;
@@ -37,12 +37,12 @@
 .front, .rear {
   inset: 0;
   border-radius: 2.5% / 4.4%;
-  border: 1px solid #777974;
+  border: 1px solid rgba(255,255,255,0.240);
 }
 .front {
   transform: translateZ(calc(var(--depth) / 2 + 1px));
-  background: linear-gradient(145deg, #242623, #050606 35% 72%, #181b18);
-  box-shadow: 0 0 0 1px #141514, inset 0 0 0 2px #ffffff12;
+  background: linear-gradient(145deg, #111111, #111111 35% 72%, #111111);
+  box-shadow: 0 0 0 1px rgba(255,255,255,0.240), inset 0 0 0 2px rgba(255,255,255,0.071);
 }
 .screen {
   position: absolute;
@@ -51,7 +51,7 @@
   max-height: 87%;
   overflow: hidden;
   border-radius: 1.4% / 2%;
-  background: #090a0a;
+  background: #111111;
 }
 .texture {
   position: absolute;
@@ -72,22 +72,28 @@
 .wordmark {
   position: absolute;
   inset: auto 0 1.9%;
-  color: #b8bbb7;
+  display: flex;
+  justify-content: center;
+  color: #FFFFFF;
   text-align: center;
   font: 700 clamp(6px,1.4cqw,13px)/1 Arial,sans-serif;
   letter-spacing: .23em;
 }
+.wordmark .brand-logo {
+  width: 26%;
+  max-height: none;
+}
 .rear {
   transform: rotateY(180deg) translateZ(calc(var(--depth) / 2 + 1px));
-  background: linear-gradient(145deg,#525650,#222521 42%,#373a34 82%,#101210);
+  background: linear-gradient(145deg,#111111,#111111 42%,#111111 82%,#111111);
 }
 .fins {
   position: absolute;
   inset: 9% 10% 30%;
-  border: 1px solid #646861;
+  border: 1px solid rgba(255,255,255,0.240);
   border-radius: 4px;
-  background: repeating-linear-gradient(90deg,#333632 0 2%,#777b73 2.2%,#181b18 2.6% 3.55%);
-  box-shadow: inset 0 11px 15px #ffffff20,inset 0 -12px 14px #05060566;
+  background: repeating-linear-gradient(90deg,#111111 0 2%,#111111 2.2%,#111111 2.6% 3.55%);
+  box-shadow: inset 0 11px 15px rgba(255,255,255,0.125),inset 0 -12px 14px rgba(255,255,255,0.400);
 }
 .ports {
   position: absolute;
@@ -98,14 +104,14 @@
 }
 .ports i {
   width: 16%;
-  border: 1px solid #71756c;
-  background: repeating-linear-gradient(90deg,#161714 0 18%,#736f58 18% 23%);
-  box-shadow: inset 0 0 5px #0a0b09;
+  border: 1px solid rgba(255,255,255,0.240);
+  background: repeating-linear-gradient(90deg,#111111 0 18%,#111111 18% 23%);
+  box-shadow: inset 0 0 5px rgba(255,255,255,0.240);
 }
 .left, .right, .top, .bottom {
   left: 50%;
   top: 50%;
-  background: linear-gradient(110deg,#343733,#5e615a 30%,#232622 70%,#10120f);
+  background: linear-gradient(110deg,#111111,#111111 30%,#111111 70%,#111111);
 }
 .left, .right {
   width: var(--depth);
@@ -117,7 +123,7 @@
 }
 .left { transform: translate(-50%, -50%) rotateY(-90deg) translateZ(calc(var(--width) / 2 - 1px)); }
 .right { transform: translate(-50%, -50%) rotateY(90deg) translateZ(calc(var(--width) / 2 - 1px)); }
-.left i, .right i { width: 48%; height: 8%; border-radius: 25%; background: #151715; border: 1px solid #656861; }
+.left i, .right i { width: 48%; height: 8%; border-radius: 25%; background: #111111; border: 1px solid rgba(255,255,255,0.240); }
 .top, .bottom { width: 97%; height: var(--depth); }
 .top { transform: translate(-50%, -50%) rotateX(90deg) translateZ(calc(var(--height) / 2 - 1px)); }
 .bottom { transform: translate(-50%, -50%) rotateX(-90deg) translateZ(calc(var(--height) / 2 - 1px)); }
@@ -126,7 +132,7 @@
   width: 84%;
   height: 16%;
   top: 77%;
-  background: radial-gradient(ellipse,#040504b5,transparent 69%);
+  background: radial-gradient(ellipse,rgba(17,17,17,0.710),transparent 69%);
   transform: rotate(-5deg);
   pointer-events: none;
 }
@@ -139,17 +145,17 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 14px;
-  color: #d4dacf;
+  color: #FFFFFF;
   font-size: 11px;
 }
 .views { display: flex; gap: 5px; }
 .views button {
   min-height: 36px;
   padding: 0 11px;
-  border: 1px solid #626b5d;
+  border: 1px solid rgba(255,255,255,0.240);
   border-radius: 3px;
-  background: #111410;
-  color: #f4f4ec;
+  background: #111111;
+  color: #FFFFFF;
   cursor: pointer;
   touch-action: manipulation;
 }

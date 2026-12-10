@@ -1,3 +1,4 @@
+import BrandLogo from '../brand-logo';
 import ProductVisual from './x80/viewer';
 import styles from './x80/x80.module.css';
 
@@ -40,8 +41,8 @@ export default function ProductPage({ id }: { id: keyof typeof concepts }) {
 
   return <>
     <header className={styles.header}>
-      <a href="/" className={styles.brand} aria-label="Stinnzo home"><svg viewBox="0 0 38 30" aria-hidden="true"><path d="M12 2h25l-5 7H18l-2 3H4zm-8 12h22l-5 6H0zm19-2h11L22 28H1l5-7h11z"/></svg>STINNZO <span>EXPERIENCE</span></a>
-      <a href="/#products" className={styles.headerBack}>← <span>Concept collection</span></a>
+      <a href="/" className={styles.brand} aria-label="Stinnzo home"><BrandLogo/></a>
+      <a href="/products" className={styles.headerBack}>← <span>Product collection</span></a>
     </header>
     <main id="top">
       <section className={styles.intro} aria-labelledby="concept-title">
@@ -79,6 +80,6 @@ export default function ProductPage({ id }: { id: keyof typeof concepts }) {
         </div>
       </section>
     </main>
-    <footer className={styles.footer}><a href="/">STINNZO</a><span>ILLUSTRATIVE CONCEPT MODELS</span><a href="#top">BACK TO TOP ↑</a></footer>
+    <footer className={styles.footer}><a href="/" aria-label="STINNZO home"><BrandLogo/></a><span>ILLUSTRATIVE CONCEPT MODELS</span><a href="#top">BACK TO TOP ↑</a></footer>
   </>;
 }

@@ -116,7 +116,6 @@ export default function HeroDevice() {
         <div className={styles.device} ref={model} style={openingStyle} aria-hidden="true">
           <div className={styles.front}>
             <div className={styles.screen} ref={screen}><div className={styles.texture} /></div>
-            <span className={styles.wordmark}>STINNZO</span>
           </div>
           <div className={styles.rear}>
             <div className={styles.fins} />

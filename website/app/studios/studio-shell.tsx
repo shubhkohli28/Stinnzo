@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import BrandLogo from '../brand-logo';
 import CabinStudio from './cabin-studio';
 import styles from './studios.module.css';
 
@@ -13,13 +14,10 @@ const studios = [
   { id: 'oem', number: '06', title: 'OEM & ODM Studio', category: 'Private label', description: 'Shape a starting brief for a branded system.' },
 ] as const;
 
+const showroomStudios = studios.filter((studio) => studio.id !== 'oem');
 type StudioId = (typeof studios)[number]['id'];
 
-function BrandMark() {
-  return <span className="mark" aria-hidden="true"><svg viewBox="0 0 38 30"><path d="M12 2h25l-5 7H18l-2 3H4zm-8 12h22l-5 6H0zm19-2h11L22 28H1l5-7h11z" /></svg></span>;
-}
-
-export default function StudioShell({ initialStudio, initialConcept }: { initialStudio: string; initialConcept: string }) {
+export default function StudioShell({ initialStudio, initialConcept, standalone = false }: { initialStudio: string; initialConcept: string; standalone?: boolean }) {
   const first = studios.find((studio) => studio.id === initialStudio)?.id ?? 'explore';
   const [active, setActive] = useState<StudioId>(first);
   const [androidMode, setAndroidMode] = useState<'cabin' | 'software'>('cabin');
@@ -46,6 +44,10 @@ export default function StudioShell({ initialStudio, initialConcept }: { initial
   }, []);
 
   function updateAddress(id: StudioId) {
+    if (standalone) {
+      window.history.replaceState(null, '', '/stinnzo-studio');
+      return;
+    }
     const params = new URLSearchParams({ studio: id });
     if (id === 'build' && initialConcept === 'x80') params.set('concept', 'x80');
     window.history.replaceState(null, '', `/studios?${params.toString()}`);
@@ -66,31 +68,44 @@ export default function StudioShell({ initialStudio, initialConcept }: { initial
   }
 
   const selected = studios.find((studio) => studio.id === active)!;
+  const pageTitleId = standalone ? 'stinnzo-studio-title' : 'showroom-title';
 
   return (
     <>
       <header className="header">
-        <a className="brand" href="/" aria-label="Stinnzo home"><BrandMark/><span>STINNZO</span><small>EXPERIENCE</small></a>
-        <nav aria-label="Main navigation"><a href="/#story">Our vision</a><a href="/#products">Products</a><a href="/studios" aria-current="page">The showroom</a></nav>
-        <a className="header-link" href="/#products">Concept collection <span>↗</span></a>
+        <a className="brand" href="/" aria-label="Stinnzo home"><BrandLogo/></a>
+        <nav aria-label="Main navigation"><a href="/products">Products</a><a href="/catalog">Large catalog</a><a href="/brands">Brands</a><a href="/studios" aria-current={standalone ? undefined : 'page'}>The showroom</a><a href="/stinnzo-studio" aria-current={standalone ? 'page' : undefined}>Studio</a></nav>
+        <a className="header-link" href="/products">Concept collection <span>↗</span></a>
       </header>
 
       <main className={styles.page} id="top">
-        <section className={styles.intro} aria-labelledby="showroom-title">
-          <p className="eyebrow dark"><i/> SIX INTERACTIVE STUDIOS</p>
-          <div className={styles.introRow}>
-            <div><h1 id="showroom-title">The showroom<span>.</span></h1><p>Choose a concept experience and explore the system from product design to software and brand development.</p></div>
-            <span className={styles.counter}>{selected.number} / 06 &nbsp; · &nbsp; {selected.category}</span>
-          </div>
-        </section>
+        {standalone ? (
+          <section className={styles.intro} aria-labelledby={pageTitleId}>
+            <p className="eyebrow dark"><i/> PRIVATE LABEL PROGRAMME</p>
+            <div className={styles.introRow}>
+              <div><h1 id={pageTitleId}>STINNZO Studio<span>.</span></h1><p>Explore an illustrative OEM/ODM workspace for shaping a product direction across hardware, software, identity and packaging.</p></div>
+              <span className={styles.counter}>OEM / ODM &nbsp; · &nbsp; INTERACTIVE CONCEPT</span>
+            </div>
+          </section>
+        ) : (
+          <section className={styles.intro} aria-labelledby={pageTitleId}>
+            <p className="eyebrow dark"><i/> SIX INTERACTIVE STUDIOS</p>
+            <div className={styles.introRow}>
+              <div><h1 id={pageTitleId}>The showroom<span>.</span></h1><p>Choose a concept experience and explore the system from product design to software and brand development.</p></div>
+              <span className={styles.counter}>{selected.number} / 05 &nbsp; · &nbsp; {selected.category}</span>
+            </div>
+          </section>
+        )}
 
-        <nav className={styles.studioNav} aria-label="Choose a showroom experience">
-          {studios.map((studio) => (
-            <button key={studio.id} type="button" onClick={() => selectStudio(studio.id)} aria-pressed={active === studio.id}>
-              <span className={styles.studioNumber}>{studio.number}</span><span className={styles.studioTitle}>{studio.title}</span><b aria-hidden="true">↗</b>
-            </button>
-          ))}
-        </nav>
+        {!standalone && (
+          <nav className={styles.studioNav} aria-label="Choose a showroom experience">
+            {showroomStudios.map((studio) => (
+              <button key={studio.id} type="button" onClick={() => selectStudio(studio.id)} aria-pressed={active === studio.id}>
+                <span className={styles.studioNumber}>{studio.number}</span><span className={styles.studioTitle}>{studio.title}</span><b aria-hidden="true">↗</b>
+              </button>
+            ))}
+          </nav>
+        )}
 
         <section className={styles.workspace} aria-label={selected.title}>
           <div className={styles.workspaceTop}>
@@ -125,7 +140,7 @@ export default function StudioShell({ initialStudio, initialConcept }: { initial
       </main>
 
       <footer className={styles.footer}>
-        <a href="/">STINNZO</a><span>ILLUSTRATIVE CONCEPT EXPERIENCES</span><a href="/#top">BACK TO HOME ↑</a>
+        <a className="brand" href="/"><BrandLogo/></a><span>ILLUSTRATIVE CONCEPT EXPERIENCES</span><a href="/#top">BACK TO HOME ↑</a>
       </footer>
     </>
   );
