@@ -787,7 +787,7 @@ window.studioDrawing = function(kind) {
       }
       silk+='<path d="'+d.join('')+'" opacity="'+(0.44+.48*Math.pow(Math.sin(Math.PI*t),.45)).toFixed(2)+'" />';
     }
-    return '<defs><linearGradient id="sky'+id+'" x2=".8" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#10140f"/><stop offset=".48" stop-color="#182010"/><stop offset="1" stop-color="#070b08"/></linearGradient><linearGradient id="silk'+id+'"><stop stop-color="#27351c"/><stop offset=".14" stop-color="#697944"/><stop offset=".35" stop-color="#a2b76d"/><stop offset=".53" stop-color="#d8fa80"/><stop offset=".69" stop-color="#9dc852"/><stop offset=".88" stop-color="#587831"/><stop offset="1" stop-color="#324c23"/></linearGradient></defs><rect width="800" height="445" fill="url(#sky'+id+')"/><g stroke="url(#silk'+id+')" fill="none" stroke-width=".85">'+silk+'</g>';
+    return '<defs><linearGradient id="sky'+id+'" x2=".8" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#101010"/><stop offset=".48" stop-color="#181818"/><stop offset="1" stop-color="#070707"/></linearGradient><linearGradient id="silk'+id+'"><stop stop-color="#272727"/><stop offset=".14" stop-color="#696969"/><stop offset=".35" stop-color="#a2a2a2"/><stop offset=".53" stop-color="#d8d8d8"/><stop offset=".69" stop-color="#9d9d9d"/><stop offset=".88" stop-color="#585858"/><stop offset="1" stop-color="#323232"/></linearGradient></defs><rect width="800" height="445" fill="url(#sky'+id+')"/><g stroke="url(#silk'+id+')" fill="none" stroke-width=".85">'+silk+'</g>';
   }
   let terrain;
   function screen(config) {
@@ -800,13 +800,13 @@ window.studioDrawing = function(kind) {
     const system=isCP?'CarPlay':isAA?'Android Auto':face;
     const tile=(label,i)=>{
       const x=35+i*187;
-      return '<g transform="translate('+x+' 350)"><rect width="172" height="62" rx="10" fill="#10170f" fill-opacity=".92" stroke="#a3b186" stroke-opacity=".27"/>'+icon(['nav','music','phone','grid'][i],15,20,.95,i===0?'#c9f580':'#d9dfcc')+'<text x="51" y="38" fill="#eff0e6" font-size="17">'+label+'</text></g>';
+      return '<g transform="translate('+x+' 350)"><rect width="172" height="62" rx="10" fill="#111111" fill-opacity=".92" stroke="#FFFFFF" stroke-opacity=".27"/>'+icon(['nav','music','phone','grid'][i],15,20,.95,'#FFFFFF')+'<text x="51" y="38" fill="#FFFFFF" font-size="17">'+label+'</text></g>';
     };
     const status=(config.wifi!==false?icon('wifi',701,21,.78):'')+(config.bluetooth!==false?icon('bt',733,21,.78):'')+icon('volume',763,21,.78);
     const indicators=[config.sim?'4G LTE':'',config.surround?'360°':'',config.dsp?'DSP':'',config.gps?'GPS':''].filter(Boolean).join('   ·   ');
-    const projectionPalette=isCP?['#409967','#b54f65','#37875e','#617482']:['#5c8bac','#856dae','#47796c','#52606b'];
+    const projectionPalette=['#111111','#111111','#111111','#111111'];
     const projected=(label,i)=>'<g transform="translate('+(95+172*i)+' 191)"><rect width="88" height="88" rx="22" fill="'+projectionPalette[i]+'"/>'+icon(['nav','music','phone','grid'][i],23,22,1.8)+'<text x="44" y="118" text-anchor="middle" font-size="18" fill="#fff">'+label+'</text></g>';
-    if(isCP||isAA) return svg('<g font-family="Arial, sans-serif">'+background+'<rect width="800" height="445" fill="#070d10" opacity=".64"/><text x="42" y="52" font-size="22" fill="#e6edda">09:41</text>'+status+'<text x="86" y="136" font-size="44" fill="#f4f5eb">'+system+'</text>'+titles.map(projected).join('')+'<rect x="362" y="411" width="76" height="4" rx="2" fill="#cccfc6"/></g>');
+    if(isCP||isAA) return svg('<g font-family="Arial, sans-serif">'+background+'<rect width="800" height="445" fill="#070707" opacity=".64"/><text x="42" y="52" font-size="22" fill="#FFFFFF">09:41</text>'+status+'<text x="86" y="136" font-size="44" fill="#FFFFFF">'+system+'</text>'+titles.map(projected).join('')+'<rect x="362" y="411" width="76" height="4" rx="2" fill="#FFFFFF"/></g>');
     const appTiles=titles.map((label,i)=>(i===0&&/music only/i.test(config.apps)||i===2&&config.apps&&!/calls/i.test(config.apps))?'':tile(label,i)).join('');
     const mode = /minimal|mono/i.test(face)?'opacity=".55"':'';
     return svg('<g font-family="Arial, sans-serif"><g '+mode+'>'+background+'</g><text x="36" y="40" font-size="14" font-weight="700" letter-spacing="2.2" fill="#e5ebdf">'+brand.toUpperCase()+'  /  '+escape(system.toUpperCase())+'</text>'+status+'<text x="30" y="171" font-size="114" fill="#f6f8e9" font-weight="300" letter-spacing="-6">09:41</text><text x="38" y="205" font-size="19" fill="#c8d2b8" letter-spacing=".6">Thursday, 4 February</text>'+appTiles+'<text x="762" y="71" text-anchor="end" font-size="11" fill="#b0bca9">'+indicators+'</text></g>');
