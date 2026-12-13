@@ -1,5 +1,23 @@
 import type { Metadata } from 'next';
+import { Geist } from 'next/font/google';
 import './globals.css';
 import './brand-theme.css';
-export const metadata: Metadata = { title: 'STINNZO — Beyond the dashboard', description: 'Explore the STINNZO automotive technology showroom concept.' };
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) { return <html lang="en"><body>{children}</body></html>; }
+
+const geist = Geist({
+  subsets: ['latin'],
+  weight: ['400', '600'],
+  variable: '--font-geist',
+});
+
+export const metadata: Metadata = {
+  title: 'STINNZO WORLD — Interactive 3D Showroom',
+  description: 'Explore the STINNZO WORLD interactive 3D automotive technology showroom.',
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <html lang="en" className={geist.variable}>
+      <body>{children}</body>
+    </html>
+  );
+}
