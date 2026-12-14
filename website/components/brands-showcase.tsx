@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useScroll, useSpring, useTransform } from 'motion/react';
 import styles from '../app/landing.module.css';
 
 export type BosMiniModel = {
@@ -47,12 +47,34 @@ export const BOS_MINI_MODELS: BosMiniModel[] = [
   },
 ];
 
-export default function BrandsShowcase() {
+export default function BrandsShowcase({ overlapStage = false }: { overlapStage?: boolean }) {
   const [activeId, setActiveId] = useState<BosMiniModel['id']>('crystal');
   const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
+  const sectionRef = useRef<HTMLElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
 
   const activeModel = BOS_MINI_MODELS.find((m) => m.id === activeId) ?? BOS_MINI_MODELS[0];
+
+  // Silky GPU-composited scroll progress driving the high-end entrance & 3D tilt-in.
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ['start 0.92', 'start 0.28'],
+  });
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 110,
+    damping: 24,
+    restDelta: 0.001,
+  });
+
+  const lineScaleX = useTransform(smoothProgress, [0, 1], [0.05, 1]);
+  const headingY = useTransform(smoothProgress, [0, 1], [52, 0]);
+  const headingOpacity = useTransform(smoothProgress, [0, 0.55, 1], [0.1, 0.85, 1]);
+  const panelY = useTransform(smoothProgress, [0, 1], [68, 0]);
+  const panelOpacity = useTransform(smoothProgress, [0, 0.5, 1], [0.08, 0.82, 1]);
+  const stageY = useTransform(smoothProgress, [0, 1], [86, 0]);
+  const stageScale = useTransform(smoothProgress, [0, 1], [0.91, 1]);
+  const stageRotateX = useTransform(smoothProgress, [0, 1], [12, 0]);
+  const stageOpacity = useTransform(smoothProgress, [0, 0.45, 1], [0.08, 0.85, 1]);
 
   const handlePointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const el = cardRef.current;
@@ -66,13 +88,17 @@ export default function BrandsShowcase() {
   const resetTilt = () => setTilt({ rx: 0, ry: 0 });
 
   return (
-    <section className={styles.brandsSection} id="brands" aria-labelledby="our-brands-title">
+    <section
+      ref={sectionRef}
+      className={overlapStage ? `${styles.brandsSection} ${styles.brandsSectionOverlap}` : styles.brandsSection}
+      id="brands"
+      aria-labelledby="our-brands-title"
+    >
+      <motion.div className={styles.brandsScrollLine} style={{ scaleX: lineScaleX }} aria-hidden="true" />
+
       <motion.div
         className={styles.sectionHeader}
-        initial={{ opacity: 0, y: 24 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, margin: '-100px' }}
-        transition={{ duration: 0.7, ease: 'easeOut' }}
+        style={{ y: headingY, opacity: headingOpacity, willChange: 'transform, opacity' }}
       >
         <div>
           <div className={styles.eyebrow}>
@@ -92,10 +118,7 @@ export default function BrandsShowcase() {
         {/* Left column: brand identity + interactive model selector */}
         <motion.div
           className={styles.brandInfoPanel}
-          initial={{ opacity: 0, y: 24 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-100px' }}
-          transition={{ duration: 0.7, delay: 0.08, ease: 'easeOut' }}
+          style={{ y: panelY, opacity: panelOpacity, willChange: 'transform, opacity' }}
         >
           <div className={styles.brandLogoBadge}>
             <Image
@@ -124,8 +147,16 @@ export default function BrandsShowcase() {
                   onClick={() => setActiveId(model.id)}
                   className={isSelected ? `${styles.brandTab} ${styles.brandTabActive}` : styles.brandTab}
                 >
-                  <span>{model.name}</span>
-                  <small>{model.badge.split('·')[0].trim()}</small>
+                  {isSelected && (
+                    <motion.span
+                      layoutId="bosMiniActiveTab"
+                      className={styles.brandTabGlow}
+                      transition={{ type: 'spring', stiffness: 360, damping: 30 }}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className={styles.brandTabText}>{model.name}</span>
+                  <small className={styles.brandTabCode}>{model.badge.split('·')[0].trim()}</small>
                 </motion.button>
               );
             })}
@@ -138,7 +169,7 @@ export default function BrandsShowcase() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.25 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
             >
               <p className={styles.brandSpecSummary}>{activeModel.summary}</p>
               <ul className={styles.brandSpecList}>
@@ -159,16 +190,19 @@ export default function BrandsShowcase() {
           </div>
         </motion.div>
 
-        {/* Right column: interactive 3D-tilting showcase card */}
+        {/* Right column: interactive 3D-tilting showcase card with scroll perspective entrance */}
         <motion.div
           ref={cardRef}
           className={styles.brandTiltOuter}
           onPointerMove={handlePointerMove}
           onPointerLeave={resetTilt}
-          initial={{ opacity: 0, y: 24 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-100px' }}
-          transition={{ duration: 0.7, delay: 0.14, ease: 'easeOut' }}
+          style={{
+            y: stageY,
+            scale: stageScale,
+            rotateX: stageRotateX,
+            opacity: stageOpacity,
+            willChange: 'transform, opacity',
+          }}
         >
           <motion.div
             className={styles.brandTiltStage}
@@ -188,7 +222,7 @@ export default function BrandsShowcase() {
                   initial={{ opacity: 0, scale: 0.94, rotateY: -8 }}
                   animate={{ opacity: 1, scale: 1, rotateY: 0 }}
                   exit={{ opacity: 0, scale: 0.95, rotateY: 8 }}
-                  transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                  transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
                 >
                   <Image
                     src={activeModel.image}
@@ -221,4 +255,3 @@ export default function BrandsShowcase() {
     </section>
   );
 }
-

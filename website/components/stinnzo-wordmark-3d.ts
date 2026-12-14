@@ -20,7 +20,6 @@ export type WordmarkRig = {
   stinnzoGroup: THREE.Group;
   worldGroup: THREE.Group;
   portalCenter: THREE.Vector3;
-  rings: THREE.Mesh[];
   particles: THREE.Points;
   letters: LetterPiece[];
   dispose: () => void;
@@ -252,31 +251,6 @@ export function createStinnzoWordmarkRig(): WordmarkRig {
     });
   });
 
-  // Gyroscopic orbital rings anchored on the lime "O" portal.
-  const rings: THREE.Mesh[] = [];
-  const ringSpecs = [
-    { radius: 0.92, tube: 0.012, color: '#B7D800', opacity: 0.72, tiltX: 0.45, tiltY: 0.2 },
-    { radius: 1.24, tube: 0.008, color: '#F5F5F0', opacity: 0.25, tiltX: -0.55, tiltY: 0.4 },
-    { radius: 1.68, tube: 0.007, color: '#B7D800', opacity: 0.22, tiltX: 0.22, tiltY: -0.65 },
-  ];
-
-  for (const spec of ringSpecs) {
-    const geo = new THREE.TorusGeometry(spec.radius, spec.tube, 16, 120);
-    const mat = new THREE.MeshBasicMaterial({
-      color: spec.color,
-      transparent: true,
-      opacity: spec.opacity,
-    });
-    geometries.push(geo);
-    materials.push(mat);
-
-    const ring = new THREE.Mesh(geo, mat);
-    ring.position.copy(portalCenter);
-    ring.rotation.set(spec.tiltX, spec.tiltY, 0);
-    root.add(ring);
-    rings.push(ring);
-  }
-
   // Ambient depth dust field for futuristic spatial scale during scroll.
   const particleCount = 260;
   const positions = new Float32Array(particleCount * 3);
@@ -311,7 +285,6 @@ export function createStinnzoWordmarkRig(): WordmarkRig {
     stinnzoGroup,
     worldGroup,
     portalCenter,
-    rings,
     particles,
     letters,
     dispose,

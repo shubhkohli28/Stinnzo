@@ -1,11 +1,5 @@
-import type { Metadata } from 'next';
-import StudioShell from '../studios/studio-shell';
+import { redirect } from 'next/navigation';
 
-export const metadata: Metadata = {
-  title: 'STINNZO Studio | OEM & ODM concept experience',
-  description: 'Explore an illustrative OEM/ODM concept workspace for hardware, software, product identity and packaging.',
-};
-
-export default function StinnzoStudioPage() {
-  return <StudioShell initialStudio="oem" initialConcept="" standalone />;
+export default function StinnzoStudioRedirect() {
+  redirect('/enquiry');
 }

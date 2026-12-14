@@ -13,10 +13,7 @@
 }
 
 .landingHeader {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
+  position: relative;
   z-index: 40;
   height: 76px;
   padding: 0 5%;
@@ -24,8 +21,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  background: linear-gradient(180deg, rgba(10, 10, 15, 0.86) 0%, rgba(10, 10, 15, 0) 100%);
-  backdrop-filter: blur(10px);
+  background: var(--bg);
+  border-bottom: 1px solid rgba(245, 245, 240, 0.06);
 }
 
 .landingNav {
@@ -45,10 +42,10 @@
   color: var(--accent);
 }
 
-/* One-time STINNZO WORLD portal scroll driver + fixed overlay */
+/* One-time STINNZO WORLD portal scroll trigger + fixed overlay */
 .heroPortalTrack {
   position: relative;
-  height: 195vh;
+  height: 112vh;
   z-index: 30;
 }
 
@@ -348,11 +345,34 @@
   color: var(--text-muted);
 }
 
-/* Our Brands interactive section */
+/* Our Brands interactive section — elevated showroom deck overlapping the 3D stage */
 .brandsSection {
-  padding: 112px 5%;
-  border-top: 1px solid var(--border);
-  background: radial-gradient(ellipse 70% 50% at 80% 35%, rgba(183, 216, 0, 0.06), transparent 70%), var(--bg);
+  position: relative;
+  z-index: 8;
+  padding: 108px 5% 116px;
+  border-radius: 36px 36px 0 0;
+  border-top: 1px solid rgba(183, 216, 0, 0.32);
+  background:
+    radial-gradient(ellipse 65% 42% at 50% 0%, rgba(183, 216, 0, 0.1), transparent 70%),
+    radial-gradient(ellipse 70% 50% at 80% 42%, rgba(183, 216, 0, 0.05), transparent 70%),
+    #0C0D13;
+  box-shadow: 0 -28px 80px rgba(0, 0, 0, 0.92);
+  overflow-x: clip;
+}
+
+.brandsSectionOverlap {
+  margin-top: -36px;
+}
+
+.brandsScrollLine {
+  position: absolute;
+  top: 0;
+  left: 8%;
+  right: 8%;
+  height: 2px;
+  background: linear-gradient(90deg, rgba(183, 216, 0, 0), var(--accent) 50%, rgba(183, 216, 0, 0));
+  box-shadow: 0 0 18px rgba(183, 216, 0, 0.65);
+  transform-origin: center center;
 }
 
 .brandsMainHeading {
@@ -413,6 +433,8 @@
 }
 
 .brandTab {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -426,14 +448,28 @@
   transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
+.brandTabGlow {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  border: 1.5px solid var(--accent);
+  background: rgba(183, 216, 0, 0.12);
+  pointer-events: none;
+}
+
+.brandTabText,
+.brandTabCode {
+  position: relative;
+  z-index: 1;
+}
+
 .brandTab:hover {
   border-color: rgba(183, 216, 0, 0.5);
   background: var(--surface-hover);
 }
 
 .brandTabActive {
-  border-color: var(--accent);
-  background: rgba(183, 216, 0, 0.1);
+  border-color: transparent;
 }
 
 .brandTab span {
@@ -622,12 +658,12 @@
 /* Full-viewport 3D Showroom Podium Section */
 .podiumSection {
   position: relative;
+  z-index: 2;
   width: 100%;
-  height: 100vh;
-  min-height: 700px;
+  height: calc(100vh - 76px);
+  min-height: 620px;
   overflow: hidden;
   background: #0A0A0F;
-  border-top: 1px solid var(--border);
 }
 
 .podiumAtmosphere {
@@ -693,6 +729,39 @@
   background: rgba(183, 216, 0, 0.18);
   color: var(--accent);
   transform: translateY(-2px);
+}
+
+.podiumGoBackBtn {
+  position: absolute;
+  top: 26px;
+  left: 5%;
+  z-index: 8;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(183, 216, 0, 0.45);
+  background: rgba(14, 15, 21, 0.84);
+  backdrop-filter: blur(12px);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.8);
+  transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+}
+
+.podiumGoBackBtn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(183, 216, 0, 0.12);
+}
+
+.podiumGoBackArrow {
+  font-size: 16px;
+  line-height: 1;
+  color: var(--accent);
 }
 
 .selectedCardWrap {
@@ -786,7 +855,6 @@
 
 /* Interactive /brands & /brands/bos-mini subpage styles */
 .bosPageBody {
-  padding-top: 76px;
   background: var(--bg);
   color: var(--text-primary);
 }
@@ -923,6 +991,533 @@
   flex: 1;
 }
 
+/* Authorized showroom password gate */
+.gateMain {
+  position: relative;
+  min-height: calc(100vh - 76px);
+  padding: 40px 5%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.gateCard {
+  position: relative;
+  z-index: 4;
+  width: min(100%, 460px);
+  padding: clamp(28px, 4vw, 40px);
+  border-radius: 22px;
+  border: 1px solid rgba(183, 216, 0, 0.35);
+  background: rgba(16, 17, 24, 0.88);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 30px 70px -20px rgba(0, 0, 0, 0.9), 0 0 42px -18px rgba(183, 216, 0, 0.22);
+}
+
+.gateTitle {
+  margin: 0 0 12px;
+  font-size: clamp(32px, 4vw, 44px);
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+  color: var(--text-primary);
+}
+
+.gateTitle em {
+  font-style: normal;
+  color: var(--accent);
+}
+
+.gateSubtitle {
+  margin: 0 0 26px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.gateForm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gateLabel {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.gateInputWrap {
+  display: flex;
+  align-items: center;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: #0A0A0F;
+  transition: border-color 0.2s ease;
+}
+
+.gateInputWrap:focus-within {
+  border-color: var(--accent);
+}
+
+.gateInput {
+  flex: 1;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 15px;
+  font-family: inherit;
+  outline: none;
+}
+
+.gateToggleBtn {
+  padding: 8px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gateToggleBtn:hover {
+  color: var(--accent);
+}
+
+.gateError {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: #FF6B6B;
+}
+
+.gateSubmitBtn {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #0A0A0F;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+.gateSubmitBtn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px -8px rgba(183, 216, 0, 0.55);
+}
+
+.gateSubmitBtn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.gateBackLink {
+  display: inline-block;
+  margin-top: 22px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.gateBackLink:hover {
+  color: var(--accent);
+}
+
+/* Route transition curtain when moving from Home to subpages */
+.routeTransitionShell {
+  position: relative;
+}
+
+.routeCurtain {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: #0A0A0F;
+  transform-origin: top center;
+  pointer-events: none;
+}
+
+.routeCurtainEdge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, rgba(183, 216, 0, 0), var(--accent) 50%, rgba(183, 216, 0, 0));
+  box-shadow: 0 0 22px rgba(183, 216, 0, 0.7);
+}
+
+/* Bespoke architectural Enquiry page */
+.enquiryStudioMain {
+  background: var(--bg);
+  color: var(--text-primary);
+  padding: 56px 5% 112px;
+}
+
+.enquiryHeroBand {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding-bottom: 44px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  align-items: center;
+  gap: 32px;
+}
+
+.enquiryKicker {
+  display: inline-block;
+  margin-bottom: 18px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  color: var(--accent);
+}
+
+.enquiryHeroTitle {
+  margin: 0 0 18px;
+  font-size: clamp(46px, 6.4vw, 88px);
+  font-weight: 600;
+  line-height: 0.96;
+  letter-spacing: -0.045em;
+  color: var(--text-primary);
+}
+
+.enquiryHeroTitle em {
+  font-style: normal;
+  color: var(--accent);
+}
+
+.enquiryHeroLead {
+  margin: 0;
+  max-width: 540px;
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.enquiryHeroDial {
+  width: 240px;
+  height: 240px;
+  justify-self: end;
+}
+
+.enquiryEmblemHost {
+  width: 100%;
+  height: 100%;
+}
+
+.enquiryTrackNav {
+  margin: 0 0 36px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.enquiryTrackBtn {
+  position: relative;
+  padding: 18px 14px;
+  border: 0;
+  border-right: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.enquiryTrackBtn:last-child {
+  border-right: 0;
+}
+
+.enquiryTrackBtn:hover {
+  color: var(--text-primary);
+  background: rgba(245, 245, 240, 0.025);
+}
+
+.enquiryTrackBtnActive {
+  color: var(--text-primary);
+  background: rgba(183, 216, 0, 0.04);
+}
+
+.enquiryTrackNum {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+}
+
+.enquiryTrackLabel {
+  font-size: clamp(14px, 1.2vw, 17px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.enquiryTrackRule {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--accent);
+}
+
+.enquirySplit {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding-top: 44px;
+  border-top: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: clamp(32px, 5vw, 68px);
+  align-items: start;
+}
+
+.enquiryFaqLeft {
+  min-width: 0;
+}
+
+.enquiryDeskRight {
+  min-width: 0;
+  padding-left: clamp(24px, 4vw, 56px);
+  border-left: 1px solid var(--border);
+}
+
+.enquiryPartLabel {
+  display: inline-block;
+  margin-bottom: 10px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--accent);
+}
+
+.enquiryColumnHead {
+  margin-bottom: 26px;
+}
+
+.enquiryColumnHead h2 {
+  margin: 0 0 8px;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  color: var(--text-primary);
+}
+
+.enquiryColumnHead p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.editorialForm {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.editorialRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+}
+
+.editorialField {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.editorialField span {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.editorialField input,
+.editorialField select,
+.editorialField textarea {
+  width: 100%;
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid rgba(245, 245, 240, 0.18);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 16px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.22s ease;
+}
+
+.editorialField select option {
+  background: #111218;
+  color: #F5F5F0;
+}
+
+.editorialField textarea {
+  resize: vertical;
+  min-height: 84px;
+}
+
+.editorialField input::placeholder,
+.editorialField textarea::placeholder {
+  color: rgba(156, 156, 168, 0.45);
+}
+
+.editorialField input:focus,
+.editorialField select:focus,
+.editorialField textarea:focus {
+  border-bottom-color: var(--accent);
+}
+
+.editorialSubmitRow {
+  padding-top: 8px;
+}
+
+.enquiryActionBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+  padding: 15px 28px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent);
+  color: #0A0A0F;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.25s ease;
+}
+
+.enquiryActionBtn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 32px -10px rgba(183, 216, 0, 0.5);
+}
+
+.enquiryActionBtn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.enquiryActionArrow {
+  transition: transform 0.2s ease;
+}
+
+.enquiryActionBtn:hover .enquiryActionArrow {
+  transform: translate(2px, -2px);
+}
+
+.enquiryReceipt {
+  padding: 28px 0;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.enquiryReceiptCode {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--accent);
+}
+
+.enquiryReceipt h3 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.enquiryReceipt p {
+  margin: 0 0 10px;
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--text-muted);
+}
+
+.editorialFaqList {
+  border-top: 1px solid var(--border);
+}
+
+.editorialFaqRow {
+  border-bottom: 1px solid var(--border);
+}
+
+.editorialFaqTrigger {
+  width: 100%;
+  padding: 20px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 24px;
+  align-items: baseline;
+  gap: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.editorialFaqTrigger:hover {
+  color: var(--accent);
+}
+
+.editorialFaqNum {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+}
+
+.editorialFaqQuestion {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.editorialFaqCross {
+  justify-self: end;
+  font-size: 20px;
+  font-weight: 300;
+  color: var(--text-muted);
+  transition: transform 0.24s ease, color 0.2s ease;
+}
+
+.editorialFaqCrossOpen {
+  transform: rotate(45deg);
+  color: var(--accent);
+}
+
+.faqAnswerWrap {
+  overflow: hidden;
+}
+
+.editorialFaqAnswer {
+  margin: 0;
+  padding: 0 24px 22px 46px;
+  font-size: 14px;
+  line-height: 1.68;
+  color: var(--text-muted);
+}
+
 .footer {
   padding: 44px 5%;
   border-top: 1px solid var(--border);
@@ -945,15 +1540,390 @@
   color: var(--accent);
 }
 
+/* Architectural Products & Catalog page */
+.productsArchMain {
+  background: var(--bg);
+  color: var(--text-primary);
+  padding: 48px 5% 112px;
+}
+
+.productsArchHero {
+  max-width: 1320px;
+  margin: 0 auto 56px;
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: clamp(24px, 5vw, 64px);
+  align-items: center;
+}
+
+.productsArchCopy {
+  min-width: 0;
+}
+
+.productsArchTitle {
+  margin: 0 0 18px;
+  font-size: clamp(46px, 6.2vw, 86px);
+  font-weight: 600;
+  line-height: 0.95;
+  letter-spacing: -0.045em;
+  color: var(--text-primary);
+}
+
+.productsArchTitle em {
+  font-style: normal;
+  color: var(--accent);
+}
+
+.productsArchLead {
+  margin: 0 0 36px;
+  max-width: 440px;
+  font-size: 16px;
+  line-height: 1.65;
+  color: var(--text-muted);
+}
+
+.spotlightSelectorRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px;
+  border-top: 1px solid var(--border);
+  padding-top: 22px;
+}
+
+.spotlightSwitch {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  padding: 0 0 8px;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.spotlightSwitch span {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+
+.spotlightSwitch strong {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.spotlightSwitch:hover {
+  color: var(--text-primary);
+}
+
+.spotlightSwitchActive {
+  color: var(--text-primary);
+  border-bottom-color: var(--accent);
+}
+
+.spotlightSwitchActive span {
+  color: var(--accent);
+}
+
+.productsArchStage {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.productsHeroCanvas {
+  width: 100%;
+  height: 360px;
+  cursor: grab;
+}
+
+.productsHeroCanvas:active {
+  cursor: grabbing;
+}
+
+.productsArchStageMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  color: var(--text-muted);
+}
+
+.productsInlineLink {
+  color: var(--accent);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  transition: opacity 0.2s ease;
+}
+
+.productsInlineLink:hover {
+  opacity: 0.8;
+}
+
+/* Architectural Hairline Catalog Grid */
+.catalogArchSection {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding-top: 52px;
+  border-top: 1px solid var(--border);
+}
+
+.catalogArchTop {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  margin-bottom: 36px;
+}
+
+.catalogArchHeading h2 {
+  margin: 0;
+  font-size: clamp(32px, 4vw, 52px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.catalogArchFilters {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.catalogTabsBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px;
+}
+
+.catalogTab {
+  position: relative;
+  padding: 14px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.catalogTab:hover,
+.catalogTabActive {
+  color: var(--text-primary);
+}
+
+.catalogTabRule {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--accent);
+}
+
+.catalogSearchWrap {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: min(100%, 320px);
+  padding-bottom: 6px;
+}
+
+.srOnlyLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+.catalogSearchInput {
+  flex: 1;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 15px;
+  font-family: inherit;
+  outline: none;
+}
+
+.catalogSearchInput::placeholder {
+  color: rgba(156, 156, 168, 0.55);
+}
+
+.catalogCount {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.catalogArchGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+}
+
+.catalogArchCell {
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: #0B0C11;
+  transition: background-color 0.25s ease;
+}
+
+.catalogArchCell:hover {
+  background: #101219;
+}
+
+.catalogArchLink {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 26px;
+}
+
+.catalogArchIndexRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  color: var(--text-muted);
+}
+
+.catalogArchArrow {
+  font-size: 16px;
+  color: var(--accent);
+  transition: transform 0.22s ease;
+}
+
+.catalogArchCell:hover .catalogArchArrow {
+  transform: translate(3px, -3px);
+}
+
+.catalogArchMedia {
+  position: relative;
+  aspect-ratio: 1.2;
+  margin: 20px 0;
+  overflow: hidden;
+}
+
+.catalogArchImg {
+  object-fit: contain;
+  padding: 12px;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.catalogArchCell:hover .catalogArchImg {
+  transform: scale(1.06);
+}
+
+.catalogArchFooter {
+  margin-top: auto;
+  padding-top: 18px;
+  border-top: 1px solid rgba(245, 245, 240, 0.08);
+}
+
+.catalogArchFooter h3 {
+  margin: 0 0 6px;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: var(--text-primary);
+}
+
+.catalogArchFooter p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.catalogEmpty {
+  padding: 56px 0;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.catalogEmpty p {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.catalogEmpty span {
+  font-size: 14px;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.productsCtaBand {
+  max-width: 1320px;
+  margin: 72px auto 0;
+  padding-top: 44px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.productsCtaBand h2 {
+  margin: 0;
+  font-size: clamp(26px, 3vw, 38px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
 @media (max-width: 960px) {
   .brandStageGrid,
-  .bosHeroGrid {
+  .bosHeroGrid,
+  .enquirySplit,
+  .productsArchHero {
     grid-template-columns: 1fr;
+  }
+
+  .enquiryHeroBand {
+    grid-template-columns: 1fr;
+  }
+
+  .enquiryHeroDial {
+    justify-self: start;
+    width: 180px;
+    height: 180px;
+  }
+
+  .enquiryDeskRight {
+    padding-left: 0;
+    padding-top: 36px;
+    border-left: 0;
+    border-top: 1px solid var(--border);
   }
 
   .productGrid,
   .studioGrid,
-  .bosCardsGrid {
+  .bosCardsGrid,
+  .catalogArchGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -963,8 +1933,19 @@
     display: none;
   }
 
-  .brandModelTabs {
+  .brandModelTabs,
+  .enquiryTrackNav,
+  .editorialRow {
     grid-template-columns: 1fr;
+  }
+
+  .enquiryTrackBtn {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .enquiryTrackBtn:last-child {
+    border-bottom: 0;
   }
 
   .sectionHeader {
@@ -974,7 +1955,8 @@
 
   .productGrid,
   .studioGrid,
-  .bosCardsGrid {
+  .bosCardsGrid,
+  .catalogArchGrid {
     grid-template-columns: 1fr;
   }
 

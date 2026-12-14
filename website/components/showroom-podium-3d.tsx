@@ -12,28 +12,21 @@ export default function ShowroomPodium3D() {
   const sectionRef = useRef<HTMLElement>(null);
   const canvasHostRef = useRef<HTMLDivElement>(null);
   const selectedIdRef = useRef<string | null>(null);
-  const isInViewRef = useRef(false);
+  const selectedSinceRef = useRef<number>(0);
+  const isInViewRef = useRef(true);
+  const hasEnteredViewRef = useRef(true);
   const [selectedModel, setSelectedModel] = useState<PodiumModelSpec | null>(null);
   const [hoveredModel, setHoveredModel] = useState<PodiumModelSpec | null>(null);
 
   useEffect(() => {
     selectedIdRef.current = selectedModel?.id ?? null;
+    selectedSinceRef.current = performance.now();
   }, [selectedModel]);
 
   useEffect(() => {
     const section = sectionRef.current;
     const host = canvasHostRef.current;
     if (!section || !host) return;
-
-    const visibilityObserver = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          isInViewRef.current = true;
-        }
-      },
-      { threshold: 0.15 }
-    );
-    visibilityObserver.observe(section);
 
     let renderer: THREE.WebGLRenderer;
     try {
@@ -43,10 +36,10 @@ export default function ShowroomPodium3D() {
         powerPreference: 'high-performance',
       });
     } catch {
-      return () => visibilityObserver.disconnect();
+      return;
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.28;
     renderer.domElement.style.width = '100%';
@@ -173,10 +166,11 @@ export default function ShowroomPodium3D() {
 
     const animate = (now: number) => {
       rafId = requestAnimationFrame(animate);
+      if (!isInViewRef.current) return;
       const elapsed = (now - startTime) * 0.001;
 
-      if (isInViewRef.current && entryProgress < 1) {
-        entryProgress = Math.min(1, entryProgress + 0.024);
+      if (hasEnteredViewRef.current && entryProgress < 1) {
+        entryProgress = Math.min(1, entryProgress + 0.028);
       }
 
       currentParallax.x += (targetParallax.x - currentParallax.x) * 0.07;
@@ -250,9 +244,19 @@ export default function ShowroomPodium3D() {
         const nextScale = THREE.MathUtils.lerp(item.root.scale.x, targetScale, 0.11);
         item.root.scale.setScalar(nextScale);
 
-        // Smooth continuous 3D rotation on every podium + model, plus drag spin when centered
+        // Turn selected model squarely front-facing first, then begin showcase rotation from front.
+        const targetModelYaw = isSelected ? 0 : item.spec.homeYaw;
+        item.modelGroup.rotation.y = THREE.MathUtils.lerp(item.modelGroup.rotation.y, targetModelYaw, 0.14);
+
         if (isSelected) {
-          item.turntable.rotation.y = elapsed * 0.45 + dragSpin;
+          const selectedElapsed = Math.max(0, (now - selectedSinceRef.current) * 0.001);
+          if (selectedElapsed < 0.45 && Math.abs(dragSpin) < 0.01) {
+            const wrappedYaw = ((item.turntable.rotation.y + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+            item.turntable.rotation.y = THREE.MathUtils.lerp(wrappedYaw, 0, 0.18);
+          } else {
+            const spinElapsed = Math.max(0, selectedElapsed - 0.45);
+            item.turntable.rotation.y = spinElapsed * 0.38 + dragSpin;
+          }
         } else {
           item.turntable.rotation.y = Math.sin(elapsed * 0.55 + item.spinOffset) * 0.35 + elapsed * 0.22;
         }
@@ -264,7 +268,25 @@ export default function ShowroomPodium3D() {
       renderer.render(scene, camera);
     };
 
-    rafId = requestAnimationFrame(animate);
+    const visibilityObserver = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        // Ignore zero-height transient measurements so the podium loop never stalls.
+        if (entry.boundingClientRect.height === 0) return;
+        isInViewRef.current = entry.isIntersecting;
+        if (entry.isIntersecting) {
+          hasEnteredViewRef.current = true;
+        }
+      },
+      { threshold: 0.01 }
+    );
+    visibilityObserver.observe(section);
+
+    // Render an immediate frame so all 8 podiums and models appear without waiting.
+    isInViewRef.current = true;
+    hasEnteredViewRef.current = true;
+    animate(performance.now());
 
     return () => {
       cancelAnimationFrame(rafId);
@@ -319,6 +341,27 @@ export default function ShowroomPodium3D() {
         </div>
       )}
 
+      {/* Top-left Go Back button with arrow when a model is centered */}
+      <AnimatePresence>
+        {selectedModel && (
+          <motion.button
+            key="podium-go-back"
+            type="button"
+            className={styles.podiumGoBackBtn}
+            onClick={() => setSelectedModel(null)}
+            initial={{ opacity: 0, x: -18 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -14 }}
+            whileHover={{ x: -3 }}
+            whileTap={{ scale: 0.96 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <span className={styles.podiumGoBackArrow} aria-hidden="true">←</span>
+            <span>Go back</span>
+          </motion.button>
+        )}
+      </AnimatePresence>
+
       {/* Centered inspection card directly below the selected 3D model */}
       <AnimatePresence>
         {selectedModel && (
@@ -338,13 +381,6 @@ export default function ShowroomPodium3D() {
                 <Link href={selectedModel.href} className={styles.viewMoreBtn}>
                   View More <span aria-hidden="true">↗</span>
                 </Link>
-                <button
-                  type="button"
-                  className={styles.closeStageBtn}
-                  onClick={() => setSelectedModel(null)}
-                >
-                  Back to stage
-                </button>
               </div>
             </div>
           </motion.div>

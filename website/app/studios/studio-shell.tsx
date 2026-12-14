@@ -73,8 +73,8 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
   return (
     <>
       <header className="header">
-        <a className="brand" href="/" aria-label="Stinnzo home"><BrandLogo/></a>
-        <nav aria-label="Main navigation"><a href="/products">Products</a><a href="/catalog">Large catalog</a><a href="/brands">Brands</a><a href="/studios" aria-current={standalone ? undefined : 'page'}>The showroom</a><a href="/stinnzo-studio" aria-current={standalone ? 'page' : undefined}>Studio</a></nav>
+        <a className="brand" href="/?home=1" aria-label="Stinnzo home"><BrandLogo/></a>
+        <nav aria-label="Main navigation"><a href="/?home=1">Home</a><a href="/products">Products</a><a href="/brands">Brands</a><a href="/studios" aria-current={standalone ? undefined : 'page'}>The showroom</a><a href="/enquiry" aria-current={standalone ? 'page' : undefined}>Enquiry</a></nav>
         <a className="header-link" href="/products">Concept collection <span>↗</span></a>
       </header>
 

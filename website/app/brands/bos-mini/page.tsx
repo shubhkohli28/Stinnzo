@@ -13,15 +13,15 @@ export default function BosMiniPage() {
   return (
     <div id="top" className={styles.landingRoot}>
       <header className={styles.landingHeader}>
-        <Link className="brand" href="/" aria-label="Stinnzo home">
+        <Link className="brand" href="/?home=1" aria-label="Stinnzo home">
           <BrandLogo />
         </Link>
         <nav className={styles.landingNav} aria-label="Main navigation">
+          <Link href="/?home=1">Home</Link>
           <Link href="/products">Products</Link>
-          <Link href="/catalog">Large catalog</Link>
           <Link href="/brands" aria-current="page">Brands</Link>
           <Link href="/studios">The showroom</Link>
-          <Link href="/stinnzo-studio">Studio</Link>
+          <Link href="/enquiry">Enquiry</Link>
         </nav>
       </header>
 

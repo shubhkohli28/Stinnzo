@@ -3,12 +3,19 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { useScroll } from 'motion/react';
 import { createStinnzoWordmarkRig } from './stinnzo-wordmark-3d';
 import styles from '../app/landing.module.css';
 
 function easeOutCubic(t: number): number {
   return 1 - Math.pow(1 - t, 3);
+}
+
+function easeInOutSine(t: number): number {
+  return -(Math.cos(Math.PI * t) - 1) / 2;
+}
+
+function easeInOutCubic(t: number): number {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
 function clamp01(value: number): number {
@@ -20,32 +27,14 @@ type Hero3DStageProps = {
 };
 
 export default function Hero3DStage({ onPortalComplete }: Hero3DStageProps) {
-  const trackRef = useRef<HTMLDivElement>(null);
   const portalOverlayRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   const canvasHostRef = useRef<HTMLDivElement>(null);
-  const scrollProgressRef = useRef(0);
   const completedRef = useRef(false);
   const onCompleteRef = useRef(onPortalComplete);
   onCompleteRef.current = onPortalComplete;
 
   const [webglReady, setWebglReady] = useState(true);
-
-  const { scrollYProgress } = useScroll({
-    target: trackRef,
-    offset: ['start start', 'end end'],
-  });
-
-  useEffect(() => {
-    const unsubscribe = scrollYProgress.on('change', (latest) => {
-      scrollProgressRef.current = latest;
-      if (latest >= 0.97 && !completedRef.current) {
-        completedRef.current = true;
-        onCompleteRef.current();
-      }
-    });
-    return () => unsubscribe();
-  }, [scrollYProgress]);
 
   useEffect(() => {
     const host = canvasHostRef.current;
@@ -63,13 +52,13 @@ export default function Hero3DStage({ onPortalComplete }: Hero3DStageProps) {
       return;
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.24;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
-    renderer.domElement.style.touchAction = 'pan-y';
+    renderer.domElement.style.touchAction = 'none';
     host.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -106,6 +95,54 @@ export default function Hero3DStage({ onPortalComplete }: Hero3DStageProps) {
     resize();
     const observer = new ResizeObserver(resize);
     observer.observe(host);
+
+    // One small scroll gesture triggers a slow, luxury-smooth dive through the O portal.
+    let diveStartTime: number | null = null;
+    const DIVE_DURATION = 2.35;
+    let touchStartY: number | null = null;
+
+    const triggerDive = () => {
+      if (diveStartTime !== null || completedRef.current) return;
+      diveStartTime = performance.now();
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      if (e.deltaY > 4) {
+        e.preventDefault();
+        triggerDive();
+      }
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches[0]) touchStartY = e.touches[0].clientY;
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (touchStartY !== null && e.touches[0]) {
+        const swipeUp = touchStartY - e.touches[0].clientY;
+        if (swipeUp > 14) {
+          e.preventDefault();
+          triggerDive();
+        }
+      }
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {
+        e.preventDefault();
+        triggerDive();
+      }
+    };
+
+    const onScroll = () => {
+      if (window.scrollY > 8) triggerDive();
+    };
+
+    window.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: false });
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('scroll', onScroll, { passive: true });
 
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2(99, 99);
@@ -187,15 +224,19 @@ export default function Hero3DStage({ onPortalComplete }: Hero3DStageProps) {
 
     const startTime = performance.now();
     let rafId = 0;
-    let smoothedScroll = 0;
 
     const animate = (now: number) => {
-      rafId = requestAnimationFrame(animate);
       const elapsed = (now - startTime) * 0.001;
+      const rawDive = diveStartTime !== null ? clamp01((now - diveStartTime) * 0.001 / DIVE_DURATION) : 0;
+      const s = easeInOutCubic(rawDive);
 
-      const rawScroll = scrollProgressRef.current;
-      smoothedScroll += (rawScroll - smoothedScroll) * 0.14;
-      const s = clamp01(smoothedScroll);
+      if (rawDive >= 1 && !completedRef.current) {
+        completedRef.current = true;
+        onCompleteRef.current();
+        return;
+      }
+
+      rafId = requestAnimationFrame(animate);
 
       if (!dragStart) {
         dragOffset.x *= 0.94;
@@ -205,8 +246,8 @@ export default function Hero3DStage({ onPortalComplete }: Hero3DStageProps) {
       currentTilt.y += (targetTilt.y - currentTilt.y) * 0.08;
 
       const baseCamZ = camera.aspect < 1 ? 11.2 / Math.max(camera.aspect, 0.48) : 10.2;
-      const splitPhase = easeOutCubic(clamp01(s / 0.45));
-      const warpPhase = Math.pow(clamp01((s - 0.32) / 0.68), 1.45);
+      const splitPhase = easeInOutSine(clamp01(s / 0.48));
+      const warpPhase = easeInOutSine(clamp01((s - 0.22) / 0.78));
 
       const portalX = rig.portalCenter.x;
       const portalY = rig.portalCenter.y;
@@ -214,16 +255,16 @@ export default function Hero3DStage({ onPortalComplete }: Hero3DStageProps) {
       camera.position.x = THREE.MathUtils.lerp(0, portalX, warpPhase) + currentTilt.y * 0.65 * (1 - warpPhase);
       camera.position.y = THREE.MathUtils.lerp(0, portalY, warpPhase) - currentTilt.x * 0.4 * (1 - warpPhase);
       camera.position.z =
-        THREE.MathUtils.lerp(baseCamZ, baseCamZ * 0.56, splitPhase) - warpPhase * (baseCamZ * 0.54);
+        THREE.MathUtils.lerp(baseCamZ, baseCamZ * 0.62, splitPhase) - warpPhase * (baseCamZ * 0.6);
       camera.lookAt(
         THREE.MathUtils.lerp(0, portalX, warpPhase * 0.95),
         THREE.MathUtils.lerp(0, portalY, warpPhase * 0.95),
         0
       );
 
-      // Fade the dark backdrop inside/around the O portal so the 3D podium showcase emerges through it.
-      const backdropOpacity = 1 - clamp01((s - 0.38) / 0.42);
-      const overlayOpacity = 1 - clamp01((s - 0.72) / 0.25);
+      // Smoothly dissolve the dark backdrop into the 3D podium showcase inside the O portal.
+      const backdropOpacity = 1 - easeInOutSine(clamp01((s - 0.28) / 0.46));
+      const overlayOpacity = 1 - easeInOutSine(clamp01((s - 0.66) / 0.34));
       if (backdropRef.current) {
         backdropRef.current.style.opacity = String(backdropOpacity);
       }
@@ -234,7 +275,7 @@ export default function Hero3DStage({ onPortalComplete }: Hero3DStageProps) {
       sweepLight.position.x = Math.sin(elapsed * 0.7) * 5.2;
       sweepLight.position.y = Math.cos(elapsed * 0.5) * 1.4 + 0.4;
 
-      if (hasPointerInside && !dragStart) {
+      if (hasPointerInside && !dragStart && diveStartTime === null) {
         raycaster.setFromCamera(pointerNdc, camera);
         const hits = raycaster.intersectObjects(
           rig.letters.map((l) => l.mesh),
@@ -288,28 +329,18 @@ export default function Hero3DStage({ onPortalComplete }: Hero3DStageProps) {
           letter.entryRotation.z * remaining
         );
 
-        // Expand the lime O ring huge as the camera flies straight through its center.
-        const portalRingExpand = letter.isAccent ? 1 + Math.pow(warpPhase, 1.3) * 8.5 : 1;
+        const portalRingExpand = letter.isAccent ? 1 + Math.pow(warpPhase, 1.25) * 9.5 : 1;
         const scaleBoost = (1 + letter.hoverBoost * 0.07 + letter.clickPulse * 0.1) * portalRingExpand;
         letter.mesh.scale.setScalar((0.72 + 0.28 * entryProgress) * scaleBoost);
 
         const mat = letter.mesh.material as THREE.MeshStandardMaterial;
         if (letter.isAccent) {
-          mat.emissiveIntensity =
-            0.88 + Math.sin(elapsed * 2.2) * 0.06 + letter.hoverBoost * 0.14;
+          mat.emissiveIntensity = 0.88 + Math.sin(elapsed * 2.2) * 0.06 + letter.hoverBoost * 0.14;
         } else {
           mat.emissive.set(letter.hoverBoost > 0.05 || letter.clickPulse > 0.05 ? '#B7D800' : '#14141C');
           mat.emissiveIntensity = 0.32 + letter.hoverBoost * 0.55 + letter.clickPulse * 0.8;
         }
       }
-
-      rig.rings.forEach((ring, i) => {
-        const speed = (i + 1) * 0.32;
-        ring.rotation.z = elapsed * speed * (i % 2 === 0 ? 1 : -1);
-        ring.rotation.x += 0.0025 * (i + 1) + splitPhase * 0.004;
-        const ringScale = 1 + splitPhase * (0.3 + i * 0.15) + Math.pow(warpPhase, 1.2) * (5.2 + i * 1.4);
-        ring.scale.setScalar(ringScale);
-      });
 
       rig.particles.rotation.y = elapsed * 0.025 + s * 0.35;
       rig.particles.position.z = warpPhase * 4.5;
@@ -322,6 +353,11 @@ export default function Hero3DStage({ onPortalComplete }: Hero3DStageProps) {
     return () => {
       cancelAnimationFrame(rafId);
       observer.disconnect();
+      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('scroll', onScroll);
       dom.removeEventListener('pointerdown', onPointerDown);
       dom.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
@@ -334,7 +370,7 @@ export default function Hero3DStage({ onPortalComplete }: Hero3DStageProps) {
   }, []);
 
   return (
-    <div ref={trackRef} className={styles.heroPortalTrack} aria-label="Stinnzo World 3D portal">
+    <div className={styles.heroPortalTrack} aria-label="Stinnzo World 3D portal">
       <div ref={portalOverlayRef} className={styles.heroPortalFixed}>
         <div ref={backdropRef} className={styles.heroBackdrop} aria-hidden="true" />
         <div ref={canvasHostRef} className={styles.heroCanvasHost}>
