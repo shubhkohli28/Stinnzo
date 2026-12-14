@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import BrandLogo from '../brand-logo';
 import ProductVisual from './x80/viewer';
 import styles from './x80/x80.module.css';
@@ -41,8 +42,8 @@ export default function ProductPage({ id }: { id: keyof typeof concepts }) {
 
   return <>
     <header className={styles.header}>
-      <a href="/" className={styles.brand} aria-label="Stinnzo home"><BrandLogo/></a>
-      <a href="/products" className={styles.headerBack}>← <span>Product collection</span></a>
+      <Link href="/" className={styles.brand} aria-label="Stinnzo home"><BrandLogo/></Link>
+      <Link href="/products" className={styles.headerBack}>← <span>Product collection</span></Link>
     </header>
     <main id="top">
       <section className={styles.intro} aria-labelledby="concept-title">
@@ -52,10 +53,10 @@ export default function ProductPage({ id }: { id: keyof typeof concepts }) {
           <p className={styles.lead}>{concept.lead} <em>{concept.emphasis}</em></p>
           <p className={styles.description}>{concept.description}</p>
           <div className={styles.actions}>
-            <a className="button light" href={concept.configure}>{configureLabel} <span aria-hidden="true">↗</span></a>
-            <a className={styles.secondary} href={id === 'x80' ? '/studios?studio=build' : '/studios?studio=explore'}>
+            <Link className="button light" href={concept.configure}>{configureLabel} <span aria-hidden="true">↗</span></Link>
+            <Link className={styles.secondary} href={id === 'x80' ? '/studios?studio=build' : '/studios?studio=explore'}>
               {id === 'x80' ? 'Open hardware studio' : 'Open concept gallery'} ↗
-            </a>
+            </Link>
           </div>
         </div>
         <ProductVisual key={id} id={id} name={concept.name} />
@@ -75,11 +76,11 @@ export default function ProductPage({ id }: { id: keyof typeof concepts }) {
         <div><p className={styles.eyebrow}><span/> THE NEXT EXPERIENCE</p><h2 id="configure-title">Make it <em>yours.</em></h2></div>
         <div>
           <p>Explore illustrative display, finish and interface choices.</p>
-          <a className={styles.nextLink} href={concept.configure}>{configureLabel} <span aria-hidden="true">↗</span></a>
-          <a className={styles.nextLink} href="/studios?studio=sim">Launch software simulator <span aria-hidden="true">↗</span></a>
+          <Link className={styles.nextLink} href={concept.configure}>{configureLabel} <span aria-hidden="true">↗</span></Link>
+          <Link className={styles.nextLink} href="/studios?studio=sim">Launch software simulator <span aria-hidden="true">↗</span></Link>
         </div>
       </section>
     </main>
-    <footer className={styles.footer}><a href="/" aria-label="STINNZO home"><BrandLogo/></a><span>ILLUSTRATIVE CONCEPT MODELS</span><a href="#top">BACK TO TOP ↑</a></footer>
+    <footer className={styles.footer}><Link href="/" aria-label="STINNZO home"><BrandLogo/></Link><span>ILLUSTRATIVE CONCEPT MODELS</span><a href="#top">BACK TO TOP ↑</a></footer>
   </>;
 }

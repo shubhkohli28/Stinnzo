@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import BrandLogo from '../brand-logo';
 import CabinStudio from './cabin-studio';
 import styles from './studios.module.css';
@@ -73,9 +74,9 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
   return (
     <>
       <header className="header">
-        <a className="brand" href="/?home=1" aria-label="Stinnzo home"><BrandLogo/></a>
-        <nav aria-label="Main navigation"><a href="/?home=1">Home</a><a href="/products">Products</a><a href="/brands">Brands</a><a href="/studios" aria-current={standalone ? undefined : 'page'}>The showroom</a><a href="/enquiry" aria-current={standalone ? 'page' : undefined}>Enquiry</a></nav>
-        <a className="header-link" href="/products">Concept collection <span>↗</span></a>
+        <Link className="brand" href="/?home=1" aria-label="Stinnzo home"><BrandLogo/></Link>
+        <nav aria-label="Main navigation"><Link href="/?home=1">Home</Link><Link href="/products">Products</Link><Link href="/brands">Brands</Link><Link href="/studios" aria-current={standalone ? undefined : 'page'}>The showroom</Link><Link href="/enquiry" aria-current={standalone ? 'page' : undefined}>Enquiry</Link></nav>
+        <Link className="header-link" href="/products">Concept collection <span>↗</span></Link>
       </header>
 
       <main className={styles.page} id="top">
@@ -140,7 +141,7 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
       </main>
 
       <footer className={styles.footer}>
-        <a className="brand" href="/"><BrandLogo/></a><span>ILLUSTRATIVE CONCEPT EXPERIENCES</span><a href="/#top">BACK TO HOME ↑</a>
+        <Link className="brand" href="/"><BrandLogo/></Link><span>ILLUSTRATIVE CONCEPT EXPERIENCES</span><Link href="/#top">BACK TO HOME ↑</Link>
       </footer>
     </>
   );

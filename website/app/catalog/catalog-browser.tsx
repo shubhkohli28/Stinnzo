@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { products, type ProductCategory } from '../products/catalog';
 import productStyles from '../products/products.module.css';
 import styles from './catalog.module.css';
@@ -67,7 +68,7 @@ export default function CatalogBrowser() {
         <div className={styles.productGrid}>
           {visibleProducts.map((product) => (
             <article className={productStyles.productCard} key={product.name}>
-              <a className={productStyles.productLink} href={product.href} aria-label={`Explore the ${product.name} concept`}>
+              <Link className={productStyles.productLink} href={product.href} aria-label={`Explore the ${product.name} concept`}>
                 <div className={productStyles.productImage}>
                   <Image
                     src={product.image}
@@ -87,7 +88,7 @@ export default function CatalogBrowser() {
                   <span className={productStyles.arrow} aria-hidden="true">↗</span>
                 </div>
                 <span className={productStyles.cardAction}>Explore {product.name} <span aria-hidden="true">↗</span></span>
-              </a>
+              </Link>
             </article>
           ))}
         </div>

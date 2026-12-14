@@ -1131,28 +1131,22 @@
   color: var(--accent);
 }
 
-/* Route transition curtain when moving from Home to subpages */
+/* Keep route changes lightweight and immediate while softening the first frame. */
 .routeTransitionShell {
   position: relative;
 }
 
-.routeCurtain {
-  position: fixed;
-  inset: 0;
-  z-index: 80;
-  background: #0A0A0F;
-  transform-origin: top center;
-  pointer-events: none;
+.routeTransitionPage {
+  animation: route-page-enter 180ms ease-out both;
 }
 
-.routeCurtainEdge {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 2px;
-  background: linear-gradient(90deg, rgba(183, 216, 0, 0), var(--accent) 50%, rgba(183, 216, 0, 0));
-  box-shadow: 0 0 22px rgba(183, 216, 0, 0.7);
+@keyframes route-page-enter {
+  from {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 /* Bespoke architectural Enquiry page */
@@ -1553,11 +1547,13 @@
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   gap: clamp(24px, 5vw, 64px);
-  align-items: center;
+  align-items: stretch;
 }
 
 .productsArchCopy {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .productsArchTitle {
@@ -1585,9 +1581,11 @@
 .spotlightSelectorRow {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 28px;
   border-top: 1px solid var(--border);
-  padding-top: 22px;
+  height: 58px;
+  margin-top: auto;
 }
 
 .spotlightSwitch {
@@ -1649,7 +1647,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding-top: 14px;
+  height: 58px;
+  margin-top: auto;
   border-top: 1px solid var(--border);
   font-size: 11px;
   letter-spacing: 0.15em;
@@ -1676,9 +1675,10 @@
 }
 
 .catalogArchTop {
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
+  display: grid;
+  grid-template-columns: minmax(180px, 0.35fr) minmax(420px, 1fr);
+  align-items: end;
+  gap: 32px;
   margin-bottom: 36px;
 }
 
@@ -1692,30 +1692,36 @@
 
 .catalogArchFilters {
   display: flex;
-  align-items: flex-end;
+  align-items: end;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 24px;
-  border-bottom: 1px solid var(--border);
+  gap: 20px;
 }
 
 .catalogTabsBar {
   display: flex;
   flex-wrap: wrap;
-  gap: 28px;
+  gap: 6px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.02);
 }
 
 .catalogTab {
   position: relative;
-  padding: 14px 2px;
+  min-height: 44px;
+  padding: 11px 14px;
   border: 0;
+  border-right: 1px solid var(--border);
   background: transparent;
   color: var(--text-muted);
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: 0;
   cursor: pointer;
   transition: color 0.2s ease;
+}
+
+.catalogTab:last-child {
+  border-right: 0;
 }
 
 .catalogTab:hover,
@@ -1725,45 +1731,78 @@
 
 .catalogTabRule {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
+  left: 14px;
+  right: 14px;
+  bottom: 0;
   height: 2px;
   background: var(--accent);
 }
 
 .catalogSearchWrap {
   display: flex;
-  align-items: center;
-  gap: 18px;
-  min-width: min(100%, 320px);
-  padding-bottom: 6px;
+  flex: 1 1 280px;
+  min-width: 280px;
+  flex-direction: column;
+  gap: 7px;
 }
 
-.srOnlyLabel {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
+.catalogSearchLabel {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.catalogSearchControl {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  border: 1px solid var(--border);
+  background: #0B0C11;
 }
 
 .catalogSearchInput {
   flex: 1;
-  padding: 8px 0;
+  min-width: 0;
+  height: 42px;
+  padding: 0 12px;
   border: 0;
   background: transparent;
   color: var(--text-primary);
-  font-size: 15px;
+  font-size: 14px;
   font-family: inherit;
   outline: none;
 }
 
 .catalogSearchInput::placeholder {
-  color: rgba(156, 156, 168, 0.55);
+  color: #8A8A96;
+}
+
+.catalogSearchControl:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(183, 216, 0, 0.12);
+}
+
+.catalogClearButton {
+  height: 42px;
+  border: 0;
+  border-left: 1px solid var(--border);
+  padding: 0 10px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.catalogClearButton:hover {
+  color: var(--text-primary);
 }
 
 .catalogCount {
+  grid-column: 2;
+  justify-self: end;
+  margin-top: 10px;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.14em;
@@ -1903,6 +1942,14 @@
     grid-template-columns: 1fr;
   }
 
+  .catalogArchTop {
+    grid-template-columns: 1fr;
+  }
+
+  .catalogCount {
+    grid-column: 1;
+  }
+
   .enquiryHeroBand {
     grid-template-columns: 1fr;
   }
@@ -1931,6 +1978,28 @@
 @media (max-width: 720px) {
   .landingNav {
     display: none;
+  }
+
+  .catalogArchFilters {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .catalogTabsBar {
+    width: 100%;
+  }
+
+  .catalogTab {
+    flex: 1;
+  }
+
+  .catalogSearchWrap,
+  .catalogSearchControl {
+    width: 100%;
+  }
+
+  .catalogSearchWrap {
+    min-width: 0;
   }
 
   .brandModelTabs,
@@ -1975,6 +2044,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .routeTransitionPage {
+    animation: none;
+  }
+
   .productMediaImg,
   .studioArtImg {
     transition: none;

@@ -123,22 +123,32 @@ export default function ProductsShowcase() {
               })}
             </div>
 
-            <div className={styles.catalogSearchWrap}>
-              <label htmlFor="catalog-search" className={styles.srOnlyLabel}>
-                Search products
-              </label>
-              <input
-                id="catalog-search"
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.currentTarget.value)}
-                placeholder="Filter by model..."
-                className={styles.catalogSearchInput}
-              />
-              <span className={styles.catalogCount} aria-live="polite">
-                {visibleProducts.length} {visibleProducts.length === 1 ? 'model' : 'models'}
+            <label className={styles.catalogSearchWrap} htmlFor="catalog-search">
+              <span className={styles.catalogSearchLabel}>Search catalog</span>
+              <span className={styles.catalogSearchControl}>
+                <input
+                  id="catalog-search"
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.currentTarget.value)}
+                  placeholder="Model name or category"
+                  className={styles.catalogSearchInput}
+                />
+                {search && (
+                  <button
+                    type="button"
+                    className={styles.catalogClearButton}
+                    onClick={() => setSearch('')}
+                    aria-label="Clear catalog search"
+                  >
+                    Clear
+                  </button>
+                )}
               </span>
-            </div>
+            </label>
+          </div>
+          <div className={styles.catalogCount} aria-live="polite">
+            {visibleProducts.length} {visibleProducts.length === 1 ? 'model' : 'models'}
           </div>
         </div>
 
