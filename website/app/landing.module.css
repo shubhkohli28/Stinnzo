@@ -361,7 +361,7 @@
 }
 
 .brandsSectionOverlap {
-  margin-top: -36px;
+  margin-top: 0;
 }
 
 .brandsScrollLine {
@@ -666,6 +666,18 @@
   background: #0A0A0F;
 }
 
+.podiumSection::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 132px;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(to top, #0A0A0F 14%, rgba(10, 10, 15, 0.72) 56%, transparent 100%);
+}
+
 .podiumAtmosphere {
   position: absolute;
   inset: 0;
@@ -684,10 +696,10 @@
 .podiumDock {
   position: absolute;
   left: 50%;
-  bottom: 26px;
+  bottom: 30px;
   transform: translateX(-50%);
   z-index: 5;
-  width: min(94vw, 980px);
+  width: min(95vw, 1180px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -698,8 +710,8 @@
 .podiumDockLabel {
   font-size: 10px;
   letter-spacing: 0.18em;
-  color: var(--text-muted);
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+  color: rgba(245, 245, 240, 0.78);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
 }
 
 .podiumPills {
@@ -711,14 +723,15 @@
 }
 
 .podiumPill {
-  padding: 8px 14px;
+  padding: 7px 13px;
   border-radius: 999px;
   border: 1px solid var(--border);
-  background: rgba(19, 19, 26, 0.78);
+  background: rgba(19, 19, 26, 0.84);
   backdrop-filter: blur(10px);
   color: var(--text-primary);
   font-size: 12px;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
   transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
 }

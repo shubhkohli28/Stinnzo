@@ -198,7 +198,7 @@ function createRoundedPlateGeometry(
   return geo;
 }
 
-function makeAndroidScreenTexture(): THREE.CanvasTexture {
+export function makeAndroidScreenTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 768;
   canvas.height = 384;
@@ -751,23 +751,23 @@ export function createShowroomPodiumRig(): PodiumStageRig {
     assemblyRoot.add(turntable);
     const podiumGroup = new THREE.Group();
 
-    // Brushed obsidian cylindrical podium
+    // Brushed obsidian cylindrical podium placeholder
     const cylinder = new THREE.Mesh(
       trackGeo(new THREE.CylinderGeometry(spec.podiumRadius, spec.podiumRadius * 1.03, spec.podiumHeight, 48)),
       obsidianPodiumMat
     );
     cylinder.position.y = -spec.podiumHeight / 2;
 
-    // Glowing lime rim ring around the top podium bevel
+    // Glowing lime rim ring around the top podium bevel (kept outside podiumGroup so GLB swap preserves it)
     const haloMat = trackMat(
       new THREE.MeshBasicMaterial({
         color: '#B7D800',
         transparent: true,
-        opacity: 0.78,
+        opacity: 0.76,
       })
     );
     const haloMesh = new THREE.Mesh(
-      trackGeo(new THREE.TorusGeometry(spec.podiumRadius * 0.99, 0.024, 14, 64)),
+      trackGeo(new THREE.TorusGeometry(spec.podiumRadius * 0.99, 0.022, 14, 64)),
       haloMat
     );
     haloMesh.rotation.x = Math.PI / 2;
@@ -780,7 +780,7 @@ export function createShowroomPodiumRig(): PodiumStageRig {
     );
     topCap.rotation.x = -Math.PI / 2;
     topCap.position.y = 0.008;
-    podiumGroup.add(cylinder, haloMesh, topCap);
+    podiumGroup.add(cylinder, topCap);
 
     const modelGroup = buildModelById(spec.id);
     modelGroup.scale.setScalar(spec.homeScale);
@@ -795,7 +795,7 @@ export function createShowroomPodiumRig(): PodiumStageRig {
     hitTarget.position.y = 0.55;
     hitTarget.userData.podiumIndex = idx;
 
-    turntable.add(podiumGroup, modelGroup, hitTarget);
+    turntable.add(podiumGroup, haloMesh, modelGroup, hitTarget);
     root.add(assemblyRoot);
 
     hitTargets.push(hitTarget);

@@ -25,6 +25,21 @@ function disposeLoadedModel(model: THREE.Object3D) {
   for (const resource of resources) resource.dispose();
 }
 
+function tunePbrTextures(model: THREE.Object3D, maxAnisotropy: number) {
+  model.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const mat of mats) {
+      if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
+      mat.envMapIntensity = 1.25;
+      for (const tex of [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap, mat.aoMap]) {
+        if (tex) tex.anisotropy = maxAnisotropy;
+      }
+      mat.needsUpdate = true;
+    }
+  });
+}
+
 export default function ShowroomPodium3D() {
   const sectionRef = useRef<HTMLElement>(null);
   const canvasHostRef = useRef<HTMLDivElement>(null);
@@ -66,7 +81,7 @@ export default function ShowroomPodium3D() {
     host.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2('#0A0A0F', 0.042);
+    scene.fog = new THREE.FogExp2('#0A0A0F', 0.036);
 
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
 
@@ -76,25 +91,28 @@ export default function ShowroomPodium3D() {
     pmrem.dispose();
     room.dispose();
     scene.environment = environment.texture;
-    scene.environmentIntensity = 1.1;
+    scene.environmentIntensity = 1.18;
 
-    const hemi = new THREE.HemisphereLight('#F5F5F0', '#121510', 0.9);
-    const key = new THREE.DirectionalLight('#FFFFFF', 2.8);
+    const hemi = new THREE.HemisphereLight('#F5F5F0', '#121510', 0.95);
+    const key = new THREE.DirectionalLight('#FFFFFF', 2.85);
     key.position.set(3, 6, 7);
-    const rimLeft = new THREE.DirectionalLight('#B7D800', 2.8);
+    const rimLeft = new THREE.DirectionalLight('#B7D800', 2.6);
     rimLeft.position.set(-7, 2, -2);
-    const rimRight = new THREE.DirectionalLight('#B7D800', 2.4);
+    const rimRight = new THREE.DirectionalLight('#B7D800', 2.2);
     rimRight.position.set(7, 2, -2);
-    const centerSpot = new THREE.PointLight('#B7D800', 5.5, 14, 1.6);
-    centerSpot.position.set(0, 2.2, 4.8);
+    const centerSpot = new THREE.PointLight('#FFFFFF', 3.4, 14, 1.5);
+    centerSpot.position.set(0, 2.2, 5.4);
     scene.add(hemi, key, rimLeft, rimRight, centerSpot);
 
     const rig = createShowroomPodiumRig();
     scene.add(rig.root);
 
+    const maxAnisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
     let disposed = false;
     let loadedPodiumModel: THREE.Group | null = null;
     let loadedAndroidModel: THREE.Group | null = null;
+
+    // Load ASM PBR podiums uniformly so the top bevel & PBR maps stay crisp and sit flush at y=0.
     new GLTFLoader()
       .loadAsync('/models/asm-pbr-metallic-roughness.glb')
       .then(({ scene: model }) => {
@@ -103,6 +121,7 @@ export default function ShowroomPodium3D() {
           return;
         }
 
+        tunePbrTextures(model, maxAnisotropy);
         model.updateMatrixWorld(true);
         const bounds = new THREE.Box3().setFromObject(model);
         const size = bounds.getSize(new THREE.Vector3());
@@ -113,19 +132,12 @@ export default function ShowroomPodium3D() {
 
         for (const assembly of rig.assemblies) {
           const instance = model.clone(true);
-          instance.scale.set(
-            (assembly.spec.podiumRadius * 2) / size.x,
-            assembly.spec.podiumHeight / size.y,
-            (assembly.spec.podiumRadius * 2) / size.z
-          );
+          const uniformScale = (assembly.spec.podiumRadius * 2) / size.x;
+          instance.scale.setScalar(uniformScale);
           instance.updateMatrixWorld(true);
           const instanceBounds = new THREE.Box3().setFromObject(instance);
           const center = instanceBounds.getCenter(new THREE.Vector3());
-          instance.position.set(
-            -center.x,
-            -assembly.spec.podiumHeight - instanceBounds.min.y,
-            -center.z
-          );
+          instance.position.set(-center.x, -instanceBounds.max.y, -center.z);
           assembly.podiumGroup.clear();
           assembly.podiumGroup.add(instance);
         }
@@ -137,6 +149,7 @@ export default function ShowroomPodium3D() {
         }
       });
 
+    // Load pure stinnzo-x80.glb from file with zero extra overlay meshes.
     const x80Assembly = rig.assemblies.find((item) => item.spec.id === 'x80');
     if (x80Assembly) {
       new GLTFLoader()
@@ -147,6 +160,7 @@ export default function ShowroomPodium3D() {
             return;
           }
 
+          tunePbrTextures(model, maxAnisotropy);
           model.rotation.set(Math.PI / 2, 0, 0);
           model.updateMatrixWorld(true);
           const bounds = new THREE.Box3().setFromObject(model);
@@ -160,7 +174,7 @@ export default function ShowroomPodium3D() {
           model.updateMatrixWorld(true);
           bounds.setFromObject(model);
           const center = bounds.getCenter(new THREE.Vector3());
-          model.position.set(-center.x, 0.06 - bounds.min.y, -center.z);
+          model.position.set(-center.x, 0.04 - bounds.min.y, -center.z);
 
           x80Assembly.modelGroup.clear();
           x80Assembly.modelGroup.position.set(0, 0, 0);
@@ -190,6 +204,7 @@ export default function ShowroomPodium3D() {
     const targetParallax = { x: 0, y: 0 };
     const currentParallax = { x: 0, y: 0 };
     let dragSpin = 0;
+    let dragPitch = 0;
     let dragVelocity = 0;
     let pointerDown: { id: number; x: number; y: number; moved: boolean } | null = null;
     let hasPointer = false;
@@ -219,7 +234,9 @@ export default function ShowroomPodium3D() {
         if (selectedIdRef.current) {
           dragVelocity = dx * 0.012;
           dragSpin += dragVelocity;
+          dragPitch = THREE.MathUtils.clamp(dragPitch + dy * 0.005, -0.35, 0.35);
           pointerDown.x = e.clientX;
+          pointerDown.y = e.clientY;
         }
       }
     };
@@ -237,6 +254,7 @@ export default function ShowroomPodium3D() {
         const idx = hits[0].object.userData.podiumIndex as number;
         const spec = PODIUM_SPECS[idx];
         dragSpin = 0;
+        dragPitch = 0;
         dragVelocity = 0;
         setSelectedModel((prev) => (prev?.id === spec.id ? null : spec));
       } else if (selectedIdRef.current) {
@@ -278,6 +296,7 @@ export default function ShowroomPodium3D() {
       if (!pointerDown) {
         dragSpin += dragVelocity;
         dragVelocity *= 0.92;
+        dragPitch *= 0.96;
       }
 
       const activeId = selectedIdRef.current;
@@ -289,7 +308,6 @@ export default function ShowroomPodium3D() {
       camera.position.z = baseCamZ;
       camera.lookAt(0, 0.2, 0);
 
-      // Raycast hover when not dragging
       if (hasPointer && !pointerDown) {
         raycaster.setFromCamera(pointerNdc, camera);
         const hits = raycaster.intersectObjects(rig.hitTargets, false);
@@ -300,18 +318,15 @@ export default function ShowroomPodium3D() {
         }
       }
 
-      // Animate floating STINNZO brand mark
       rig.brandLogo.position.y = 2.82 + Math.sin(elapsed * 1.1) * 0.06 - (activeId ? 0.25 : 0);
       rig.brandLogo.scale.setScalar(activeId ? 0.85 : 1);
 
-      // Drift atmospheric lime mist sprites
       rig.mistSprites.forEach((sprite, idx) => {
         sprite.position.x += Math.sin(elapsed * 0.35 + idx) * 0.002;
         const mat = sprite.material as THREE.SpriteMaterial;
         mat.opacity = activeId ? 0.36 : 0.68;
       });
 
-      // Animate all 8 rotating 3D podiums & hardware units
       rig.assemblies.forEach((item, idx) => {
         const isSelected = activeId === item.spec.id;
         const isDimmed = Boolean(activeId && !isSelected);
@@ -319,14 +334,13 @@ export default function ShowroomPodium3D() {
 
         item.hoverAmount += ((isHovered ? 1 : 0) - item.hoverAmount) * 0.14;
 
-        // Staggered rise-up reveal when scrolling into the stage
         const delayFactor = idx * 0.06;
         const localReveal = Math.max(0, Math.min(1, (entryProgress - delayFactor) / (1 - delayFactor)));
         const easeReveal = 1 - Math.pow(1 - localReveal, 3);
         const riseOffset = (1 - easeReveal) * -3.5;
 
         const targetPos = isSelected
-          ? new THREE.Vector3(0, 0.18, isNarrow ? 3.2 : 4.25)
+          ? new THREE.Vector3(0, 0.08, isNarrow ? 3.2 : 4.25)
           : new THREE.Vector3(
               item.spec.homePos.x * (isDimmed ? 1.18 : 1),
               item.spec.homePos.y +
@@ -343,20 +357,22 @@ export default function ShowroomPodium3D() {
         const nextScale = THREE.MathUtils.lerp(item.root.scale.x, targetScale, 0.11);
         item.root.scale.setScalar(nextScale);
 
-        // Turn selected model squarely front-facing first, then begin showcase rotation from front.
         const targetModelYaw = isSelected ? 0 : item.spec.homeYaw;
         item.modelGroup.rotation.y = THREE.MathUtils.lerp(item.modelGroup.rotation.y, targetModelYaw, 0.14);
 
         if (isSelected) {
+          item.turntable.rotation.x = THREE.MathUtils.lerp(item.turntable.rotation.x, dragPitch, 0.14);
           const selectedElapsed = Math.max(0, (now - selectedSinceRef.current) * 0.001);
           if (selectedElapsed < 0.45 && Math.abs(dragSpin) < 0.01) {
-            const wrappedYaw = ((item.turntable.rotation.y + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+            const wrappedYaw =
+              ((item.turntable.rotation.y + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
             item.turntable.rotation.y = THREE.MathUtils.lerp(wrappedYaw, 0, 0.18);
           } else {
             const spinElapsed = Math.max(0, selectedElapsed - 0.45);
-            item.turntable.rotation.y = item.spec.id === 'x80' ? dragSpin : spinElapsed * 0.38 + dragSpin;
+            item.turntable.rotation.y = spinElapsed * 0.38 + dragSpin;
           }
         } else {
+          item.turntable.rotation.x = THREE.MathUtils.lerp(item.turntable.rotation.x, 0, 0.12);
           item.turntable.rotation.y = Math.sin(elapsed * 0.55 + item.spinOffset) * 0.35 + elapsed * 0.22;
         }
 
@@ -371,7 +387,6 @@ export default function ShowroomPodium3D() {
       (entries) => {
         const entry = entries[0];
         if (!entry) return;
-        // Ignore zero-height transient measurements so the podium loop never stalls.
         if (entry.boundingClientRect.height === 0) return;
         isInViewRef.current = entry.isIntersecting;
         if (entry.isIntersecting) {
@@ -382,7 +397,6 @@ export default function ShowroomPodium3D() {
     );
     visibilityObserver.observe(section);
 
-    // Render an immediate frame so all 8 podiums and models appear without waiting.
     isInViewRef.current = true;
     hasEnteredViewRef.current = true;
     animate(performance.now());
@@ -420,7 +434,6 @@ export default function ShowroomPodium3D() {
         style={{ cursor: hoveredModel ? 'pointer' : selectedModel ? 'grab' : 'default' }}
       />
 
-      {/* Quick model dock when nothing is centered, or subtle hint */}
       {!selectedModel && (
         <div className={styles.podiumDock}>
           <span className={styles.podiumDockLabel}>
@@ -443,7 +456,6 @@ export default function ShowroomPodium3D() {
         </div>
       )}
 
-      {/* Top-left Go Back button with arrow when a model is centered */}
       <AnimatePresence>
         {selectedModel && (
           <motion.button
@@ -464,7 +476,6 @@ export default function ShowroomPodium3D() {
         )}
       </AnimatePresence>
 
-      {/* Centered inspection card directly below the selected 3D model */}
       <AnimatePresence>
         {selectedModel && (
           <motion.div
@@ -491,4 +502,3 @@ export default function ShowroomPodium3D() {
     </section>
   );
 }
-
