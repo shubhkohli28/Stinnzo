@@ -3,10 +3,27 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { AnimatePresence, motion } from 'motion/react';
 import { createShowroomPodiumRig, PODIUM_SPECS, type PodiumModelSpec } from './podium-models-3d';
 import styles from '../app/landing.module.css';
+
+function disposeLoadedModel(model: THREE.Object3D) {
+  const resources = new Set<{ dispose: () => void }>();
+  model.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return;
+    resources.add(object.geometry);
+    const materials = Array.isArray(object.material) ? object.material : [object.material];
+    for (const material of materials) {
+      resources.add(material);
+      for (const value of Object.values(material)) {
+        if (value instanceof THREE.Texture) resources.add(value);
+      }
+    }
+  });
+  for (const resource of resources) resource.dispose();
+}
 
 export default function ShowroomPodium3D() {
   const sectionRef = useRef<HTMLElement>(null);
@@ -74,6 +91,88 @@ export default function ShowroomPodium3D() {
 
     const rig = createShowroomPodiumRig();
     scene.add(rig.root);
+
+    let disposed = false;
+    let loadedPodiumModel: THREE.Group | null = null;
+    let loadedAndroidModel: THREE.Group | null = null;
+    new GLTFLoader()
+      .loadAsync('/models/asm-pbr-metallic-roughness.glb')
+      .then(({ scene: model }) => {
+        if (disposed) {
+          disposeLoadedModel(model);
+          return;
+        }
+
+        model.updateMatrixWorld(true);
+        const bounds = new THREE.Box3().setFromObject(model);
+        const size = bounds.getSize(new THREE.Vector3());
+        if (size.x <= 0 || size.y <= 0 || size.z <= 0) {
+          disposeLoadedModel(model);
+          throw new Error('The ASM GLB has invalid model bounds.');
+        }
+
+        for (const assembly of rig.assemblies) {
+          const instance = model.clone(true);
+          instance.scale.set(
+            (assembly.spec.podiumRadius * 2) / size.x,
+            assembly.spec.podiumHeight / size.y,
+            (assembly.spec.podiumRadius * 2) / size.z
+          );
+          instance.updateMatrixWorld(true);
+          const instanceBounds = new THREE.Box3().setFromObject(instance);
+          const center = instanceBounds.getCenter(new THREE.Vector3());
+          instance.position.set(
+            -center.x,
+            -assembly.spec.podiumHeight - instanceBounds.min.y,
+            -center.z
+          );
+          assembly.podiumGroup.clear();
+          assembly.podiumGroup.add(instance);
+        }
+        loadedPodiumModel = model;
+      })
+      .catch((error: unknown) => {
+        if (!disposed) {
+          console.error('Could not load the ASM GLB; keeping the procedural podium bases.', error);
+        }
+      });
+
+    const x80Assembly = rig.assemblies.find((item) => item.spec.id === 'x80');
+    if (x80Assembly) {
+      new GLTFLoader()
+        .loadAsync('/models/stinnzo-x80.glb')
+        .then(({ scene: model }) => {
+          if (disposed) {
+            disposeLoadedModel(model);
+            return;
+          }
+
+          model.rotation.set(Math.PI / 2, 0, 0);
+          model.updateMatrixWorld(true);
+          const bounds = new THREE.Box3().setFromObject(model);
+          const size = bounds.getSize(new THREE.Vector3());
+          if (size.x <= 0 || size.y <= 0 || size.z <= 0) {
+            disposeLoadedModel(model);
+            throw new Error('The Android GLB has invalid model bounds.');
+          }
+
+          model.scale.setScalar(2.65 / size.x);
+          model.updateMatrixWorld(true);
+          bounds.setFromObject(model);
+          const center = bounds.getCenter(new THREE.Vector3());
+          model.position.set(-center.x, 0.06 - bounds.min.y, -center.z);
+
+          x80Assembly.modelGroup.clear();
+          x80Assembly.modelGroup.position.set(0, 0, 0);
+          x80Assembly.modelGroup.add(model);
+          loadedAndroidModel = model;
+        })
+        .catch((error: unknown) => {
+          if (!disposed) {
+            console.error('Could not load the podium Android GLB; keeping the procedural X80 model.', error);
+          }
+        });
+    }
 
     const resize = () => {
       const width = host.clientWidth || window.innerWidth;
@@ -255,7 +354,7 @@ export default function ShowroomPodium3D() {
             item.turntable.rotation.y = THREE.MathUtils.lerp(wrappedYaw, 0, 0.18);
           } else {
             const spinElapsed = Math.max(0, selectedElapsed - 0.45);
-            item.turntable.rotation.y = spinElapsed * 0.38 + dragSpin;
+            item.turntable.rotation.y = item.spec.id === 'x80' ? dragSpin : spinElapsed * 0.38 + dragSpin;
           }
         } else {
           item.turntable.rotation.y = Math.sin(elapsed * 0.55 + item.spinOffset) * 0.35 + elapsed * 0.22;
@@ -289,6 +388,7 @@ export default function ShowroomPodium3D() {
     animate(performance.now());
 
     return () => {
+      disposed = true;
       cancelAnimationFrame(rafId);
       visibilityObserver.disconnect();
       resizeObserver.disconnect();
@@ -296,6 +396,8 @@ export default function ShowroomPodium3D() {
       dom.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       dom.removeEventListener('pointerleave', onPointerLeave);
+      if (loadedPodiumModel) disposeLoadedModel(loadedPodiumModel);
+      if (loadedAndroidModel) disposeLoadedModel(loadedAndroidModel);
       environment.dispose();
       rig.dispose();
       renderer.dispose();

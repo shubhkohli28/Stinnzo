@@ -18,6 +18,7 @@ export type PodiumAssembly = {
   spec: PodiumModelSpec;
   root: THREE.Group;
   turntable: THREE.Group;
+  podiumGroup: THREE.Group;
   haloMesh: THREE.Mesh;
   hitTarget: THREE.Mesh;
   modelGroup: THREE.Group;
@@ -748,6 +749,7 @@ export function createShowroomPodiumRig(): PodiumStageRig {
 
     const turntable = new THREE.Group();
     assemblyRoot.add(turntable);
+    const podiumGroup = new THREE.Group();
 
     // Brushed obsidian cylindrical podium
     const cylinder = new THREE.Mesh(
@@ -778,6 +780,7 @@ export function createShowroomPodiumRig(): PodiumStageRig {
     );
     topCap.rotation.x = -Math.PI / 2;
     topCap.position.y = 0.008;
+    podiumGroup.add(cylinder, haloMesh, topCap);
 
     const modelGroup = buildModelById(spec.id);
     modelGroup.scale.setScalar(spec.homeScale);
@@ -792,7 +795,7 @@ export function createShowroomPodiumRig(): PodiumStageRig {
     hitTarget.position.y = 0.55;
     hitTarget.userData.podiumIndex = idx;
 
-    turntable.add(cylinder, haloMesh, topCap, modelGroup, hitTarget);
+    turntable.add(podiumGroup, modelGroup, hitTarget);
     root.add(assemblyRoot);
 
     hitTargets.push(hitTarget);
@@ -800,6 +803,7 @@ export function createShowroomPodiumRig(): PodiumStageRig {
       spec,
       root: assemblyRoot,
       turntable,
+      podiumGroup,
       haloMesh,
       hitTarget,
       modelGroup,
