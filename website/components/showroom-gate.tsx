@@ -2,14 +2,10 @@
 
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { motion } from 'motion/react';
-import BrandLogo from '../app/brand-logo';
 import styles from '../app/landing.module.css';
 
-export default function ShowroomGate() {
-  const router = useRouter();
+export default function ShowroomGate({ onAuthorized }: { onAuthorized: () => void }) {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +33,7 @@ export default function ShowroomGate() {
         return;
       }
 
-      router.refresh();
+      onAuthorized();
     } catch {
       setError('Could not verify right now. Please try again.');
       setShakeKey((k) => k + 1);
@@ -47,19 +43,6 @@ export default function ShowroomGate() {
 
   return (
     <div className={styles.landingRoot}>
-      <header className={styles.landingHeader}>
-        <Link className="brand" href="/?home=1" aria-label="Stinnzo home">
-          <BrandLogo />
-        </Link>
-        <nav className={styles.landingNav} aria-label="Main navigation">
-          <Link href="/?home=1">Home</Link>
-          <Link href="/products">Products</Link>
-          <Link href="/brands">Brands</Link>
-          <Link href="/studios" aria-current="page">The showroom</Link>
-          <Link href="/enquiry">Enquiry</Link>
-        </nav>
-      </header>
-
       <main className={styles.gateMain}>
         <div className={styles.podiumAtmosphere} aria-hidden="true" />
         <motion.section
@@ -118,14 +101,9 @@ export default function ShowroomGate() {
             )}
 
             <button type="submit" disabled={submitting} className={styles.gateSubmitBtn}>
-              <span>{submitting ? 'Verifying…' : 'Unlock Showroom'}</span>
-              <span aria-hidden="true">↗</span>
+              {submitting ? 'Verifying…' : 'Unlock Showroom →'}
             </button>
           </form>
-
-          <Link href="/?home=1" className={styles.gateBackLink}>
-            ← Back to Home
-          </Link>
         </motion.section>
       </main>
     </div>

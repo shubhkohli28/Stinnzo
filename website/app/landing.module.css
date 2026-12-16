@@ -660,7 +660,7 @@
   position: relative;
   z-index: 2;
   width: 100%;
-  height: calc(100vh - 76px);
+  height: 100vh;
   min-height: 620px;
   overflow: hidden;
   background: #0A0A0F;
@@ -1007,7 +1007,7 @@
 /* Authorized showroom password gate */
 .gateMain {
   position: relative;
-  min-height: calc(100vh - 76px);
+  min-height: 100vh;
   padding: 40px 5%;
   display: grid;
   place-items: center;
@@ -2044,6 +2044,11 @@
 
   .podiumSection {
     min-height: 620px;
+  }
+
+  .podiumGoBackBtn {
+    top: 68px;
+    left: 14px;
   }
 
   .podiumPills {

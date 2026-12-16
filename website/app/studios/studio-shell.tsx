@@ -38,26 +38,14 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
       if (!studio) return;
       if (studio.id === 'sim' && activeRef.current !== 'sim') setAndroidMode('cabin');
       setActive(studio.id);
-      updateAddress(studio.id);
     }
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
-  function updateAddress(id: StudioId) {
-    if (standalone) {
-      window.history.replaceState(null, '', '/stinnzo-studio');
-      return;
-    }
-    const params = new URLSearchParams({ studio: id });
-    if (id === 'build' && initialConcept === 'x80') params.set('concept', 'x80');
-    window.history.replaceState(null, '', `/studios?${params.toString()}`);
-  }
-
   function selectStudio(id: StudioId) {
     if (id === 'sim') setAndroidMode('cabin');
     setActive(id);
-    updateAddress(id);
     const child = frameRef.current?.contentWindow;
     if (child) child.location.hash = id;
   }
@@ -73,12 +61,6 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
 
   return (
     <>
-      <header className="header">
-        <Link className="brand" href="/?home=1" aria-label="Stinnzo home"><BrandLogo/></Link>
-        <nav aria-label="Main navigation"><Link href="/?home=1">Home</Link><Link href="/products">Products</Link><Link href="/brands">Brands</Link><Link href="/studios" aria-current={standalone ? undefined : 'page'}>The showroom</Link><Link href="/enquiry" aria-current={standalone ? 'page' : undefined}>Enquiry</Link></nav>
-        <Link className="header-link" href="/products">Concept collection <span>↗</span></Link>
-      </header>
-
       <main className={styles.page} id="top">
         {standalone ? (
           <section className={styles.intro} aria-labelledby={pageTitleId}>
@@ -141,7 +123,7 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
       </main>
 
       <footer className={styles.footer}>
-        <Link className="brand" href="/"><BrandLogo/></Link><span>ILLUSTRATIVE CONCEPT EXPERIENCES</span><Link href="/#top">BACK TO HOME ↑</Link>
+        <Link className="brand" href="/?home=1"><BrandLogo/></Link><span>ILLUSTRATIVE CONCEPT EXPERIENCES</span><Link href="/?home=1">BACK TO HOME ↑</Link>
       </footer>
     </>
   );

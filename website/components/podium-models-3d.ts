@@ -464,13 +464,9 @@ export function createShowroomPodiumRig(): PodiumStageRig {
     })
   );
 
-  const androidTex = trackTex(makeAndroidScreenTexture());
   const roadTex = trackTex(makeRoadScreenTexture('#B7D800'));
   const badgeTex = trackTex(makeBadgeTexture('STINNZO'));
   const badgeMat = trackMat(new THREE.MeshBasicMaterial({ map: badgeTex, transparent: true }));
-  const androidScreenMat = trackMat(
-    new THREE.MeshBasicMaterial({ map: androidTex })
-  );
   const roadScreenMat = trackMat(new THREE.MeshBasicMaterial({ map: roadTex }));
 
   const addBadge = (group: THREE.Group, x: number, y: number, z: number, width: number) => {
@@ -484,29 +480,8 @@ export function createShowroomPodiumRig(): PodiumStageRig {
     const g = new THREE.Group();
 
     if (id === 'x80') {
-      const chassis = new THREE.Mesh(
-        trackGeo(createRoundedPlateGeometry(2.65, 1.38, 0.14, 0.22, 0.04)),
-        darkMetalMat
-      );
-      const bezel = new THREE.Mesh(
-        trackGeo(createRoundedPlateGeometry(2.54, 1.26, 0.11, 0.04, 0.015)),
-        obsidianPodiumMat
-      );
-      bezel.position.z = 0.12;
-      const screen = new THREE.Mesh(
-        trackGeo(new THREE.PlaneGeometry(2.38, 1.14)),
-        androidScreenMat
-      );
-      screen.position.z = 0.158;
-      // Rear heatsink block
-      const backBlock = new THREE.Mesh(
-        trackGeo(new THREE.BoxGeometry(1.7, 0.9, 0.28)),
-        gunmetalMat
-      );
-      backBlock.position.z = -0.18;
-      g.add(chassis, bezel, screen, backBlock);
-      addBadge(g, 0, -0.58, 0.16, 0.36);
-      g.position.y = 0.72;
+      // Leave empty until stinnzo-x80.glb mounts so the old procedural placeholder never flashes on reload.
+      return g;
     } else if (id === 'led-bulbs') {
       const buildBulb = () => {
         const bulb = new THREE.Group();

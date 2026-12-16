@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createStinnzoWordmarkRig } from './stinnzo-wordmark-3d';
+import { preloadShowroomGlbs } from '../lib/glb-cache';
 import styles from '../app/landing.module.css';
 
 function easeOutCubic(t: number): number {
@@ -23,14 +24,17 @@ function clamp01(value: number): number {
 }
 
 type Hero3DStageProps = {
+  onDiveStart?: () => void;
   onPortalComplete: () => void;
 };
 
-export default function Hero3DStage({ onPortalComplete }: Hero3DStageProps) {
+export default function Hero3DStage({ onDiveStart, onPortalComplete }: Hero3DStageProps) {
   const portalOverlayRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   const canvasHostRef = useRef<HTMLDivElement>(null);
   const completedRef = useRef(false);
+  const onDiveStartRef = useRef(onDiveStart);
+  onDiveStartRef.current = onDiveStart;
   const onCompleteRef = useRef(onPortalComplete);
   onCompleteRef.current = onPortalComplete;
 
@@ -52,7 +56,7 @@ export default function Hero3DStage({ onPortalComplete }: Hero3DStageProps) {
       return;
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.24;
     renderer.domElement.style.width = '100%';
@@ -104,6 +108,7 @@ export default function Hero3DStage({ onPortalComplete }: Hero3DStageProps) {
     const triggerDive = () => {
       if (diveStartTime !== null || completedRef.current) return;
       diveStartTime = performance.now();
+      onDiveStartRef.current?.();
     };
 
     const onWheel = (e: WheelEvent) => {
@@ -151,7 +156,8 @@ export default function Hero3DStage({ onPortalComplete }: Hero3DStageProps) {
     const dragOffset = { x: 0, y: 0 };
     let dragStart: { id: number; x: number; y: number; baseX: number; baseY: number } | null = null;
     let hoveredIndex = -1;
-    let hasPointerInside = false;
+    let pointerDirty = false;
+    const letterMeshes = rig.letters.map((l) => l.mesh);
 
     const updateNdc = (clientX: number, clientY: number) => {
       const rect = renderer.domElement.getBoundingClientRect();
@@ -160,7 +166,7 @@ export default function Hero3DStage({ onPortalComplete }: Hero3DStageProps) {
       pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
       targetTilt.y = pointerNdc.x * 0.22;
       targetTilt.x = -pointerNdc.y * 0.12;
-      hasPointerInside = true;
+      pointerDirty = true;
     };
 
     const triggerPulseAt = (index: number) => {
@@ -209,7 +215,7 @@ export default function Hero3DStage({ onPortalComplete }: Hero3DStageProps) {
     };
 
     const onPointerLeave = () => {
-      hasPointerInside = false;
+      pointerDirty = false;
       pointerNdc.set(99, 99);
       targetTilt.x = 0;
       targetTilt.y = 0;
@@ -223,9 +229,13 @@ export default function Hero3DStage({ onPortalComplete }: Hero3DStageProps) {
     dom.addEventListener('pointerleave', onPointerLeave);
 
     const startTime = performance.now();
+    let lastNow = startTime;
     let rafId = 0;
+    preloadShowroomGlbs();
 
     const animate = (now: number) => {
+      const dt = Math.min(Math.max((now - lastNow) * 0.001, 0.001), 0.05);
+      lastNow = now;
       const elapsed = (now - startTime) * 0.001;
       const rawDive = diveStartTime !== null ? clamp01((now - diveStartTime) * 0.001 / DIVE_DURATION) : 0;
       const s = easeInOutCubic(rawDive);
@@ -239,11 +249,13 @@ export default function Hero3DStage({ onPortalComplete }: Hero3DStageProps) {
       rafId = requestAnimationFrame(animate);
 
       if (!dragStart) {
-        dragOffset.x *= 0.94;
-        dragOffset.y *= 0.94;
+        const dragDecay = Math.pow(0.94, dt * 60);
+        dragOffset.x *= dragDecay;
+        dragOffset.y *= dragDecay;
       }
-      currentTilt.x += (targetTilt.x - currentTilt.x) * 0.08;
-      currentTilt.y += (targetTilt.y - currentTilt.y) * 0.08;
+      const tiltAlpha = 1 - Math.exp(-5.5 * dt);
+      currentTilt.x += (targetTilt.x - currentTilt.x) * tiltAlpha;
+      currentTilt.y += (targetTilt.y - currentTilt.y) * tiltAlpha;
 
       const baseCamZ = camera.aspect < 1 ? 11.2 / Math.max(camera.aspect, 0.48) : 10.2;
       const splitPhase = easeInOutSine(clamp01(s / 0.48));
@@ -275,12 +287,10 @@ export default function Hero3DStage({ onPortalComplete }: Hero3DStageProps) {
       sweepLight.position.x = Math.sin(elapsed * 0.7) * 5.2;
       sweepLight.position.y = Math.cos(elapsed * 0.5) * 1.4 + 0.4;
 
-      if (hasPointerInside && !dragStart && diveStartTime === null) {
+      if (pointerDirty && !dragStart && diveStartTime === null) {
+        pointerDirty = false;
         raycaster.setFromCamera(pointerNdc, camera);
-        const hits = raycaster.intersectObjects(
-          rig.letters.map((l) => l.mesh),
-          false
-        );
+        const hits = raycaster.intersectObjects(letterMeshes, false);
         hoveredIndex = hits.length > 0 ? (hits[0].object.userData.letterIndex as number) : -1;
       }
 

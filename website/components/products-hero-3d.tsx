@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildProduct } from '../app/products/product-model';
+import { loadCachedGlbClone } from '../lib/glb-cache';
 import styles from '../app/landing.module.css';
 
 export type SpotlightProductId = 'x80' | 'diamond' | 'ts7';
@@ -18,12 +19,12 @@ export default function ProductsHero3D({ activeId }: { activeId: SpotlightProduc
     const controller = new AbortController();
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+      renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
     } catch {
       return;
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = activeId === 'ts7' ? 1.12 : 1.24;
     renderer.domElement.style.width = '100%';
@@ -63,6 +64,7 @@ export default function ProductsHero3D({ activeId }: { activeId: SpotlightProduc
     observer.observe(host);
 
     let model: THREE.Group | null = null;
+    let ownsModelResources = false;
     let entryProgress = 0;
     let dragYaw = 0;
     let dragPitch = 0;
@@ -95,19 +97,22 @@ export default function ProductsHero3D({ activeId }: { activeId: SpotlightProduc
 
     let rafId = 0;
     const start = performance.now();
+    let lastNow = start;
 
     const animate = (now: number) => {
       rafId = requestAnimationFrame(animate);
+      const dt = Math.min(Math.max((now - lastNow) * 0.001, 0.001), 0.05);
+      lastNow = now;
       const t = (now - start) * 0.001;
 
       if (!dragStart) {
         dragYaw += dragVel;
-        dragVel *= 0.92;
-        dragPitch *= 0.96;
+        dragVel *= Math.pow(0.92, dt * 60);
+        dragPitch *= Math.pow(0.96, dt * 60);
       }
 
       if (model) {
-        entryProgress = Math.min(1, entryProgress + 0.045);
+        entryProgress = Math.min(1, entryProgress + dt * 2.4);
         const ease = 1 - Math.pow(1 - entryProgress, 3);
         model.scale.setScalar(0.84 + 0.16 * ease);
         model.position.y = Math.sin(t * 1.4) * 0.06 + (1 - ease) * -0.4;
@@ -118,15 +123,43 @@ export default function ProductsHero3D({ activeId }: { activeId: SpotlightProduc
       renderer.render(scene, camera);
     };
 
-    buildProduct(activeId, renderer)
-      .then((built) => {
-        if (controller.signal.aborted) return;
-        model = built;
-        scene.add(model);
-      })
-      .catch(() => {
-        // Leave stage clear if texture fails.
-      });
+    const maxAnisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
+    if (activeId === 'x80') {
+      loadCachedGlbClone('/models/stinnzo-x80.glb', maxAnisotropy)
+        .then((glb) => {
+          if (controller.signal.aborted) return;
+          glb.rotation.set(Math.PI / 2, 0, 0);
+          glb.updateMatrixWorld(true);
+          const bounds = new THREE.Box3().setFromObject(glb);
+          const size = bounds.getSize(new THREE.Vector3());
+          if (size.x > 0) {
+            glb.scale.setScalar(3.35 / size.x);
+            glb.updateMatrixWorld(true);
+            bounds.setFromObject(glb);
+            const center = bounds.getCenter(new THREE.Vector3());
+            glb.position.set(-center.x, -center.y, -center.z);
+          }
+          const holder = new THREE.Group();
+          holder.add(glb);
+          model = holder;
+          ownsModelResources = false;
+          scene.add(model);
+        })
+        .catch(() => {
+          // Leave stage clear if GLB fails to load.
+        });
+    } else {
+      buildProduct(activeId, renderer)
+        .then((built) => {
+          if (controller.signal.aborted) return;
+          model = built;
+          ownsModelResources = true;
+          scene.add(model);
+        })
+        .catch(() => {
+          // Leave stage clear if texture fails.
+        });
+    }
 
     rafId = requestAnimationFrame(animate);
 
@@ -137,7 +170,7 @@ export default function ProductsHero3D({ activeId }: { activeId: SpotlightProduc
       dom.removeEventListener('pointerdown', onPointerDown);
       dom.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
-      if (model) {
+      if (model && ownsModelResources) {
         const resources = new Set<{ dispose: () => void }>();
         model.traverse((obj) => {
           const mesh = obj as THREE.Mesh;
@@ -158,5 +191,5 @@ export default function ProductsHero3D({ activeId }: { activeId: SpotlightProduc
     };
   }, [activeId]);
 
-  return <div ref={hostRef} className={styles.productsHeroCanvas} />;
+  return <div ref={hostRef} className={styles.productsHeroCanvas} aria-label="Interactive 3D product stage" />;
 }

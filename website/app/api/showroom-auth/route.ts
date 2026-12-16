@@ -1,9 +1,5 @@
 import { NextResponse } from 'next/server';
-import {
-  createShowroomToken,
-  SHOWROOM_COOKIE_NAME,
-  verifyShowroomPassword,
-} from '../../../lib/showroom-auth';
+import { SHOWROOM_COOKIE_NAME, verifyShowroomPassword } from '../../../lib/showroom-auth';
 
 export async function POST(request: Request) {
   let password = '';
@@ -23,12 +19,14 @@ export async function POST(request: Request) {
     );
   }
 
+  // Never persist an unlock cookie so shifting away from /studios always re-prompts.
   const response = NextResponse.json({ authorized: true });
-  response.cookies.set(SHOWROOM_COOKIE_NAME, createShowroomToken(), {
+  response.cookies.set(SHOWROOM_COOKIE_NAME, '', {
     httpOnly: true,
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
     path: '/',
+    maxAge: 0,
   });
   return response;
 }

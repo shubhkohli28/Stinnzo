@@ -10,12 +10,22 @@ import styles from '../app/landing.module.css';
 
 export default function LandingExperience({ initialEntered = false }: { initialEntered?: boolean }) {
   const [hasEnteredPortal, setHasEnteredPortal] = useState(initialEntered);
+  const [portalDiving, setPortalDiving] = useState(false);
+
+  const handleDiveStart = useCallback(() => {
+    setPortalDiving(true);
+  }, []);
 
   const handlePortalComplete = useCallback(() => {
     setHasEnteredPortal(true);
+    setPortalDiving(false);
   }, []);
 
   useLayoutEffect(() => {
+    const portalActive = !hasEnteredPortal;
+    document.body.dataset.portalActive = portalActive ? 'true' : 'false';
+    window.dispatchEvent(new CustomEvent('stinnzo-portal', { detail: { active: portalActive } }));
+
     if (hasEnteredPortal && !initialEntered) {
       window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     }
@@ -23,26 +33,13 @@ export default function LandingExperience({ initialEntered = false }: { initialE
 
   return (
     <div id="top" className={styles.landingRoot}>
-      {hasEnteredPortal && (
-        <header className={styles.landingHeader}>
-          <Link className="brand" href="/?home=1" aria-label="Stinnzo home">
-            <BrandLogo />
-          </Link>
-          <nav className={styles.landingNav} aria-label="Main navigation">
-            <Link href="/?home=1" aria-current="page">Home</Link>
-            <Link href="/products">Products</Link>
-            <Link href="/brands">Brands</Link>
-            <Link href="/studios">The showroom</Link>
-            <Link href="/enquiry">Enquiry</Link>
-          </nav>
-        </header>
+      {!hasEnteredPortal && (
+        <Hero3DStage onDiveStart={handleDiveStart} onPortalComplete={handlePortalComplete} />
       )}
-
-      {!hasEnteredPortal && <Hero3DStage onPortalComplete={handlePortalComplete} />}
 
       <main>
         <div className={hasEnteredPortal ? undefined : styles.podiumPinnedUnderPortal}>
-          <ShowroomPodium3D />
+          <ShowroomPodium3D active={hasEnteredPortal || portalDiving} />
         </div>
 
         {hasEnteredPortal && <BrandsShowcase overlapStage />}

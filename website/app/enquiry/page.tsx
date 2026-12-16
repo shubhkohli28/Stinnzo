@@ -12,19 +12,6 @@ export const metadata: Metadata = {
 export default function EnquiryPage() {
   return (
     <div id="top" className={styles.landingRoot}>
-      <header className={styles.landingHeader}>
-        <Link className="brand" href="/?home=1" aria-label="Stinnzo home">
-          <BrandLogo />
-        </Link>
-        <nav className={styles.landingNav} aria-label="Main navigation">
-          <Link href="/?home=1">Home</Link>
-          <Link href="/products">Products</Link>
-          <Link href="/brands">Brands</Link>
-          <Link href="/studios">The showroom</Link>
-          <Link href="/enquiry" aria-current="page">Enquiry</Link>
-        </nav>
-      </header>
-
       <EnquiryStudio />
 
       <footer className={styles.footer}>
