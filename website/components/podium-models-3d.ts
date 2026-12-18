@@ -523,7 +523,7 @@ export function createShowroomPodiumRig(): PodiumStageRig {
     new THREE.MeshStandardMaterial({
       color: '#eaff00',
       emissive: '#B7D800',
-      emissiveIntensity: 1.75,
+      emissiveIntensity: 1.1,
       roughness: 0.2,
     })
   );
@@ -531,7 +531,7 @@ export function createShowroomPodiumRig(): PodiumStageRig {
   const roadTex = trackTex(makeRoadScreenTexture('#B7D800'));
   const badgeTex = trackTex(makeBadgeTexture('STINNZO'));
   const badgeMat = trackMat(new THREE.MeshBasicMaterial({ map: badgeTex, transparent: true }));
-  const roadScreenMat = trackMat(new THREE.MeshBasicMaterial({ map: roadTex }));
+  const roadScreenMat = trackMat(new THREE.MeshBasicMaterial({ map: roadTex, color: 0xbfbfbf, toneMapped: true }));
 
   const addBadge = (group: THREE.Group, x: number, y: number, z: number, width: number) => {
     const plane = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(width, width * 0.25)), badgeMat);
@@ -849,7 +849,7 @@ export function createShowroomPodiumRig(): PodiumStageRig {
         new THREE.MeshStandardMaterial({
           color: '#bde96e',
           emissive: new THREE.Color('#9be02e'),
-          emissiveIntensity: 0.86,
+          emissiveIntensity: 0.55,
           roughness: 0.26,
           metalness: 0,
           toneMapped: false,
@@ -866,7 +866,7 @@ export function createShowroomPodiumRig(): PodiumStageRig {
         new THREE.MeshStandardMaterial({
           color: '#f5ebd6',
           emissive: new THREE.Color('#f5ebd6'),
-          emissiveIntensity: 0.64,
+          emissiveIntensity: 0.4,
           roughness: 0.28,
           metalness: 0,
           transparent: true,
@@ -920,7 +920,7 @@ export function createShowroomPodiumRig(): PodiumStageRig {
         new THREE.MeshStandardMaterial({
           color: '#bde96e',
           emissive: new THREE.Color('#9be02e'),
-          emissiveIntensity: 0.88,
+          emissiveIntensity: 0.55,
           roughness: 0.26,
           metalness: 0,
           transparent: true,
@@ -995,11 +995,11 @@ export function createShowroomPodiumRig(): PodiumStageRig {
   const loader = new SVGLoader();
   const whiteLogoMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: '#e8ecef',
+      color: '#d8dcdf',
       metalness: 0.08,
       roughness: 0.3,
-      emissive: new THREE.Color('#e8ecef'),
-      emissiveIntensity: 0.72,
+      emissive: new THREE.Color('#d8dcdf'),
+      emissiveIntensity: 0.32,
       envMapIntensity: 0.25,
       toneMapped: true,
     })
@@ -1010,7 +1010,7 @@ export function createShowroomPodiumRig(): PodiumStageRig {
       metalness: 0.06,
       roughness: 0.36,
       emissive: new THREE.Color('#9be02e'),
-      emissiveIntensity: 0.84,
+      emissiveIntensity: 0.55,
       envMapIntensity: 0.15,
       toneMapped: true,
     })
