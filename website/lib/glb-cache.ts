@@ -45,9 +45,8 @@ export async function loadCachedGlbClone(url: string, maxAnisotropy = 4): Promis
   return clone;
 }
 
-/** Starts warming showroom GLBs quietly in the background. */
+/** Starts warming the showroom hero GLB quietly in the background. */
 export function preloadShowroomGlbs() {
   if (typeof window === 'undefined') return;
-  void loadCachedGlbClone('/models/asm-pbr-metallic-roughness.glb', 4).catch(() => {});
   void loadCachedGlbClone('/models/stinnzo-x80.glb', 4).catch(() => {});
 }

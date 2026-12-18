@@ -1,13 +1,23 @@
 import * as THREE from 'three';
 import { SVGLoader } from 'three/addons/loaders/SVGLoader.js';
+import {
+  AMPHITHEATER_FLOOR_Y,
+  createAmphitheaterArchitecture,
+  makeContactShadowTexture,
+} from './amphitheater-stage-3d';
+
+export type PodiumTier = 'fg' | 'mid' | 'bg';
 
 export type PodiumModelSpec = {
   id: string;
   name: string;
+  shortLabel: string;
   category: string;
   tagline: string;
   href: string;
+  tier: PodiumTier;
   homePos: THREE.Vector3;
+  labelOffset: THREE.Vector3;
   homeScale: number;
   homeYaw: number;
   podiumRadius: number;
@@ -68,101 +78,128 @@ const STINNZO_LOGO_PATHS: { d: string; x: number; accent?: boolean }[] = [
 ];
 
 export const PODIUM_SPECS: PodiumModelSpec[] = [
+  // Foreground tier (lowest wide circular risers on main concrete floor y = -2.10)
   {
     id: 'x80',
     name: 'Stinnzo X80 Android Display',
+    shortLabel: 'Diamond X80',
     category: 'FLAGSHIP HEAD UNIT',
     tagline: 'Ultra-wide floating navigation & split-screen audio cockpit.',
     href: '/products',
-    homePos: new THREE.Vector3(-4.1, -1.05, 1.55),
+    tier: 'fg',
+    homePos: new THREE.Vector3(-3.55, AMPHITHEATER_FLOOR_Y + 0.46, 1.45),
+    labelOffset: new THREE.Vector3(0, 1.72, 0),
     homeScale: 1.08,
-    homeYaw: 0.42,
-    podiumRadius: 1.75,
-    podiumHeight: 1.9,
+    homeYaw: 0.36,
+    podiumRadius: 1.48,
+    podiumHeight: 0.46,
   },
   {
     id: 'led-bulbs',
     name: 'Stinnzo Hyper-Beam LED',
+    shortLabel: 'Hyper-Beam LED',
     category: 'PERFORMANCE LIGHTING',
     tagline: 'CNC-finned dual heatsink blades with high-lumen COB emitters.',
     href: '/products',
-    homePos: new THREE.Vector3(-0.3, -1.55, 2.25),
+    tier: 'fg',
+    homePos: new THREE.Vector3(0, AMPHITHEATER_FLOOR_Y + 0.38, 2.35),
+    labelOffset: new THREE.Vector3(0, 1.26, 0),
     homeScale: 1.0,
-    homeYaw: 0.2,
-    podiumRadius: 1.35,
-    podiumHeight: 1.5,
+    homeYaw: 0.16,
+    podiumRadius: 1.18,
+    podiumHeight: 0.38,
   },
   {
     id: 'scam-pro',
     name: 'Stinnzo S-Cam 4K Pro',
+    shortLabel: 'S-Cam 4K Pro',
     category: 'OPTICAL DASHCAM',
     tagline: 'Multi-element starlight optics in a brushed titanium housing.',
     href: '/products',
-    homePos: new THREE.Vector3(3.85, -1.0, 1.5),
+    tier: 'fg',
+    homePos: new THREE.Vector3(3.55, AMPHITHEATER_FLOOR_Y + 0.46, 1.45),
+    labelOffset: new THREE.Vector3(0, 1.38, 0),
     homeScale: 1.06,
-    homeYaw: -0.35,
-    podiumRadius: 1.75,
-    podiumHeight: 1.9,
+    homeYaw: -0.34,
+    podiumRadius: 1.48,
+    podiumHeight: 0.46,
   },
+  // Midground tier (center hero behind bulbs + curved flanking pair)
   {
     id: 'wedge-cam',
     name: 'Stinnzo Stealth Wedge Cam',
+    shortLabel: 'Stealth Wedge Cam',
     category: 'FLUSH WINDSHIELD CAM',
     tagline: 'Low-profile OEM wedge architecture with hidden USB-C routing.',
     href: '/products',
-    homePos: new THREE.Vector3(-0.05, 0.2, -0.55),
+    tier: 'mid',
+    homePos: new THREE.Vector3(0, -0.58, -2.9),
+    labelOffset: new THREE.Vector3(0, 1.12, 0),
     homeScale: 0.96,
-    homeYaw: -0.1,
-    podiumRadius: 1.35,
-    podiumHeight: 2.35,
-  },
-  {
-    id: 'component-audio',
-    name: 'Stinnzo Carbon Acoustics',
-    category: 'COMPONENT AUDIO',
-    tagline: 'Woven composite woofer cone paired with silk-dome tweeter.',
-    href: '/products',
-    homePos: new THREE.Vector3(-4.55, 1.45, -2.55),
-    homeScale: 0.95,
-    homeYaw: 0.34,
-    podiumRadius: 1.15,
-    podiumHeight: 2.6,
+    homeYaw: -0.08,
+    podiumRadius: 1.12,
+    podiumHeight: 1.22,
   },
   {
     id: 'dual-swivel',
     name: 'Stinnzo Twin-Lens Recorder',
+    shortLabel: 'Twin-Lens Recorder',
     category: 'CABIN + ROAD CAM',
     tagline: 'Articulated twin wide-angle pods with live flip preview.',
     href: '/products',
-    homePos: new THREE.Vector3(-2.35, 0.95, -2.25),
-    homeScale: 0.9,
-    homeYaw: 0.22,
-    podiumRadius: 1.05,
-    podiumHeight: 2.4,
+    tier: 'mid',
+    homePos: new THREE.Vector3(-2.65, -0.1, -3.55),
+    labelOffset: new THREE.Vector3(0, 1.16, 0),
+    homeScale: 0.92,
+    homeYaw: 0.24,
+    podiumRadius: 1.02,
+    podiumHeight: 1.36,
   },
   {
     id: 'moto-pod',
     name: 'Stinnzo Smart Pod Display',
+    shortLabel: 'Smart Pod Display',
     category: 'COMPACT CARPLAY SCREEN',
     tagline: 'Weatherproof articulated mount with instant wireless CarPlay.',
     href: '/products',
-    homePos: new THREE.Vector3(2.45, 0.95, -2.15),
+    tier: 'mid',
+    homePos: new THREE.Vector3(2.65, -0.1, -3.55),
+    labelOffset: new THREE.Vector3(0, 1.36, 0),
     homeScale: 0.94,
-    homeYaw: -0.25,
-    podiumRadius: 1.05,
-    podiumHeight: 2.4,
+    homeYaw: -0.24,
+    podiumRadius: 1.02,
+    podiumHeight: 1.36,
+  },
+  // Background highest outer tier flanking the STINNZO logo
+  {
+    id: 'component-audio',
+    name: 'Stinnzo Carbon Acoustics',
+    shortLabel: 'Carbon Acoustics',
+    category: 'COMPONENT AUDIO',
+    tagline: 'Woven composite woofer cone paired with silk-dome tweeter.',
+    href: '/products',
+    tier: 'bg',
+    homePos: new THREE.Vector3(-5.35, 0.52, -4.25),
+    labelOffset: new THREE.Vector3(0, 1.82, 0),
+    homeScale: 0.95,
+    homeYaw: 0.34,
+    podiumRadius: 1.08,
+    podiumHeight: 1.64,
   },
   {
     id: 'fog-projector',
     name: 'Stinnzo Bi-LED Projector Pod',
+    shortLabel: 'Bi-LED Projector',
     category: 'AUXILIARY OPTICS',
     tagline: 'Dual precision glass projector barrels with finned cooling.',
     href: '/products',
-    homePos: new THREE.Vector3(4.65, 1.4, -2.55),
+    tier: 'bg',
+    homePos: new THREE.Vector3(5.35, 0.52, -4.25),
+    labelOffset: new THREE.Vector3(0, 1.12, 0),
     homeScale: 0.92,
-    homeYaw: -0.3,
-    podiumRadius: 1.15,
-    podiumHeight: 2.6,
+    homeYaw: -0.32,
+    podiumRadius: 1.08,
+    podiumHeight: 1.64,
   },
 ];
 
@@ -412,24 +449,51 @@ export function createShowroomPodiumRig(): PodiumStageRig {
     return t;
   };
 
-  // Shared materials matching brushed metal, obsidian chassis, optical glass, and lime halo
+  // Build architectural tiered amphitheater room
+  const architecture = createAmphitheaterArchitecture();
+  root.add(architecture.group);
+
+  // Shared materials matching brushed dark gunmetal, anodized aluminum, optical glass, and LED accents
   const obsidianPodiumMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: '#111318', metalness: 0.72, roughness: 0.34 })
+    new THREE.MeshStandardMaterial({
+      color: '#23262a',
+      metalness: 0.75,
+      roughness: 0.35,
+      envMapIntensity: 1.05,
+    })
+  );
+  const podiumRecessMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: '#111316',
+      metalness: 0.55,
+      roughness: 0.52,
+      envMapIntensity: 0.45,
+    })
+  );
+  const podiumDeckMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: '#22252a',
+      metalness: 0.64,
+      roughness: 0.38,
+      envMapIntensity: 0.92,
+    })
   );
   const darkMetalMat = trackMat(
     new THREE.MeshPhysicalMaterial({
-      color: '#1b1e26',
-      metalness: 0.82,
-      roughness: 0.28,
-      clearcoat: 0.45,
+      color: '#282c36',
+      metalness: 0.78,
+      roughness: 0.26,
+      clearcoat: 0.55,
+      envMapIntensity: 1.28,
     })
   );
   const gunmetalMat = trackMat(
     new THREE.MeshPhysicalMaterial({
-      color: '#4f5562',
-      metalness: 0.88,
+      color: '#5a6270',
+      metalness: 0.84,
       roughness: 0.22,
       clearcoat: 0.65,
+      envMapIntensity: 1.3,
     })
   );
   const chromeMat = trackMat(
@@ -708,13 +772,42 @@ export function createShowroomPodiumRig(): PodiumStageRig {
         g.add(barrel, optic);
       });
       g.add(housing);
-      g.position.y = 0.42;
+    }
+
+    // Ground every procedural model flush on top of its pedestal surface (y = 0.024)
+    if (g.children.length > 0) {
+      g.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(g);
+      if (Number.isFinite(box.min.y)) {
+        g.position.y += 0.024 - box.min.y;
+      }
     }
 
     return g;
   };
 
-  // Build all 8 cylindrical podiums + hardware assemblies
+  // Soft contact shadow texture reused under every product & foreground riser
+  const contactShadowTex = trackTex(makeContactShadowTexture());
+  const contactShadowMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      map: contactShadowTex,
+      transparent: true,
+      opacity: 0.88,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    })
+  );
+  const floorShadowMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      map: contactShadowTex,
+      transparent: true,
+      opacity: 0.48,
+      depthWrite: false,
+    })
+  );
+
+  // Build all 8 architectural cylindrical pedestals + hardware assemblies
   const assemblies: PodiumAssembly[] = [];
   const hitTargets: THREE.Mesh[] = [];
 
@@ -726,54 +819,164 @@ export function createShowroomPodiumRig(): PodiumStageRig {
     assemblyRoot.add(turntable);
     const podiumGroup = new THREE.Group();
 
-    // Brushed obsidian cylindrical podium placeholder
-    const cylinder = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(spec.podiumRadius, spec.podiumRadius * 1.03, spec.podiumHeight, 48)),
-      obsidianPodiumMat
-    );
-    cylinder.position.y = -spec.podiumHeight / 2;
+    const r = spec.podiumRadius;
+    const h = spec.podiumHeight;
 
-    // Glowing lime rim ring around the top podium bevel (kept outside podiumGroup so GLB swap preserves it)
-    const haloMat = trackMat(
-      new THREE.MeshBasicMaterial({
-        color: '#B7D800',
-        transparent: true,
-        opacity: 0.76,
-      })
+    // Subtle matte recessed pedestal top deck (surface top sits at y = 0.022)
+    const topDeck = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(r * 0.96, r, 0.044, 56)),
+      podiumDeckMat
     );
-    const haloMesh = new THREE.Mesh(
-      trackGeo(new THREE.TorusGeometry(spec.podiumRadius * 0.99, 0.022, 14, 64)),
-      haloMat
-    );
-    haloMesh.rotation.x = Math.PI / 2;
-    haloMesh.position.y = 0.005;
+    topDeck.position.y = 0;
 
-    // Subtle dark satin top cap
-    const topCap = new THREE.Mesh(
-      trackGeo(new THREE.CircleGeometry(spec.podiumRadius * 0.98, 48)),
-      darkMetalMat
+    let haloMesh: THREE.Mesh;
+
+    if (spec.tier === 'fg') {
+      // Wide low cylindrical body + recessed lime base ring + subtle warm-white top rim ring
+      const lowerBody = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(r * 0.985, r * 1.01, h - 0.03, 56)),
+        obsidianPodiumMat
+      );
+      lowerBody.position.y = -(h - 0.03) / 2 - 0.02;
+
+      const baseSkirt = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(r * 1.01, r * 1.03, 0.05, 56)),
+        podiumRecessMat
+      );
+      baseSkirt.position.y = -h + 0.02;
+
+      const limeSkirtMat = trackMat(
+        new THREE.MeshStandardMaterial({
+          color: '#bde96e',
+          emissive: new THREE.Color('#9be02e'),
+          emissiveIntensity: 0.86,
+          roughness: 0.26,
+          metalness: 0,
+          toneMapped: false,
+        })
+      );
+      const limeSkirtRing = new THREE.Mesh(
+        trackGeo(new THREE.TorusGeometry(r * 1.012, 0.015, 12, 72)),
+        limeSkirtMat
+      );
+      limeSkirtRing.rotation.x = Math.PI / 2;
+      limeSkirtRing.position.y = -h + 0.03;
+
+      const warmTopMat = trackMat(
+        new THREE.MeshStandardMaterial({
+          color: '#f5ebd6',
+          emissive: new THREE.Color('#f5ebd6'),
+          emissiveIntensity: 0.64,
+          roughness: 0.28,
+          metalness: 0,
+          transparent: true,
+          opacity: 0.92,
+          toneMapped: false,
+        })
+      );
+      haloMesh = new THREE.Mesh(
+        trackGeo(new THREE.TorusGeometry(r * 0.89, 0.028, 10, 72)),
+        warmTopMat
+      );
+      haloMesh.rotation.x = Math.PI / 2;
+      haloMesh.scale.set(1, 1, 0.28);
+      haloMesh.position.y = 0.022;
+
+      const floorShadow = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(r * 1.38, 44)), floorShadowMat);
+      floorShadow.rotation.x = -Math.PI / 2;
+      floorShadow.position.y = -h + 0.004;
+      floorShadow.userData.ignoreHover = true;
+
+      podiumGroup.add(topDeck, lowerBody, baseSkirt, limeSkirtRing, floorShadow);
+    } else {
+      // Mid/back cylindrical riser with top cap slab + deeply recessed #a3e635 mid-ring slot + stepped plinth
+      const capHeight = 0.14;
+      const upperCap = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(r * 0.995, r * 1.005, capHeight, 56)),
+        obsidianPodiumMat
+      );
+      upperCap.position.y = -capHeight / 2 + 0.02;
+
+      const grooveCore = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(r * 0.935, r * 0.935, 0.068, 48)),
+        podiumRecessMat
+      );
+      grooveCore.position.y = -capHeight - 0.012;
+
+      const mainColumnH = h - capHeight - 0.02;
+      const mainColumn = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(r * 0.998, r * 1.01, mainColumnH, 56)),
+        obsidianPodiumMat
+      );
+      mainColumn.position.y = -capHeight - 0.036 - mainColumnH / 2;
+
+      const plinth = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(r * 1.02, r * 1.045, 0.07, 48)),
+        podiumRecessMat
+      );
+      plinth.position.y = -h - 0.025;
+
+      const limeMidMat = trackMat(
+        new THREE.MeshStandardMaterial({
+          color: '#bde96e',
+          emissive: new THREE.Color('#9be02e'),
+          emissiveIntensity: 0.88,
+          roughness: 0.26,
+          metalness: 0,
+          transparent: true,
+          opacity: 0.92,
+          toneMapped: false,
+        })
+      );
+      haloMesh = new THREE.Mesh(
+        trackGeo(new THREE.TorusGeometry(r * 0.958, 0.015, 12, 64)),
+        limeMidMat
+      );
+      haloMesh.rotation.x = Math.PI / 2;
+      haloMesh.position.y = -capHeight - 0.008;
+
+      podiumGroup.add(topDeck, upperCap, grooveCore, mainColumn, plinth);
+    }
+
+    // Soft contact shadow directly under each product on top of the pedestal
+    const productShadow = new THREE.Mesh(
+      trackGeo(new THREE.CircleGeometry(r * 0.72, 40)),
+      contactShadowMat
     );
-    topCap.rotation.x = -Math.PI / 2;
-    topCap.position.y = 0.008;
-    podiumGroup.add(cylinder, topCap);
+    productShadow.rotation.x = -Math.PI / 2;
+    productShadow.position.y = 0.0235;
+    productShadow.userData.ignoreHover = true;
+    podiumGroup.add(productShadow);
 
     const modelGroup = buildModelById(spec.id);
     modelGroup.scale.setScalar(spec.homeScale);
     modelGroup.rotation.y = spec.homeYaw;
 
-    // Invisible generous hit cylinder so clicks/taps select models effortlessly
+    // Tag all product & pedestal meshes with podiumIndex for exact front-most raycast hover
+    turntable.userData.podiumIndex = idx;
+    podiumGroup.userData.podiumIndex = idx;
+    modelGroup.userData.podiumIndex = idx;
+
+    // Invisible compact collider around the product silhouette so thin gaps still hover smoothly
     const hitMat = trackMat(new THREE.MeshBasicMaterial({ visible: false }));
     const hitTarget = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(spec.podiumRadius * 0.95, spec.podiumRadius * 0.95, 2.2, 16)),
+      trackGeo(new THREE.CylinderGeometry(spec.podiumRadius * 0.85, spec.podiumRadius * 0.85, 1.35, 16)),
       hitMat
     );
-    hitTarget.position.y = 0.55;
+    hitTarget.position.y = 0.65;
     hitTarget.userData.podiumIndex = idx;
 
     turntable.add(podiumGroup, haloMesh, modelGroup, hitTarget);
     root.add(assemblyRoot);
 
-    hitTargets.push(hitTarget);
+    podiumGroup.traverse((child) => {
+      if (!child.userData.ignoreHover) child.userData.podiumIndex = idx;
+    });
+    modelGroup.traverse((child) => {
+      child.userData.podiumIndex = idx;
+    });
+
+    hitTargets.push(podiumGroup as unknown as THREE.Mesh, modelGroup as unknown as THREE.Mesh, hitTarget);
     assemblies.push({
       spec,
       root: assemblyRoot,
@@ -787,33 +990,33 @@ export function createShowroomPodiumRig(): PodiumStageRig {
     });
   });
 
-  // Floating 3D STINNZO brand mark at top-center (exact SVG paths)
+  // Prominent centered 3D STINNZO wall logo clearly in front of the curved back wall (zero clipping)
   const brandLogo = new THREE.Group();
   const loader = new SVGLoader();
   const whiteLogoMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: '#F5F5F0',
-      metalness: 0.18,
-      roughness: 0.28,
-      emissive: '#D8D8D2',
-      emissiveIntensity: 0.25,
-      envMapIntensity: 0.45,
+      color: '#e8ecef',
+      metalness: 0.08,
+      roughness: 0.3,
+      emissive: new THREE.Color('#e8ecef'),
+      emissiveIntensity: 0.72,
+      envMapIntensity: 0.25,
+      toneMapped: true,
     })
   );
-  // Bypass ACES desaturation on the O ring so it stays deep, rich Stinnzo lime (#8FB800..#B7D800) with 3D bevel shading.
   const limeLogoMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: '#223000',
-      metalness: 0,
-      roughness: 0.85,
-      emissive: '#8FB800',
-      emissiveIntensity: 0.92,
-      envMapIntensity: 0,
-      toneMapped: false,
+      color: '#9be02e',
+      metalness: 0.06,
+      roughness: 0.36,
+      emissive: new THREE.Color('#9be02e'),
+      emissiveIntensity: 0.84,
+      envMapIntensity: 0.15,
+      toneMapped: true,
     })
   );
 
-  const logoScale = 0.0074;
+  const logoScale = 0.0094;
   STINNZO_LOGO_PATHS.forEach((glyph) => {
     const doc = loader.parse(`<svg xmlns="http://www.w3.org/2000/svg"><path d="${glyph.d}" /></svg>`);
     const shapes = doc.paths.flatMap((p) => p.toShapes());
@@ -837,36 +1040,13 @@ export function createShowroomPodiumRig(): PodiumStageRig {
     mesh.position.set((glyph.x - 295) * logoScale + cx, 0, 0);
     brandLogo.add(mesh);
   });
-  brandLogo.position.set(0, 2.82, -1.6);
+  brandLogo.position.set(0, 2.52, -6.38);
   root.add(brandLogo);
 
-  // Volumetric lime mist sprites drifting behind/between podiums
-  const mistTex = trackTex(makeMistTexture());
   const mistSprites: THREE.Sprite[] = [];
-  const mistCoords: [number, number, number, number][] = [
-    [-4.8, 0.8, -3.6, 7.5],
-    [0, 1.4, -4.4, 8.8],
-    [4.6, 0.7, -3.4, 7.2],
-    [-2.4, -1.6, 0.4, 5.2],
-    [2.6, -1.5, 0.6, 5.4],
-  ];
-  for (const [mx, my, mz, ms] of mistCoords) {
-    const spriteMat = trackMat(
-      new THREE.SpriteMaterial({
-        map: mistTex,
-        transparent: true,
-        opacity: 0.72,
-        depthWrite: false,
-      })
-    );
-    const sprite = new THREE.Sprite(spriteMat);
-    sprite.position.set(mx, my, mz);
-    sprite.scale.set(ms, ms * 0.65, 1);
-    root.add(sprite);
-    mistSprites.push(sprite);
-  }
 
   const dispose = () => {
+    architecture.dispose();
     for (const g of geometries) g.dispose();
     for (const m of materials) m.dispose();
     for (const t of textures) t.dispose();
