@@ -5,7 +5,7 @@ import type { PointerEvent } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { AnimatePresence, motion, useScroll, useSpring, useTransform } from 'motion/react';
-import styles from '../app/landing.module.css';
+import styles from './brands-amphitheater.module.css';
 
 export type BosMiniModel = {
   id: 'crystal' | 'onyx' | 'neo';
@@ -90,51 +90,55 @@ export default function BrandsShowcase({ overlapStage = false }: { overlapStage?
   return (
     <section
       ref={sectionRef}
-      className={overlapStage ? `${styles.brandsSection} ${styles.brandsSectionOverlap}` : styles.brandsSection}
+      className={
+        overlapStage
+          ? `${styles.brandsAmph} ${styles.brandsAmphOverlap}`
+          : styles.brandsAmph
+      }
       id="brands"
       aria-labelledby="our-brands-title"
     >
-      <motion.div className={styles.brandsScrollLine} style={{ scaleX: lineScaleX }} aria-hidden="true" />
+      <motion.div className={styles.brandsAmphLine} style={{ scaleX: lineScaleX }} aria-hidden="true" />
 
       <motion.div
-        className={styles.sectionHeader}
+        className={styles.brandsAmphHeader}
         style={{ y: headingY, opacity: headingOpacity, willChange: 'transform, opacity' }}
       >
-        <div>
+        <div className={styles.brandsAmphHeaderCopy}>
           <div className={styles.eyebrow}>
             <span className={styles.eyebrowDot} aria-hidden="true" />
             <span>PARTNER DIRECTORY · 01 FEATURED BRAND</span>
           </div>
-          <h2 id="our-brands-title" className={styles.brandsMainHeading}>
+          <h2 id="our-brands-title" className={styles.brandsAmphTitle}>
             Our <em>Brands.</em>
           </h2>
         </div>
-        <Link className={styles.sectionLink} href="/brands">
+        <Link className={styles.brandsDirectoryLink} href="/brands">
           Open brand directory <span aria-hidden="true">↗</span>
         </Link>
       </motion.div>
 
-      <div className={styles.brandStageGrid}>
+      <div className={styles.brandsAmphGrid}>
         {/* Left column: brand identity + interactive model selector */}
         <motion.div
-          className={styles.brandInfoPanel}
+          className={styles.brandsAmphPanel}
           style={{ y: panelY, opacity: panelOpacity, willChange: 'transform, opacity' }}
         >
-          <div className={styles.brandLogoBadge}>
+          <div className={styles.brandsAmphLogoCard}>
             <Image
               src="/brands/bos-mini-logo-on-dark.png"
               alt="BOS-MINI"
               width={480}
               height={104}
-              className={styles.bosMiniLogoImg}
+              className={styles.brandsAmphLogoImg}
             />
           </div>
 
-          <p className={styles.brandLead}>
+          <p className={styles.brandsAmphLead}>
             Smart motorcycle cockpit screens engineered for high-glare rides. Select a model below to inspect it in 3D perspective.
           </p>
 
-          <div className={styles.brandModelTabs} role="tablist" aria-label="BOS-MINI models">
+          <div className={styles.brandsAmphTabs} role="tablist" aria-label="BOS-MINI models">
             {BOS_MINI_MODELS.map((model) => {
               const isSelected = model.id === activeId;
               return (
@@ -145,18 +149,18 @@ export default function BrandsShowcase({ overlapStage = false }: { overlapStage?
                   aria-selected={isSelected}
                   whileTap={{ scale: 0.96 }}
                   onClick={() => setActiveId(model.id)}
-                  className={isSelected ? `${styles.brandTab} ${styles.brandTabActive}` : styles.brandTab}
+                  className={isSelected ? `${styles.brandsAmphTab} ${styles.brandsAmphTabActive}` : styles.brandsAmphTab}
                 >
                   {isSelected && (
                     <motion.span
                       layoutId="bosMiniActiveTab"
-                      className={styles.brandTabGlow}
+                      className={styles.brandsAmphTabGlow}
                       transition={{ type: 'spring', stiffness: 360, damping: 30 }}
                       aria-hidden="true"
                     />
                   )}
-                  <span className={styles.brandTabText}>{model.name}</span>
-                  <small className={styles.brandTabCode}>{model.badge.split('·')[0].trim()}</small>
+                  <span className={styles.brandsAmphTabText}>{model.name}</span>
+                  <small className={styles.brandsAmphTabCode}>{model.badge.split('·')[0].trim()}</small>
                 </motion.button>
               );
             })}
@@ -165,17 +169,17 @@ export default function BrandsShowcase({ overlapStage = false }: { overlapStage?
           <AnimatePresence mode="wait">
             <motion.div
               key={activeModel.id}
-              className={styles.brandSpecBox}
+              className={styles.brandsAmphSpec}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
             >
-              <p className={styles.brandSpecSummary}>{activeModel.summary}</p>
-              <ul className={styles.brandSpecList}>
+              <p className={styles.brandsAmphSpecSummary}>{activeModel.summary}</p>
+              <ul className={styles.brandsAmphSpecList}>
                 {activeModel.specs.map((spec) => (
                   <li key={spec}>
-                    <span className={styles.specBullet} aria-hidden="true" />
+                    <span className={styles.brandsAmphBullet} aria-hidden="true" />
                     {spec}
                   </li>
                 ))}
@@ -183,8 +187,8 @@ export default function BrandsShowcase({ overlapStage = false }: { overlapStage?
             </motion.div>
           </AnimatePresence>
 
-          <div className={styles.brandActionRow}>
-            <Link href="/brands/bos-mini" className={styles.primaryBrandBtn}>
+          <div className={styles.brandsAmphActions}>
+            <Link href="/brands/bos-mini" className={styles.brandsAmphCta}>
               Explore BOS-MINI interactive page <span aria-hidden="true">↗</span>
             </Link>
           </div>
@@ -193,7 +197,7 @@ export default function BrandsShowcase({ overlapStage = false }: { overlapStage?
         {/* Right column: interactive 3D-tilting showcase card with scroll perspective entrance */}
         <motion.div
           ref={cardRef}
-          className={styles.brandTiltOuter}
+          className={styles.brandsAmphTiltOuter}
           onPointerMove={handlePointerMove}
           onPointerLeave={resetTilt}
           style={{
@@ -205,20 +209,20 @@ export default function BrandsShowcase({ overlapStage = false }: { overlapStage?
           }}
         >
           <motion.div
-            className={styles.brandTiltStage}
+            className={styles.brandsAmphTilt}
             animate={{ rotateX: tilt.rx, rotateY: tilt.ry }}
             transition={{ type: 'spring', stiffness: 220, damping: 22 }}
           >
-            <div className={styles.brandStageTop}>
+            <div className={styles.brandsAmphStageTop}>
               <span>{activeModel.badge}</span>
-              <span>MOVE POINTER TO TILT</span>
+              <span>MOVE POINTER TO TILT ✥</span>
             </div>
 
-            <div className={styles.brandStageMedia}>
+            <div className={styles.brandsAmphMedia}>
               <AnimatePresence mode="wait">
                 <motion.div
                   key={activeModel.id}
-                  className={styles.brandStageImgWrap}
+                  className={styles.brandsAmphImgWrap}
                   initial={{ opacity: 0, scale: 0.94, rotateY: -8 }}
                   animate={{ opacity: 1, scale: 1, rotateY: 0 }}
                   exit={{ opacity: 0, scale: 0.95, rotateY: 8 }}
@@ -229,13 +233,13 @@ export default function BrandsShowcase({ overlapStage = false }: { overlapStage?
                     alt={`BOS-MINI ${activeModel.name}`}
                     fill
                     sizes="(max-width: 900px) 90vw, 44vw"
-                    className={styles.brandStageImg}
+                    className={styles.brandsAmphImg}
                   />
                 </motion.div>
               </AnimatePresence>
             </div>
 
-            <div className={styles.brandStageFooter}>
+            <div className={styles.brandsAmphFooter}>
               <div>
                 <strong>{activeModel.name}</strong>
                 <span>2025 Smart Motorcycle Screen</span>
@@ -244,7 +248,7 @@ export default function BrandsShowcase({ overlapStage = false }: { overlapStage?
                 href={`/brands/bos-mini-catalog.pdf#page=${activeModel.catalogPage}`}
                 target="_blank"
                 rel="noreferrer"
-                className={styles.brandCatalogBtn}
+                className={styles.brandsAmphCatalog}
               >
                 Catalog p.{activeModel.catalogPage} ↗
               </a>
