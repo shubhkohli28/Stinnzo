@@ -1,0 +1,671 @@
+/* Showroom — dark luxury automotive amphitheater */
+
+.showroomPage {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  color: #f3f4f6;
+  background-color: #0d0f11;
+  background-image: url('/image.png');
+  background-size: cover;
+  background-position: center top;
+  background-repeat: no-repeat;
+  overflow-x: hidden;
+}
+
+.showroomPage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(11, 13, 16, 0.94) 0%, rgba(11, 13, 16, 0.60) 45%, rgba(11, 13, 16, 0.30) 100%),
+    linear-gradient(to bottom, rgba(11, 13, 16, 0.20), rgba(11, 13, 16, 0) 25%, rgba(13, 15, 17, 0.50)),
+    linear-gradient(to bottom, rgba(13, 15, 17, 0), rgba(13, 15, 17, 0.55) 65%, #0d0f11 100%);
+}
+
+.showroomPage > * {
+  position: relative;
+  z-index: 1;
+}
+
+.showroomHero {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 40px 5vw 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.showroomKicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #a3e635;
+}
+
+.showroomKicker::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #a3e635;
+  flex: none;
+}
+
+.showroomTitle {
+  margin: 24px 0 0;
+  font-size: clamp(48px, 6vw, 96px);
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.045em;
+  color: #f3f4f6;
+}
+
+.showroomTitle em {
+  font-style: normal;
+  color: #a3e635;
+}
+
+.showroomLead {
+  margin: 24px 0 0;
+  max-width: 640px;
+  font-size: 16px;
+  line-height: 1.7;
+  color: #cbd5e1;
+}
+
+.showroomStudios {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 1600px;
+  margin: 24px auto 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
+}
+
+.showroomStudioBtn {
+  position: relative;
+  height: 100%;
+  min-height: 64px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(16, 18, 21, 0.80);
+  color: #f3f4f6;
+  text-align: left;
+  padding: 12px 48px 12px 16px;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+  border-radius: 12px;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.showroomStudioBtn:hover {
+  border-color: rgba(163, 230, 53, 0.45);
+  background: rgba(24, 26, 31, 0.8);
+  transform: translateY(-2px);
+}
+
+.showroomStudioBtn[aria-pressed='true'],
+.showroomStudioBtnActive {
+  border-color: #a3e635;
+  background: rgba(163, 230, 53, 0.10);
+  box-shadow: 0 0 24px rgba(163, 230, 53, 0.16);
+}
+
+.showroomStudioNumber {
+  font: 11px 'Courier New', monospace;
+  color: #a3e635;
+  letter-spacing: 0.14em;
+}
+
+.showroomStudioCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.showroomStudioTitle {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #f3f4f6;
+}
+
+.showroomStudioCategory {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: #9ca3af;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.showroomStudioArrow {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  color: #a3e635;
+  font-size: 14px;
+  opacity: 0;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.showroomStudioBtn:hover .showroomStudioArrow,
+.showroomStudioBtn[aria-pressed='true'] .showroomStudioArrow,
+.showroomStudioBtnActive .showroomStudioArrow {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.showroomFilters {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 1600px;
+  margin: 24px auto 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.showroomFilterRow {
+  width: 100%;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+}
+
+.showroomFilterRow::-webkit-scrollbar {
+  display: none;
+}
+
+.showroomFilterLabel {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #a3e635;
+  flex: none;
+}
+
+.showroomFilterPill {
+  position: relative;
+  min-height: 36px;
+  padding: 0 16px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(16, 18, 21, 0.80);
+  color: #cbd5e1;
+  border-radius: 9999px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  white-space: nowrap;
+}
+
+.showroomFilterPill:hover {
+  border-color: rgba(163, 230, 53, 0.45);
+  background: rgba(24, 26, 31, 0.8);
+  color: #f3f4f6;
+}
+
+.showroomFilterPill[aria-pressed='true'],
+.showroomFilterPillActive {
+  border-color: #a3e635;
+  background: #a3e635;
+  color: #0d0f11;
+  box-shadow: 0 0 18px rgba(163, 230, 53, 0.35);
+}
+
+.showroomFilterDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+.showroomFilterCounter {
+  margin-top: 12px;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #9ca3af;
+}
+
+.showroomFilterCount {
+  color: #a3e635;
+}
+
+.showroomFilterTotal {
+  color: #9ca3af;
+}
+
+.showroomShowcase {
+  position: relative;
+  z-index: 1;
+  max-width: 1600px;
+  margin: 0 auto 80px;
+  padding: 0 5vw;
+}
+
+.showroomShowcaseCard {
+  border-radius: 16px;
+  background: rgba(16, 18, 21, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+  padding: 28px;
+}
+
+.showroomShowcaseGrid {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 28px;
+  align-items: stretch;
+}
+
+.showroomShowcaseGrid.compareFull {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.showroomPreviewFrame.boxFrame {
+  height: clamp(700px, calc(100vh - 240px), 1000px);
+  min-height: 620px;
+}
+
+.showroomPreviewFrame.buildFrame {
+  height: clamp(800px, 86vh, 940px);
+  min-height: 780px;
+}
+
+.showroomPreviewFrame.compareFrame {
+  height: clamp(680px, 78vh, 840px);
+  min-height: 660px;
+}
+
+.boxSectionLabel {
+  color: #9ca3af;
+}
+
+.boxSpecs {
+  justify-content: flex-start;
+}
+
+.boxSpecTitle {
+  font-size: 17px;
+  font-weight: 600;
+  color: #e5e7eb;
+}
+
+.boxSpecNote {
+  margin: 4px 0 12px;
+  font-size: 12px;
+  color: #9ca3af;
+}
+
+.boxSpecs .showroomSpecRows {
+  margin-bottom: 14px;
+}
+
+.boxSpecs .showroomSpecBtnConfigure {
+  margin-top: 4px;
+}
+
+.showroomSectionLabel {
+  margin: 0 0 12px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #a3e635;
+  text-transform: uppercase;
+}
+
+.showroomPreview {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.showroomPreviewHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.showroomPreviewTitle {
+  margin: 4px 0 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.showroomPreviewFrame {
+  position: relative;
+  width: 100%;
+  height: min(900px, calc(100vh - 320px));
+  min-height: 600px;
+  overflow: hidden;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.showroomPreviewEmbed {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+}
+
+.showroomPreviewMeta {
+  margin-top: 16px;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #9ca3af;
+}
+
+.showroomViewerControls {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.showroomViewGroup,
+.showroomZoomGroup {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.showroomViewGroup button,
+.showroomZoomGroup button {
+  min-height: 38px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 6px 12px;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.showroomViewGroup button:hover,
+.showroomZoomGroup button:hover {
+  background: rgba(255, 255, 255, 0.10);
+}
+
+.showroomViewGroup button[aria-pressed='true'],
+.showroomZoomGroup button[aria-pressed='true'] {
+  background: #a3e635;
+  color: #0d0f11;
+}
+
+.showroomZoomGroup {
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  padding-left: 14px;
+  margin-left: 12px;
+}
+
+.showroomZoomGroup button {
+  min-width: 38px;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.showroomSpecs {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.showroomSpecSubtitle {
+  margin: 6px 0 18px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #9ca3af;
+}
+
+.showroomSpecRows {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  margin-bottom: 24px;
+}
+
+.showroomSpecRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 13px 0;
+  font-size: 13px;
+}
+
+.showroomSpecRow:last-child {
+  border-bottom: none;
+}
+
+.showroomSpecLabel {
+  color: #9ca3af;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.showroomSpecValue {
+  color: #ffffff;
+  font-weight: 500;
+  text-align: right;
+  min-width: 140px;
+}
+
+.showroomSpecBtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 20px;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  border: none;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.showroomSpecBtnConfigure {
+  margin-top: auto;
+  align-self: flex-start;
+  padding: 12px 22px;
+  font-weight: 600;
+  background: #a3e635;
+  color: #0d0f11;
+}
+
+.showroomSpecBtnConfigure > span:last-child {
+  color: #0d0f11;
+}
+
+.showroomSpecBtnConfigure:hover {
+  transform: translateY(-2px);
+  background: #b4f54f;
+  box-shadow: 0 14px 32px -10px rgba(163, 230, 53, 0.5);
+}
+
+.showroomSpecBtnFrosted {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.showroomSpecBtnFrosted:hover {
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.showroomFooter {
+  position: relative;
+  z-index: 1;
+  padding: 32px 5vw 48px;
+  border-top: 1px solid rgba(255, 255, 255, 0.10);
+  background: #090b0d;
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+@media (max-width: 1023px) {
+  .showroomStudios {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .showroomStudioBtn {
+    min-height: 56px;
+    padding: 10px 44px 10px 14px;
+  }
+
+  .showroomShowcaseGrid {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+
+  .showroomPreviewFrame {
+    height: min(600px, calc(100vh - 400px));
+    min-height: 450px;
+  }
+
+  .showroomPreviewFrame.buildFrame {
+    height: clamp(760px, 82vh, 900px);
+    min-height: 740px;
+  }
+
+  .showroomFilterRow {
+    gap: 6px;
+  }
+}
+
+@media (max-width: 640px) {
+  .showroomStudios {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .showroomHero {
+    padding: 32px 5vw 40px;
+  }
+
+  .showroomTitle {
+    font-size: clamp(36px, 10vw, 64px);
+  }
+
+  .showroomFilters {
+    margin-bottom: 40px;
+  }
+
+  .showroomShowcase {
+    margin-bottom: 56px;
+  }
+
+  .showroomShowcaseCard {
+    padding: 20px;
+  }
+
+  .showroomFooter {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .showroomViewerControls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .showroomZoomGroup {
+    justify-content: flex-end;
+    border-left: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    padding-left: 0;
+    margin-left: 0;
+    padding-top: 8px;
+    margin-top: 8px;
+  }
+
+  .showroomSpecBtn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .showroomStudioBtn,
+  .showroomFilterPill,
+  .showroomSpecBtn {
+    transition: none;
+  }
+  .showroomStudioBtn:hover {
+    transform: none;
+  }
+}

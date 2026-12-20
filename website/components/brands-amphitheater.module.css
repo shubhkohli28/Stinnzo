@@ -1,31 +1,33 @@
-/* Our Brands — dark luxury automotive amphitheater showroom */
+/* Our Brands — dark luxury automotive amphitheater showroom (real backdrop image) */
 
 .brandsAmph {
   position: relative;
   z-index: 8;
   isolation: isolate;
-  padding: 108px 5% 116px;
-  border-radius: 36px 36px 0 0;
-  border-top: 1px solid rgba(163, 230, 53, 0.28);
+  min-height: 100vh;
+  padding: 36px 5vw;
   background-color: #0d0f11;
-  background-image:
-    radial-gradient(ellipse 120% 55% at 50% 0%, rgba(255, 245, 224, 0.1), transparent 62%),
-    radial-gradient(ellipse 90% 60% at 50% 100%, rgba(163, 230, 53, 0.1), transparent 70%),
-    repeating-linear-gradient(90deg, rgba(43, 46, 51, 0.5) 0 1px, transparent 1px 44px),
-    repeating-linear-gradient(90deg, rgba(24, 26, 29, 0) 0 44px, rgba(24, 26, 29, 0.55) 44px 46px);
-  box-shadow: 0 -28px 80px rgba(0, 0, 0, 0.92);
-  overflow: hidden;
+  background-image: url('/image.png');
+  background-size: cover;
+  background-position: center bottom;
+  background-repeat: no-repeat;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .brandsAmph::before {
   content: '';
   position: absolute;
   inset: 0;
-  z-index: 0;
+  z-index: 1;
   pointer-events: none;
-  background:
-    radial-gradient(ellipse 75% 34% at 50% -10%, rgba(255, 245, 224, 0.22), transparent 70%),
-    radial-gradient(ellipse 120% 80% at 50% 40%, rgba(24, 26, 29, 0), rgba(13, 15, 17, 0.55) 100%);
+  background: linear-gradient(
+    180deg,
+    rgba(10, 12, 14, 0.35) 0%,
+    rgba(10, 12, 14, 0.2) 50%,
+    rgba(10, 12, 14, 0.55) 100%
+  );
 }
 
 .brandsAmph::after {
@@ -34,55 +36,30 @@
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background:
-    linear-gradient(to top, rgba(163, 230, 53, 0.16) 0%, rgba(163, 230, 53, 0) 14%),
-    linear-gradient(to top, rgba(255, 245, 224, 0.14) 0%, rgba(255, 245, 224, 0) 10%),
-    linear-gradient(to bottom, rgba(13, 15, 17, 0.55), rgba(13, 15, 17, 0) 30%, rgba(13, 15, 17, 0.35) 100%);
+  box-shadow: inset 0 0 120px rgba(0, 0, 0, 0.45);
 }
 
 .brandsAmphOverlap {
   margin-top: 0;
+  min-height: 100vh;
 }
 
-.brandsAmphLine {
-  position: absolute;
-  top: 0;
-  left: 8%;
-  right: 8%;
-  height: 2px;
+.brandsAmphContainer {
+  position: relative;
   z-index: 2;
-  background: linear-gradient(90deg, rgba(163, 230, 53, 0), #a3e635 50%, rgba(163, 230, 53, 0));
-  box-shadow: 0 0 18px rgba(163, 230, 53, 0.6);
-  transform-origin: center center;
-}
-
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 16px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  color: #9ca3af;
-}
-
-.eyebrowDot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #a3e635;
-  flex: none;
+  max-width: 1400px;
+  width: 100%;
+  margin: 0 auto;
 }
 
 .brandsAmphHeader {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 24px;
-  margin-bottom: 48px;
+  margin-bottom: 24px;
   flex-wrap: wrap;
 }
 
@@ -93,7 +70,7 @@
 
 .brandsAmphTitle {
   margin: 0;
-  font-size: clamp(48px, 6.4vw, 92px);
+  font-size: clamp(2.8rem, 4.5vw, 4.2rem);
   font-weight: 700;
   line-height: 0.95;
   letter-spacing: -0.045em;
@@ -107,15 +84,15 @@
 
 .brandsDirectoryLink {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   padding-bottom: 6px;
-  border-bottom: 1px solid rgba(243, 244, 246, 0.25);
+  border-bottom: 1px solid rgba(229, 231, 235, 0.5);
   font-size: 13px;
   font-weight: 600;
-  color: #f3f4f6;
+  color: #e5e7eb;
   text-decoration: none;
   transition: color 0.2s ease, border-color 0.2s ease;
 }
@@ -127,24 +104,21 @@
 
 .brandsAmphGrid {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 28px;
+  grid-template-columns: minmax(340px, 5fr) minmax(480px, 7fr);
+  gap: 48px;
+  align-items: center;
 }
 
-@media (min-width: 1024px) {
+@media (max-width: 1023px) {
   .brandsAmphGrid {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    gap: 48px;
+    grid-template-columns: 1fr;
   }
 
-  .brandsAmphPanel {
-    grid-column: span 5;
-  }
-
+  .brandsAmphPanel,
   .brandsAmphTiltOuter {
-    grid-column: span 7;
+    grid-column: span 1;
   }
 }
 
@@ -159,29 +133,29 @@
   display: inline-flex;
   align-items: center;
   width: fit-content;
-  padding: 14px 20px;
+  padding: 16px 22px;
   border-radius: 12px;
   background: rgba(20, 22, 26, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.08),
     0 12px 32px rgba(0, 0, 0, 0.35);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 
 .brandsAmphLogoImg {
   display: block;
-  width: clamp(160px, 18vw, 230px);
+  width: clamp(160px, 18vw, 240px);
   height: auto;
 }
 
 .brandsAmphLead {
   margin: 0;
-  max-width: 460px;
+  max-width: 480px;
   font-size: 15px;
   line-height: 1.65;
-  color: #9ca3af;
+  color: #cbd5e1;
 }
 
 .brandsAmphTabs {
@@ -199,8 +173,8 @@
   gap: 4px;
   padding: 14px 16px;
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(18, 20, 24, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(18, 20, 24, 0.68);
   color: #f3f4f6;
   font: inherit;
   text-align: left;
@@ -231,8 +205,8 @@
 
 .brandsAmphTabActive {
   border-color: #a3e635;
-  background: rgba(163, 230, 53, 0.06);
-  box-shadow: 0 0 16px rgba(163, 230, 53, 0.15);
+  background: rgba(163, 230, 53, 0.10);
+  box-shadow: 0 0 18px rgba(163, 230, 53, 0.16);
 }
 
 .brandsAmphTabActive .brandsAmphTabText {
@@ -248,18 +222,18 @@
   inset: 0;
   border-radius: 10px;
   border: 1.5px solid #a3e635;
-  background: rgba(163, 230, 53, 0.08);
+  background: rgba(163, 230, 53, 0.10);
   pointer-events: none;
 }
 
 .brandsAmphSpec {
-  padding: 20px;
+  padding: 20px 22px;
   border-radius: 12px;
-  background: rgba(18, 20, 24, 0.68);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(18, 20, 24, 0.70);
+  border: 1px solid rgba(255, 255, 255, 0.10);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 
 .brandsAmphSpecSummary {
@@ -306,7 +280,7 @@
   align-items: center;
   justify-content: center;
   gap: 12px;
-  padding: 14px 22px;
+  padding: 13px 26px;
   border-radius: 9999px;
   background: #a3e635;
   color: #0d0f11;
@@ -331,26 +305,14 @@
 .brandsAmphTilt {
   position: relative;
   border-radius: 16px;
-  background: rgba(16, 18, 21, 0.78);
+  background: rgba(16, 18, 22, 0.78);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow:
-    0 25px 60px rgba(0, 0, 0, 0.65),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  border-top: 1px solid rgba(255, 245, 224, 0.35);
+  box-shadow: 0 28px 65px rgba(0, 0, 0, 0.65);
   padding: 20px;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   overflow: hidden;
-}
-
-.brandsAmphTilt::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 12%;
-  right: 12%;
-  height: 1px;
-  pointer-events: none;
-  background: linear-gradient(90deg, transparent, rgba(255, 245, 224, 0.45), transparent);
 }
 
 .brandsAmphStageTop {
@@ -378,10 +340,11 @@
 .brandsAmphMedia {
   position: relative;
   z-index: 1;
-  aspect-ratio: 1.28;
+  width: 100%;
+  aspect-ratio: 16 / 10;
   border-radius: 10px;
   overflow: hidden;
-  background: #09090d;
+  background: #0d0f11;
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
@@ -389,10 +352,19 @@
   position: relative;
   width: 100%;
   height: 100%;
+  box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.35);
 }
 
 .brandsAmphImg {
-  object-fit: cover;
+  object-fit: contain;
+  width: 100%;
+  height: 100%;
+  filter: brightness(0.94);
+  transition: filter 0.2s ease;
+}
+
+.brandsAmphImgWrap:hover .brandsAmphImg {
+  filter: brightness(1);
 }
 
 .brandsAmphFooter {
@@ -403,7 +375,7 @@
   justify-content: space-between;
   gap: 16px;
   margin-top: 16px;
-  padding-top: 14px;
+  padding: 16px 20px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 

@@ -4,50 +4,128 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import BrandLogo from '../brand-logo';
 import CabinStudio from './cabin-studio';
-import styles from './studios.module.css';
+import styles from './showroom.module.css';
 
 const studios = [
   { id: 'explore', number: '01', title: 'Explore Androids', category: 'Model gallery', description: 'Browse sample infotainment systems and concept directions.' },
-  { id: 'build', number: '02', title: 'Build My Android', category: 'Hardware configurator', description: 'Choose components and inspect your system as you build.' },
+  { id: 'build', number: '02', title: 'Build My Android', category: 'Configurator', description: 'Choose components and inspect your system as you build.' },
   { id: 'sim', number: '03', title: 'Experience Android', category: 'Cabin & software', description: 'Explore the 3D cabin and try the Android interface.' },
   { id: 'compare', number: '04', title: 'Compare Technology', category: 'Technical comparison', description: 'Compare up to four systems side by side.' },
   { id: 'box', number: '05', title: 'Build My Box', category: 'Packaging studio', description: 'Design a branded retail package and explore its panels.' },
-  { id: 'oem', number: '06', title: 'OEM & ODM Studio', category: 'Private label', description: 'Shape a starting brief for a branded system.' },
+  { id: 'oem', number: '06', title: 'OEM & ODM Studio', category: 'Private label', description: 'Shape a starting brief for a branded product.' },
 ] as const;
 
 const showroomStudios = studios.filter((studio) => studio.id !== 'oem');
 type StudioId = (typeof studios)[number]['id'];
 
+const HARDWARE_FAMILIES = ['TS7', 'T100', 'T133', 'MTK8163', 'T9', 'T5', 'A100', 'NWD8581', 'RK3320'] as const;
+
+const VIEW_MODES = [
+  ['front', 'Front'],
+  ['rear', 'Rear'],
+  ['inside', 'Board'],
+  ['exploded', 'Explode'],
+] as const;
+
+const TS7_SPECS = [
+  ['Display', '10″ In-Cell'],
+  ['RAM / Storage', '4 / 64 GB'],
+  ['Wireless', 'Wi-Fi + 4G SIM'],
+  ['Wireless CarPlay', 'Included'],
+  ['Android Auto', 'Included'],
+  ['Audio', 'DSP audio'],
+  ['Cameras', 'Front, rear + 360°'],
+] as const;
+
+const BOX_SPECS = [
+  ['Material', 'Recycled corrugated board'],
+  ['Dimensions', '28 × 25 × 7 CM'],
+  ['Finish', 'Soft-touch laminate'],
+  ['Structure', '5-panel tuck-end'],
+  ['Print', 'STINNZO / Aurora A1'],
+  ['Features', 'CarPlay · 360° · DSP'],
+] as const;
+
 export default function StudioShell({ initialStudio, initialConcept, standalone = false }: { initialStudio: string; initialConcept: string; standalone?: boolean }) {
   const first = studios.find((studio) => studio.id === initialStudio)?.id ?? 'explore';
   const [active, setActive] = useState<StudioId>(first);
   const [androidMode, setAndroidMode] = useState<'cabin' | 'software'>('cabin');
+  const [filter, setFilter] = useState<string>('TS7');
+  const [viewerView, setViewerView] = useState<string>('front');
   const frameRef = useRef<HTMLIFrameElement>(null);
   const cabinRef = useRef<HTMLDivElement>(null);
+  const [iframeReady, setIframeReady] = useState(false);
+  const [iframeRoute, setIframeRoute] = useState<StudioId>(first);
+  const [iframeReload, setIframeReload] = useState(0);
+  const iframeRouteRef = useRef<StudioId>(first);
+  const viewerZoomRef = useRef(1);
   const showCabin = active === 'sim' && androidMode === 'cabin';
   const activeRef = useRef<StudioId>(first);
   activeRef.current = active;
+
+  const activeFilter = filter === 'all' ? 'All families' : filter;
+  const activeCount = filter === 'all' ? 0 : 1;
+  const totalFamilies = HARDWARE_FAMILIES.length;
 
   useEffect(() => {
     function onMessage(event: MessageEvent) {
       const frame = frameRef.current;
       if (event.origin !== window.location.origin || event.source !== frame?.contentWindow) return;
-      const data = event.data as { type?: string; route?: string };
+      const data = event.data as { type?: string; route?: string; family?: string };
+      if (data?.type === 'stinnzo-box-expand') {
+        enterFullscreen();
+        return;
+      }
+      if (data?.type === 'stinnzo-hardware-filter-change') {
+        setFilter(data.family ?? 'all');
+        return;
+      }
       if (data?.type !== 'stinnzo-studio-route') return;
       const studio = studios.find((item) => item.id === data.route);
       if (!studio) return;
-      if (studio.id === 'sim' && activeRef.current !== 'sim') setAndroidMode('cabin');
-      setActive(studio.id);
-    }
+if (studio.id === 'sim' && activeRef.current !== 'sim') setAndroidMode('cabin');
+        setActive(studio.id);
+        iframeRouteRef.current = studio.id;
+      }
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
+  useEffect(() => {
+    if (!iframeReady) return;
+    const child = frameRef.current?.contentWindow;
+    if (child) child.postMessage({ type: 'stinnzo-hardware-filter', family: filter, view: viewerView }, window.location.origin);
+  }, [iframeReady, filter, viewerView]);
+
+  function sendViewerControl(payload: { view?: string; zoom?: number; rotate?: number }) {
+    const child = frameRef.current?.contentWindow;
+    if (child) child.postMessage({ type: 'stinnzo-viewer-control', ...payload }, window.location.origin);
+  }
+
+  function selectView(view: string) {
+    setViewerView(view);
+    sendViewerControl({ view });
+  }
+
+  function rotateViewer() {
+    sendViewerControl({ rotate: 30 });
+  }
+
+  function zoomViewer(delta: number) {
+    const next = Math.min(1.6, Math.max(0.6, viewerZoomRef.current + delta * 0.15));
+    viewerZoomRef.current = next;
+    sendViewerControl({ zoom: next });
+  }
+
   function selectStudio(id: StudioId) {
     if (id === 'sim') setAndroidMode('cabin');
     setActive(id);
-    const child = frameRef.current?.contentWindow;
-    if (child) child.location.hash = id;
+    setFilter('all');
+    if (iframeRouteRef.current !== id) {
+      iframeRouteRef.current = id;
+      setIframeRoute(id);
+      setIframeReload((count) => count + 1);
+    }
   }
 
   function enterFullscreen() {
@@ -57,74 +135,204 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
   }
 
   const selected = studios.find((studio) => studio.id === active)!;
+  const isBox = active === 'box';
+  const isBuild = active === 'build';
+  const isCompare = active === 'compare';
   const pageTitleId = standalone ? 'stinnzo-studio-title' : 'showroom-title';
 
   return (
     <>
-      <main className={styles.page} id="top">
+      <main className={styles.showroomPage} id="top">
         {standalone ? (
-          <section className={styles.intro} aria-labelledby={pageTitleId}>
-            <p className="eyebrow dark"><i/> PRIVATE LABEL PROGRAMME</p>
-            <div className={styles.introRow}>
-              <div><h1 id={pageTitleId}>STINNZO Studio<span>.</span></h1><p>Explore an illustrative OEM/ODM workspace for shaping a product direction across hardware, software, identity and packaging.</p></div>
-              <span className={styles.counter}>OEM / ODM &nbsp; · &nbsp; INTERACTIVE CONCEPT</span>
-            </div>
+          <section className={styles.showroomHero} aria-labelledby={pageTitleId}>
+            <p className={styles.showroomKicker}>PRIVATE LABEL PROGRAMME</p>
+            <h1 id={pageTitleId} className={styles.showroomTitle}>
+              STINNZO Studio<span>.</span>
+            </h1>
+            <p className={styles.showroomLead}>
+              Explore an illustrative OEM/ODM workspace for shaping a product direction across hardware, software, identity and packaging.
+            </p>
           </section>
         ) : (
-          <section className={styles.intro} aria-labelledby={pageTitleId}>
-            <p className="eyebrow dark"><i/> SIX INTERACTIVE STUDIOS</p>
-            <div className={styles.introRow}>
-              <div><h1 id={pageTitleId}>The showroom<span>.</span></h1><p>Choose a concept experience and explore the system from product design to software and brand development.</p></div>
-              <span className={styles.counter}>{selected.number} / 05 &nbsp; · &nbsp; {selected.category}</span>
+          <section className={styles.showroomHero} aria-labelledby={pageTitleId}>
+            <p className={styles.showroomKicker}>THE SHOWROOM</p>
+            <h1 id={pageTitleId} className={styles.showroomTitle}>
+              The showroom<span>.</span>
+            </h1>
+            <p className={styles.showroomLead}>
+              Choose a concept experience and explore the system from product design to software and brand development.
+            </p>
+
+            <div className={styles.showroomStudios} role="tablist" aria-label="Choose a showroom experience">
+              {showroomStudios.map((studio) => (
+                <button
+                  key={studio.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active === studio.id}
+                  onClick={() => selectStudio(studio.id)}
+                  aria-pressed={active === studio.id}
+                  className={active === studio.id ? `${styles.showroomStudioBtn} ${styles.showroomStudioBtnActive}` : styles.showroomStudioBtn}
+                >
+                  <span className={styles.showroomStudioNumber}>{studio.number}</span>
+                  <div className={styles.showroomStudioCopy}>
+                    <span className={styles.showroomStudioTitle}>{studio.title}</span>
+                    <span className={styles.showroomStudioCategory}>{studio.category}</span>
+                  </div>
+                  <span className={styles.showroomStudioArrow} aria-hidden="true">↗</span>
+                </button>
+              ))}
+            </div>
+
+            <div className={styles.showroomFilters}>
+              <span className={styles.showroomFilterLabel}>HARDWARE FAMILIES</span>
+              <div className={styles.showroomFilterRow}>
+                <button
+                  type="button"
+                  aria-pressed={filter === 'all'}
+                  onClick={() => setFilter('all')}
+                  className={filter === 'all' ? `${styles.showroomFilterPill} ${styles.showroomFilterPillActive}` : styles.showroomFilterPill}
+                >
+                  <span className={styles.showroomFilterDot} aria-hidden="true" />
+                  All
+                </button>
+                {HARDWARE_FAMILIES.map((family) => (
+                  <button
+                    key={family}
+                    type="button"
+                    aria-pressed={filter === family}
+                    onClick={() => setFilter(family)}
+                    className={filter === family ? `${styles.showroomFilterPill} ${styles.showroomFilterPillActive}` : styles.showroomFilterPill}
+                  >
+                    <span className={styles.showroomFilterDot} aria-hidden="true" />
+                    {family}
+                  </button>
+                ))}
+              </div>
+              <div className={styles.showroomFilterCounter}>
+                <span className={styles.showroomFilterCount}>{filter === 'all' ? 'All' : `${activeCount} active`}</span>
+                <span aria-hidden="true">·</span>
+                <span className={styles.showroomFilterTotal}>{totalFamilies} families</span>
+              </div>
             </div>
           </section>
         )}
 
         {!standalone && (
-          <nav className={styles.studioNav} aria-label="Choose a showroom experience">
-            {showroomStudios.map((studio) => (
-              <button key={studio.id} type="button" onClick={() => selectStudio(studio.id)} aria-pressed={active === studio.id}>
-                <span className={styles.studioNumber}>{studio.number}</span><span className={styles.studioTitle}>{studio.title}</span><b aria-hidden="true">↗</b>
-              </button>
-            ))}
-          </nav>
+          <section className={styles.showroomShowcase} aria-label={selected.title}>
+            <div className={styles.showroomShowcaseCard}>
+              <div
+                className={`${styles.showroomShowcaseGrid} ${active === 'compare' ? styles.compareFull : ''}`}
+              >
+                <div className={styles.showroomPreview}>
+                  {active !== 'compare' && (
+                    <div className={styles.showroomPreviewHeader}>
+                      <div>
+                        <p className={`${styles.showroomSectionLabel} ${isBox ? styles.boxSectionLabel : ''}`}>
+                          {isBox ? 'PACKAGING STUDIO' : 'COLLECTION PREVIEW'}
+                        </p>
+                        <h2 className={styles.showroomPreviewTitle}>{isBox ? 'Aurora A1' : 'TS7'}</h2>
+                      </div>
+                      {!isBox && (
+                        <button type="button" onClick={enterFullscreen} className={styles.showroomSpecBtnFrosted}>
+                          Expand ↗
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  <div className={`${styles.showroomPreviewFrame} ${isBox ? styles.boxFrame : ''} ${isBuild ? styles.buildFrame : ''} ${isCompare ? styles.compareFrame : ''}`}>
+                    {showCabin && (
+                      <div ref={cabinRef} style={{ width: '100%', height: '100%' }}>
+                        <CabinStudio />
+                      </div>
+                    )}
+                    <iframe
+                      ref={frameRef}
+                      key={iframeReload}
+                      className={styles.showroomPreviewEmbed}
+                      hidden={showCabin}
+                      scrolling={isBox || isBuild || isCompare ? 'auto' : 'no'}
+                      src={`/STINNZO-Experience.html?embed=1${initialConcept === 'x80' ? '&concept=x80' : ''}#${iframeRoute}`}
+                      onLoad={() => {
+                        const child = frameRef.current?.contentWindow;
+                        if (!child) return;
+                        const hash = child.location.hash.slice(1);
+                        if (hash && hash !== iframeRouteRef.current) iframeRouteRef.current = hash as StudioId;
+                        if (child.location.hash.slice(1) !== activeRef.current) child.location.hash = activeRef.current;
+                        setIframeReady(true);
+                      }}
+                      title={`STINNZO ${selected.title} interactive experience`}
+                      allow="fullscreen"
+                      allowFullScreen
+                    />
+                  </div>
+                  {!showCabin && active !== 'compare' && active !== 'box' && (
+                    <div className={styles.showroomViewerControls}>
+                      <div className={styles.showroomViewGroup}>
+                        {VIEW_MODES.map(([value, label]) => (
+                          <button
+                            key={value}
+                            type="button"
+                            aria-pressed={viewerView === value}
+                            onClick={() => selectView(value)}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className={styles.showroomZoomGroup}>
+                        <button type="button" onClick={rotateViewer} aria-label="Rotate 30 degrees">↻</button>
+                        <button type="button" onClick={() => zoomViewer(-1)} aria-label="Zoom out">−</button>
+                        <button type="button" onClick={() => zoomViewer(1)} aria-label="Zoom in">+</button>
+                      </div>
+                    </div>
+                  )}
+                  <div className={styles.showroomPreviewMeta}>
+                    <span>NOW EXPLORING / {selected.number}</span>
+                    <span aria-hidden="true">·</span>
+                    <strong>{active === 'sim' ? (showCabin ? '3D cabin' : 'Software simulator') : selected.category}</strong>
+                  </div>
+                </div>
+
+                {active !== 'compare' && (
+                  <div className={`${styles.showroomSpecs} ${isBox ? styles.boxSpecs : ''}`}>
+                    <p className={`${styles.showroomSectionLabel} ${isBox ? styles.boxSectionLabel : ''}`}>
+                      {isBox ? 'PACKAGING SPECIFICATION' : 'DEMONSTRATION DATA'}
+                    </p>
+                    <h2 className={`${styles.showroomPreviewTitle} ${isBox ? styles.boxSpecTitle : ''}`}>
+                      {isBox ? 'Aurora A1' : 'TS7'}
+                    </h2>
+                    <p className={styles.showroomSpecSubtitle}>
+                      {isBox ? 'Recycled corrugated board · 28 × 25 × 7 CM' : 'Octa-core infotainment platform'}
+                    </p>
+                    <div className={styles.showroomSpecRows}>
+                      {(isBox ? BOX_SPECS : TS7_SPECS).map(([label, value]) => (
+                        <div key={label} className={styles.showroomSpecRow}>
+                          <span className={styles.showroomSpecLabel}>{label}</span>
+                          <span className={styles.showroomSpecValue}>{value}</span>
+                        </div>
+                      ))}
+                    </div>
+                    {isBox && (
+                      <p className={styles.boxSpecNote}>Dieline PDF &amp; MOQ breakdown included</p>
+                    )}
+                    <Link href="/enquiry" className={`${styles.showroomSpecBtn} ${styles.showroomSpecBtnConfigure}`}>
+                      <span>{isBox ? 'Request packaging spec' : 'Configure this family'}</span>
+                      <span aria-hidden="true">↗</span>
+                    </Link>
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
         )}
 
-        <section className={styles.workspace} aria-label={selected.title}>
-          <div className={styles.workspaceTop}>
-            <div><span>NOW EXPLORING / {selected.number}</span><strong>{active === 'sim' ? (showCabin ? '3D cabin' : 'Software simulator') : selected.category}</strong></div>
-            <button type="button" onClick={enterFullscreen}>Expand experience ↗</button>
-          </div>
-          {active === 'sim' && (
-            <div className={styles.androidModes} role="group" aria-label="Experience Android mode">
-              <button type="button" aria-pressed={showCabin} onClick={() => setAndroidMode('cabin')}>3D cabin</button>
-              <button type="button" aria-pressed={!showCabin} onClick={() => setAndroidMode('software')}>Software simulator</button>
-            </div>
-          )}
-          {showCabin && (
-            <div className={styles.cabinViewport} ref={cabinRef}>
-              <CabinStudio />
-            </div>
-          )}
-          <iframe
-            ref={frameRef}
-            className={styles.frame}
-            hidden={showCabin}
-            src={`/STINNZO-Experience.html?embed=1${initialConcept === 'x80' ? '&concept=x80' : ''}#${first}`}
-            onLoad={() => {
-              const child = frameRef.current?.contentWindow;
-              if (child && child.location.hash.slice(1) !== activeRef.current) child.location.hash = activeRef.current;
-            }}
-            title={`STINNZO ${selected.title} interactive experience`}
-            allow="fullscreen"
-            allowFullScreen
-          />
-        </section>
+        <footer className={styles.showroomFooter}>
+          <Link className="brand" href="/?home=1"><BrandLogo/></Link>
+          <span>ILLUSTRATIVE CONCEPT EXPERIENCES</span>
+          <Link href="/?home=1">BACK TO HOME ↑</Link>
+        </footer>
       </main>
-
-      <footer className={styles.footer}>
-        <Link className="brand" href="/?home=1"><BrandLogo/></Link><span>ILLUSTRATIVE CONCEPT EXPERIENCES</span><Link href="/?home=1">BACK TO HOME ↑</Link>
-      </footer>
     </>
   );
 }

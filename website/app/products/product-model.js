@@ -310,7 +310,13 @@ export async function buildProduct(id, renderer) {
     plastic: standard(0x101217,.08,.43),
     fastener: standard(0x969ba1,.82,.30),
     pin: standard(0xcba158,.76,.26),
-    red: new THREE.MeshPhysicalMaterial({ color: 0x890a12, metalness: .80, roughness: .28, clearcoat: .29, clearcoatRoughness: .27 }),
+    red: new THREE.MeshStandardMaterial({
+      color: 0xb82525,
+      metalness: 0.12,
+      roughness: 0.75,
+      emissive: 0x000000,
+      emissiveIntensity: 0,
+    }),
   };
   const result = new THREE.Group();
   if (id === 'ts7') {

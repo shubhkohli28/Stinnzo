@@ -2,10 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildStudioEnvironment } from './amphitheater-stage-3d';
 import { createShowroomPodiumRig, PODIUM_SPECS } from './podium-models-3d';
 import { loadCachedGlbClone } from '../lib/glb-cache';
@@ -91,15 +87,17 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
     scene.environment = environment.texture;
     scene.environmentIntensity = 0.78;
 
-    // Balanced architectural showroom lighting rig
-    const ambient = new THREE.AmbientLight('#e2e8f0', 0.2);
-    const hemi = new THREE.HemisphereLight('#475569', '#111318', 0.34);
-    const frontSculpt = new THREE.DirectionalLight('#f8fafc', 0.62);
+    // Balanced architectural showroom lighting rig + cool back-row key fill
+    const ambient = new THREE.AmbientLight('#e2e8f0', 0.28);
+    const hemi = new THREE.HemisphereLight('#64748b', '#111318', 0.42);
+    const frontSculpt = new THREE.DirectionalLight('#f8fafc', 0.56);
     frontSculpt.position.set(0, 3.6, 11.0);
-    scene.add(ambient, hemi, frontSculpt);
+    const backRowCoolKey = new THREE.DirectionalLight('#dbeafe', 0.68);
+    backRowCoolKey.position.set(0, 4.2, 6.0);
+    scene.add(ambient, hemi, frontSculpt, backRowCoolKey);
 
     // Wide soft warm-white overhead wash across concrete floor & curved amphitheater step risers
-    const stageWash = new THREE.SpotLight('#fff5e4', 52, 26, 0.92, 1.0, 1.12);
+    const stageWash = new THREE.SpotLight('#fff5e4', 44, 26, 0.92, 1.0, 1.12);
     stageWash.position.set(0, 6.8, 6.6);
     stageWash.target.position.set(0, -1.5, -1.6);
     scene.add(stageWash, stageWash.target);
@@ -120,53 +118,34 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       scene.add(spot, spot.target);
     };
 
-    // Dedicated narrow-cone overhead SpotLights aimed directly onto each product
-    addTierSpot(-3.6, 5.1, 3.8, -3.55, -1.0, 1.45, 108, 0.3);
-    addTierSpot(0, 5.2, 4.4, 0, -1.15, 2.35, 118, 0.28);
-    addTierSpot(3.6, 5.1, 3.8, 3.55, -1.0, 1.45, 132, 0.3);
+    // Uniform overhead SpotLights across the 3 foreground pedestals (no brightness mismatch)
+    addTierSpot(-3.6, 5.1, 3.8, -3.55, -1.0, 1.45, 76, 0.3);
+    addTierSpot(0, 5.2, 4.4, 0, -1.15, 2.35, 76, 0.28);
+    addTierSpot(3.6, 5.1, 3.8, 3.55, -1.0, 1.45, 76, 0.3);
 
-    // Midground product SpotLights (make center Stealth Wedge Cam & flanking units stand out cleanly)
-    addTierSpot(0, 5.2, -0.3, 0, -0.1, -2.9, 145, 0.32);
-    addTierSpot(-2.8, 5.0, -1.2, -2.65, 0.38, -3.55, 110, 0.3);
-    addTierSpot(2.8, 5.0, -1.2, 2.65, 0.38, -3.55, 110, 0.3);
+    // Midground product SpotLights (cleanly separate dark housings without specular blowout)
+    addTierSpot(0, 5.2, -0.3, 0, -0.1, -2.9, 118, 0.32);
+    addTierSpot(-2.8, 5.0, -1.2, -2.65, 0.38, -3.55, 96, 0.3);
+    addTierSpot(2.8, 5.0, -1.2, 2.65, 0.38, -3.55, 96, 0.3);
 
     // Background outer tier product SpotLights (Carbon Acoustics & Bi-LED Projector Pod)
-    addTierSpot(-5.5, 5.1, -1.9, -5.35, 1.05, -4.25, 128, 0.3);
-    addTierSpot(5.5, 5.1, -1.9, 5.35, 1.05, -4.25, 128, 0.3);
+    addTierSpot(-5.5, 5.1, -1.9, -5.35, 1.05, -4.25, 88, 0.3);
+    addTierSpot(5.5, 5.1, -1.9, 5.35, 1.05, -4.25, 98, 0.3);
 
-    // Elevated soft lime uplights pulled high & deep behind the curved slat wings (zero floor orb reflections)
-    const wingLimeL = new THREE.PointLight('#9be02e', 1.25, 11, 2);
-    wingLimeL.position.set(-7.9, 0.65, -4.35);
-    const wingLimeR = new THREE.PointLight('#9be02e', 1.25, 11, 2);
-    wingLimeR.position.set(7.9, 0.65, -4.35);
+    // Soft rear slat cove uplights pulled away from individual slats so lower walls fade smoothly
+    const wingLimeL = new THREE.PointLight('#9be02e', 0.55, 12, 2);
+    wingLimeL.position.set(-6.4, -0.35, -3.45);
+    const wingLimeR = new THREE.PointLight('#9be02e', 0.55, 12, 2);
+    wingLimeR.position.set(6.4, -0.35, -3.45);
     scene.add(wingLimeL, wingLimeR);
 
     const rig = createShowroomPodiumRig();
     scene.add(rig.root);
 
-    // Lightweight EffectComposer + razor-subtle selective bloom + ACES OutputPass
-    const initW = host.clientWidth || window.innerWidth;
-    const initH = host.clientHeight || window.innerHeight;
-    const msaaTarget = new THREE.WebGLRenderTarget(
-      Math.max(1, Math.floor(initW * pixelRatio)),
-      Math.max(1, Math.floor(initH * pixelRatio)),
-      {
-        type: THREE.HalfFloatType,
-        samples: renderer.capabilities.isWebGL2 ? 4 : 0,
-      }
-    );
-    const composer = new EffectComposer(renderer, msaaTarget);
-    const renderPass = new RenderPass(scene, camera);
-    const bloomPass = new UnrealBloomPass(new THREE.Vector2(initW, initH), 0.09, 0.22, 1.22);
-    const outputPass = new OutputPass();
-    composer.addPass(renderPass);
-    composer.addPass(bloomPass);
-    composer.addPass(outputPass);
-
     const maxAnisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
     let disposed = false;
-    let viewportW = initW;
-    let viewportH = initH;
+    let viewportW = host.clientWidth || window.innerWidth;
+    let viewportH = host.clientHeight || window.innerHeight;
 
     const resize = () => {
       const width = host.clientWidth || window.innerWidth;
@@ -174,9 +153,6 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       viewportW = width;
       viewportH = height;
       renderer.setSize(width, height, false);
-      composer.setPixelRatio(pixelRatio);
-      composer.setSize(width, height);
-      bloomPass.resolution.set(width, height);
       camera.aspect = width / Math.max(height, 1);
       camera.updateProjectionMatrix();
     };
@@ -292,11 +268,17 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
 
         item.modelGroup.rotation.y = THREE.MathUtils.lerp(item.modelGroup.rotation.y, item.spec.homeYaw, yawAlpha);
         item.turntable.rotation.x = THREE.MathUtils.lerp(item.turntable.rotation.x, 0, yawAlpha);
-        item.turntable.rotation.y = Math.sin(elapsed * 0.55 + item.spinOffset) * 0.35 + elapsed * 0.22;
+        if (item.spinAngle === undefined) item.spinAngle = 0;
+        if (!isHovered) item.spinAngle += dt * 0.16;
+        // Foreground trio uses smooth gimbal sway so their logos stay readable; rear units spin continuously
+        item.turntable.rotation.y =
+          item.spec.tier === 'fg'
+            ? Math.sin(elapsed * 0.6 + item.spinOffset) * 0.22
+            : Math.sin(elapsed * 0.55 + item.spinOffset) * 0.35 + item.spinAngle;
 
         const haloMat = item.haloMesh.material as THREE.MeshStandardMaterial;
-        const baseGlow = item.spec.tier === 'fg' ? 0.64 : 0.88;
-        haloMat.emissiveIntensity = baseGlow + item.hoverAmount * 0.24;
+        const baseGlow = item.spec.tier === 'fg' ? 0.22 : 0.72;
+        haloMat.emissiveIntensity = baseGlow + item.hoverAmount * (item.spec.tier === 'fg' ? 0.08 : 0.2);
       });
 
       // Position single hover pill directly above whichever product is hovered
@@ -312,7 +294,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
         pillWrap.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%)`;
       }
 
-      composer.render();
+      renderer.render(scene, camera);
     };
 
     const scheduleLoop = () => {
@@ -331,40 +313,67 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
 
     scheduleResumeRef.current = scheduleLoop;
 
-    // Load stinnzo-x80.glb onto the front-left foreground pedestal grounded flush at y = 0.025
-    const x80Assembly = rig.assemblies.find((item) => item.spec.id === 'x80');
-    const x80Index = rig.assemblies.findIndex((item) => item.spec.id === 'x80');
-    if (x80Assembly) {
-      loadCachedGlbClone('/models/stinnzo-x80.glb', maxAnisotropy)
+    // Scale foreground GLBs (~20% more compact) so units & side pods sit cleanly inside the circular rings.
+    const foregroundGlbs: { id: string; url: string; rx?: number; widthRatio: number }[] = [
+      { id: 'x6', url: '/models/stinnzo-x6.glb', widthRatio: 1.24 },
+      { id: 'x80', url: '/models/stinnzo-x80.glb', rx: Math.PI / 2, widthRatio: 1.32 },
+      { id: 'x8', url: '/models/stinnzo-x8.glb', widthRatio: 1.22 },
+    ];
+    foregroundGlbs.forEach(({ id, url, rx, widthRatio }) => {
+      const assembly = rig.assemblies.find((item) => item.spec.id === id);
+      const podiumIndex = rig.assemblies.findIndex((item) => item.spec.id === id);
+      if (!assembly) return;
+
+      loadCachedGlbClone(url, maxAnisotropy)
         .then((model) => {
           if (disposed) return;
 
-          model.rotation.set(Math.PI / 2, 0, 0);
+          if (rx) model.rotation.set(rx, 0, 0);
           model.updateMatrixWorld(true);
           const bounds = new THREE.Box3().setFromObject(model);
           const size = bounds.getSize(new THREE.Vector3());
-          if (size.x > 0) {
-            model.scale.setScalar(2.48 / size.x);
-            model.updateMatrixWorld(true);
-            bounds.setFromObject(model);
-            const center = bounds.getCenter(new THREE.Vector3());
-            model.position.set(-center.x, 0.025 - bounds.min.y, -center.z);
-            model.traverse((child) => {
-              child.userData.podiumIndex = x80Index;
-            });
-
-            x80Assembly.modelGroup.clear();
-            x80Assembly.modelGroup.position.set(0, 0, 0);
-            x80Assembly.modelGroup.add(model);
-            renderFrame(performance.now());
+          const horizontalSize = Math.max(size.x, size.z);
+          if (!Number.isFinite(horizontalSize) || horizontalSize <= 0) {
+            throw new Error(`The uploaded model at ${url} has no measurable horizontal footprint.`);
           }
+
+          const targetDiameter = assembly.spec.podiumRadius * widthRatio;
+          model.scale.setScalar(targetDiameter / (horizontalSize * assembly.modelGroup.scale.x));
+          model.updateMatrixWorld(true);
+          bounds.setFromObject(model);
+          const center = bounds.getCenter(new THREE.Vector3());
+          model.position.set(
+            -center.x,
+            0.025 / assembly.modelGroup.scale.y - bounds.min.y,
+            -center.z
+          );
+          model.traverse((child) => {
+            child.userData.podiumIndex = podiumIndex;
+            if (child instanceof THREE.Mesh) {
+              const mats = Array.isArray(child.material) ? child.material : [child.material];
+              for (const mat of mats) {
+                if (mat instanceof THREE.MeshStandardMaterial) {
+                  // Keep surface pads/housings strictly non-emissive with controlled roughness.
+                  mat.emissive.setHex(0x000000);
+                  mat.emissiveIntensity = 0;
+                  mat.roughness = Math.max(mat.roughness, 0.36);
+                  mat.envMapIntensity = 0.72;
+                }
+              }
+            }
+          });
+
+          assembly.modelGroup.clear();
+          assembly.modelGroup.position.set(0, 0, 0);
+          assembly.modelGroup.add(model);
+          renderFrame(performance.now());
         })
         .catch((error: unknown) => {
           if (!disposed) {
-            console.error('Could not load stinnzo-x80.glb.', error);
+            console.error(`Could not load ${url} for the showroom podium.`, error);
           }
         });
-    }
+    });
 
     const visibilityObserver = new IntersectionObserver(
       (entries) => {
@@ -388,9 +397,6 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       resizeObserver.disconnect();
       dom.removeEventListener('pointermove', onPointerMove);
       dom.removeEventListener('pointerleave', onPointerLeave);
-      bloomPass.dispose();
-      composer.dispose();
-      msaaTarget.dispose();
       environment.dispose();
       rig.dispose();
       renderer.dispose();

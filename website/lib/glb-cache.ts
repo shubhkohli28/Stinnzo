@@ -1,7 +1,10 @@
 import * as THREE from 'three';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const loader = new GLTFLoader();
+const dracoLoader = new DRACOLoader().setDecoderPath('/draco/');
+loader.setDRACOLoader(dracoLoader);
 const templateCache = new Map<string, Promise<THREE.Group>>();
 
 function applyTextureQuality(model: THREE.Object3D, maxAnisotropy: number) {
@@ -45,8 +48,10 @@ export async function loadCachedGlbClone(url: string, maxAnisotropy = 4): Promis
   return clone;
 }
 
-/** Starts warming the showroom hero GLB quietly in the background. */
+/** Starts warming all foreground showroom GLBs quietly in the background. */
 export function preloadShowroomGlbs() {
   if (typeof window === 'undefined') return;
+  void loadCachedGlbClone('/models/stinnzo-x6.glb', 4).catch(() => {});
   void loadCachedGlbClone('/models/stinnzo-x80.glb', 4).catch(() => {});
+  void loadCachedGlbClone('/models/stinnzo-x8.glb', 4).catch(() => {});
 }

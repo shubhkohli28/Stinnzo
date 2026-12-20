@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import styles from '../app/landing.module.css';
@@ -9,10 +9,12 @@ type EnquiryEmblem3DProps = {
   activeIndex: number;
 };
 
-export default function EnquiryEmblem3D({ activeIndex }: EnquiryEmblem3DProps) {
+function EnquiryEmblem3D({ activeIndex }: EnquiryEmblem3DProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const targetIndexRef = useRef(activeIndex);
   targetIndexRef.current = activeIndex;
+  const restAngleRef = useRef(0);
+  restAngleRef.current = activeIndex === 0 ? 0 : activeIndex === 1 ? 24 : -24;
 
   useEffect(() => {
     const host = hostRef.current;
@@ -20,7 +22,11 @@ export default function EnquiryEmblem3D({ activeIndex }: EnquiryEmblem3DProps) {
 
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+      renderer = new THREE.WebGLRenderer({
+      alpha: true,
+      antialias: true,
+      powerPreference: 'high-performance',
+    });
     } catch {
       return;
     }
@@ -31,69 +37,114 @@ export default function EnquiryEmblem3D({ activeIndex }: EnquiryEmblem3DProps) {
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
+    renderer.domElement.style.cursor = 'pointer';
+    renderer.domElement.style.userSelect = 'none';
     host.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 30);
-    camera.position.set(0, 0, 5.2);
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 30);
+    camera.position.set(0, 0, 3.3);
 
+    // Environment lighting
     const room = new RoomEnvironment();
     const pmrem = new THREE.PMREMGenerator(renderer);
     const environment = pmrem.fromScene(room, 0.04);
     pmrem.dispose();
     room.dispose();
     scene.environment = environment.texture;
-    scene.environmentIntensity = 0.9;
+    scene.environmentIntensity = 0.6;
 
-    const key = new THREE.DirectionalLight('#FFFFFF', 2.4);
-    key.position.set(3, 4, 5);
-    const rim = new THREE.DirectionalLight('#B7D800', 1.6);
-    rim.position.set(-4, -2, -2);
-    scene.add(new THREE.HemisphereLight('#F5F5F0', '#0A0A0F', 0.6), key, rim);
+    // Crisp key light + subtle lime rim light
+    const keyLight = new THREE.DirectionalLight('#FFFFFF', 1.6);
+    keyLight.position.set(3, 4, 5);
+    const rimLight = new THREE.DirectionalLight('#B7D800', 0.5);
+    rimLight.position.set(-4, 2, -4);
+    scene.add(new THREE.AmbientLight('#0A0A0F', 0.25), keyLight, rimLight);
 
     const group = new THREE.Group();
     scene.add(group);
 
-    // Outer machined titanium chassis ring
-    const outerGeo = new THREE.TorusGeometry(1.18, 0.11, 28, 96);
+    // 1. Thick glossy dark-chrome/gunmetal outer torus ring
+    const outerGeo = new THREE.TorusGeometry(1.0, 0.13, 48, 128);
     const outerMat = new THREE.MeshPhysicalMaterial({
-      color: '#2B2E38',
-      metalness: 0.9,
-      roughness: 0.24,
-      clearcoat: 0.6,
+      color: '#181c22',
+      metalness: 0.95,
+      roughness: 0.18,
+      clearcoat: 1,
+      clearcoatRoughness: 0.12,
     });
     const outerRing = new THREE.Mesh(outerGeo, outerMat);
+    group.add(outerRing);
 
-    // Inner Stinnzo lime precision bezel
-    const limeGeo = new THREE.TorusGeometry(0.86, 0.055, 22, 84);
-    const limeMat = new THREE.MeshStandardMaterial({
-      color: '#223000',
-      emissive: '#8FB800',
-      emissiveIntensity: 0.92,
-      roughness: 0.85,
-      metalness: 0,
-      envMapIntensity: 0,
+    // 2. One crisp vertical lime index notch at 12 o'clock
+    const notchGeo = new THREE.BoxGeometry(0.1, 0.34, 0.28);
+    const notchMat = new THREE.MeshStandardMaterial({
+      color: '#B7D800',
+      emissive: '#000000',
+      emissiveIntensity: 0,
+      roughness: 0.35,
+      metalness: 0.05,
       toneMapped: false,
     });
-    const limeRing = new THREE.Mesh(limeGeo, limeMat);
+    const notchMesh = new THREE.Mesh(notchGeo, notchMat);
+    notchMesh.position.set(0, 1.0, 0.04);
+    group.add(notchMesh);
 
-    // Brushed center dial disc with subtle chamfered axis
-    const coreGeo = new THREE.CylinderGeometry(0.38, 0.42, 0.18, 48);
-    coreGeo.rotateX(Math.PI / 2);
-    const coreMat = new THREE.MeshPhysicalMaterial({
-      color: '#161820',
-      metalness: 0.88,
-      roughness: 0.28,
-      clearcoat: 0.8,
+    // 3. Flat solid lime inner concentric ring
+    const innerGeo = new THREE.TorusGeometry(0.66, 0.06, 32, 96);
+    const innerMat = new THREE.MeshStandardMaterial({
+      color: '#B7D800',
+      emissive: '#000000',
+      emissiveIntensity: 0,
+      roughness: 0.35,
+      metalness: 0.05,
+      toneMapped: false,
     });
-    const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+    const innerRing = new THREE.Mesh(innerGeo, innerMat);
+    group.add(innerRing);
 
-    // Subtle pointer marker notch on the outer dial
-    const notchGeo = new THREE.BoxGeometry(0.08, 0.26, 0.22);
-    const notchMesh = new THREE.Mesh(notchGeo, limeMat);
-    notchMesh.position.set(0, 1.18, 0);
+    // 4. Center cap: dark obsidian cylinder facing +Z + silver bevel rim strictly behind/around
+    // Dark matte obsidian center button facing +Z
+    const capGeo = new THREE.CylinderGeometry(0.34, 0.36, 0.14, 64);
+    const capMat = new THREE.MeshStandardMaterial({
+      color: '#141619',
+      metalness: 0.2,
+      roughness: 0.55,
+    });
+    const capMesh = new THREE.Mesh(capGeo, capMat);
+    capMesh.rotation.set(Math.PI / 2, 0, 0);
+    capMesh.position.set(0, 0, 0.04);
+    group.add(capMesh);
 
-    group.add(outerRing, limeRing, coreMesh, notchMesh);
+    // Outer silver bevel rim strictly on the perimeter (z behind front face)
+    const rimGeo = new THREE.TorusGeometry(0.365, 0.018, 16, 64);
+    const rimMat = new THREE.MeshStandardMaterial({
+      color: '#cfd4da',
+      metalness: 0.9,
+      roughness: 0.2,
+    });
+    const rimMesh = new THREE.Mesh(rimGeo, rimMat);
+    rimMesh.position.set(0, 0, -0.02);
+    group.add(rimMesh);
+
+    // Interaction state
+    const pointer = { x: 0, y: 0 };
+    const curRot = { x: 0, y: 0 };
+
+    const onPointerMove = (e: PointerEvent) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    };
+
+    const onPointerLeave = () => {
+      pointer.x = 0;
+      pointer.y = 0;
+    };
+
+    renderer.domElement.addEventListener('pointermove', onPointerMove);
+    renderer.domElement.addEventListener('pointerleave', onPointerLeave);
 
     const resize = () => {
       const w = host.clientWidth || 220;
@@ -106,47 +157,33 @@ export default function EnquiryEmblem3D({ activeIndex }: EnquiryEmblem3DProps) {
     const observer = new ResizeObserver(resize);
     observer.observe(host);
 
-    const pointer = { x: 0, y: 0 };
-    const onPointerMove = (e: PointerEvent) => {
-      const rect = renderer.domElement.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-    };
-    const onPointerLeave = () => {
-      pointer.x = 0;
-      pointer.y = 0;
-    };
-
-    const dom = renderer.domElement;
-    dom.addEventListener('pointermove', onPointerMove);
-    dom.addEventListener('pointerleave', onPointerLeave);
-
-    let rafId = 0;
     const start = performance.now();
+    let rafId = 0;
 
     const animate = (now: number) => {
       rafId = requestAnimationFrame(animate);
       const t = (now - start) * 0.001;
-      const targetAngle = targetIndexRef.current * (Math.PI * 0.42);
 
-      group.rotation.y = THREE.MathUtils.lerp(
-        group.rotation.y,
-        pointer.x * 0.45 + Math.sin(t * 0.55) * 0.22 + targetAngle,
-        0.07
-      );
-      group.rotation.x = THREE.MathUtils.lerp(
-        group.rotation.x,
-        -pointer.y * 0.35 + Math.cos(t * 0.45) * 0.14,
-        0.07
-      );
-      limeRing.rotation.x = Math.sin(t * 0.7) * 0.25;
-      outerRing.rotation.z = t * 0.18;
+      // Continuous gentle ambient 3D float/wobble (always alive)
+      const floatX = Math.sin(t * 0.7) * 0.22;   // ~±12°
+      const floatY = Math.cos(t * 0.55) * 0.28;  // ~±16°
+
+      // Hover magnetic tilt layered on top of idle float
+      const tabY = (restAngleRef.current * Math.PI) / 180;
+      const targetY = floatY + pointer.x * 0.31 + tabY;
+      const targetX = floatX + pointer.y * 0.24;
+
+      curRot.x += (targetX - curRot.x) * 0.15;
+      curRot.y += (targetY - curRot.y) * 0.15;
+
+      group.rotation.set(curRot.x, curRot.y, 0);
 
       renderer.render(scene, camera);
     };
 
     rafId = requestAnimationFrame(animate);
+
+    const dom = renderer.domElement;
 
     return () => {
       cancelAnimationFrame(rafId);
@@ -154,17 +191,29 @@ export default function EnquiryEmblem3D({ activeIndex }: EnquiryEmblem3DProps) {
       dom.removeEventListener('pointermove', onPointerMove);
       dom.removeEventListener('pointerleave', onPointerLeave);
       outerGeo.dispose();
-      limeGeo.dispose();
-      coreGeo.dispose();
-      notchGeo.dispose();
       outerMat.dispose();
-      limeMat.dispose();
-      coreMat.dispose();
+      notchGeo.dispose();
+      notchMat.dispose();
+      innerGeo.dispose();
+      innerMat.dispose();
+      capGeo.dispose();
+      capMat.dispose();
+      rimGeo.dispose();
+      rimMat.dispose();
       environment.dispose();
       renderer.dispose();
       dom.remove();
     };
   }, []);
 
-  return <div ref={hostRef} className={styles.enquiryEmblemHost} aria-hidden="true" />;
+  return (
+    <div
+      ref={hostRef}
+      className={`${styles.enquiryEmblemHost} relative w-44 h-44 lg:w-52 lg:h-52 cursor-pointer select-none transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]`}
+      style={{ perspective: 900, transformStyle: 'preserve-3d' }}
+      aria-hidden="true"
+    />
+  );
 }
+
+export default memo(EnquiryEmblem3D);

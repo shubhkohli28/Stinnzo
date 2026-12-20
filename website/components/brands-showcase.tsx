@@ -66,7 +66,6 @@ export default function BrandsShowcase({ overlapStage = false }: { overlapStage?
     restDelta: 0.001,
   });
 
-  const lineScaleX = useTransform(smoothProgress, [0, 1], [0.05, 1]);
   const headingY = useTransform(smoothProgress, [0, 1], [52, 0]);
   const headingOpacity = useTransform(smoothProgress, [0, 0.55, 1], [0.1, 0.85, 1]);
   const panelY = useTransform(smoothProgress, [0, 1], [68, 0]);
@@ -90,35 +89,26 @@ export default function BrandsShowcase({ overlapStage = false }: { overlapStage?
   return (
     <section
       ref={sectionRef}
-      className={
-        overlapStage
-          ? `${styles.brandsAmph} ${styles.brandsAmphOverlap}`
-          : styles.brandsAmph
-      }
+      className={styles.brandsAmph}
       id="brands"
       aria-labelledby="our-brands-title"
     >
-      <motion.div className={styles.brandsAmphLine} style={{ scaleX: lineScaleX }} aria-hidden="true" />
-
-      <motion.div
-        className={styles.brandsAmphHeader}
-        style={{ y: headingY, opacity: headingOpacity, willChange: 'transform, opacity' }}
-      >
-        <div className={styles.brandsAmphHeaderCopy}>
-          <div className={styles.eyebrow}>
-            <span className={styles.eyebrowDot} aria-hidden="true" />
-            <span>PARTNER DIRECTORY · 01 FEATURED BRAND</span>
+      <div className={styles.brandsAmphContainer}>
+        <motion.div
+          className={styles.brandsAmphHeader}
+          style={{ y: headingY, opacity: headingOpacity, willChange: 'transform, opacity' }}
+        >
+          <div className={styles.brandsAmphHeaderCopy}>
+            <h2 id="our-brands-title" className={styles.brandsAmphTitle}>
+              Our <em>Brands.</em>
+            </h2>
           </div>
-          <h2 id="our-brands-title" className={styles.brandsAmphTitle}>
-            Our <em>Brands.</em>
-          </h2>
-        </div>
-        <Link className={styles.brandsDirectoryLink} href="/brands">
-          Open brand directory <span aria-hidden="true">↗</span>
-        </Link>
-      </motion.div>
+          <Link className={styles.brandsDirectoryLink} href="/brands">
+            Open brand directory <span aria-hidden="true">↗</span>
+          </Link>
+        </motion.div>
 
-      <div className={styles.brandsAmphGrid}>
+        <div className={styles.brandsAmphGrid}>
         {/* Left column: brand identity + interactive model selector */}
         <motion.div
           className={styles.brandsAmphPanel}
@@ -255,6 +245,7 @@ export default function BrandsShowcase({ overlapStage = false }: { overlapStage?
             </div>
           </motion.div>
         </motion.div>
+      </div>
       </div>
     </section>
   );
