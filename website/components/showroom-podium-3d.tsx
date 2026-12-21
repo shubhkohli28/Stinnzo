@@ -142,9 +142,9 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
     // Match the visible ceiling fixtures with warm, feathered architectural light pools.
     for (const x of [-3.9, 0, 3.9]) {
       const z = x === 0 ? -6.9 : -5.45;
-      const light = new THREE.SpotLight('#ffe0bd', 65, 12, 0.56, 0.9, 2);
+      const light = new THREE.SpotLight('#ffe7cf', 48, 12, 0.68, 1.0, 2);
       light.position.set(x, 4.38, z);
-      light.target.position.set(x * 1.12, 0.5, -7.6);
+      light.target.position.set(x * 1.12, -0.1, -7.6);
       scene.add(light, light.target);
     }
     const rig = createShowroomPodiumRig();
