@@ -99,12 +99,18 @@ test('home STINNZO World and podium composition fit common portrait phones', asy
     const heroBox = await hero.boundingBox();
     expect(heroBox.width).toBeLessThanOrEqual(viewport.width + 1);
     expect(heroBox.height).toBeLessThanOrEqual(viewport.height + 2);
+    await expect(page.locator('.heroCanvasHost canvas')).toBeVisible();
+    const heroOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(heroOverflow).toBeLessThanOrEqual(1);
     await page.screenshot({ path: info.outputPath(`home-world-${viewport.width}.png`) });
     await page.goto('/?home=1');
     const podium = page.locator('#showroom-3d');
     await expect(podium).toBeVisible();
     const box = await podium.boundingBox();
     expect(box.width).toBeLessThanOrEqual(viewport.width + 1);
+    await expect(podium.locator('canvas')).toBeVisible();
+    const podiumOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(podiumOverflow).toBeLessThanOrEqual(1);
     await page.screenshot({ path: info.outputPath(`home-podium-${viewport.width}.png`) });
   }
 });
