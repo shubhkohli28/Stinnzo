@@ -66,6 +66,7 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
   const [preview, setPreview] = useState<HardwarePreview | null>(null);
   const [iframeRoute, setIframeRoute] = useState<StudioId>(first);
   const [iframeReload, setIframeReload] = useState(0);
+  const [iframeStatus, setIframeStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [embedHeight, setEmbedHeight] = useState<number | null>(null);
   const iframeRouteRef = useRef<StudioId>(first);
   const viewerZoomRef = useRef(1);
@@ -157,6 +158,7 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
     setActive(id);
     setPreview(null);
     setEmbedHeight(null);
+    setIframeStatus('loading');
     setFilter('all');
     if (iframeRouteRef.current !== id) {
       iframeRouteRef.current = id;
@@ -328,11 +330,38 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
                         if (hash && hash !== iframeRouteRef.current) iframeRouteRef.current = hash as StudioId;
                         if (child.location.hash.slice(1) !== activeRef.current) child.location.hash = activeRef.current;
                         if (isHardware) selectFamily(filter);
+                        setIframeStatus('ready');
                       }}
+                      onError={() => setIframeStatus('error')}
                       title={`STINNZO ${selected.title} interactive experience`}
                       allow="fullscreen"
                       allowFullScreen
                     />
+                    {!showCabin && iframeStatus !== 'ready' && (
+                      <div className={styles.showroomEmbedState} role="status" aria-live="polite">
+                        {iframeStatus === 'loading' ? (
+                          <>
+                            <span className={styles.showroomEmbedSpinner} aria-hidden="true" />
+                            <strong>Preparing {selected.title}</strong>
+                            <span>Loading the interactive experience…</span>
+                          </>
+                        ) : (
+                          <>
+                            <strong>This experience couldn't load.</strong>
+                            <span>Check your connection and try again.</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIframeStatus('loading');
+                                setIframeReload(count => count + 1);
+                              }}
+                            >
+                              Try again
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
                   </div>
                   {!showCabin && active !== 'compare' && active !== 'box' && (
                     <div className={styles.showroomViewerControls}>
