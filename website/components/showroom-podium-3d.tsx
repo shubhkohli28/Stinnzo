@@ -10,7 +10,7 @@ import styles from '../app/landing.module.css';
 
 // Apply localized atlas corrections to showroom-only material clones.
 // Original GLBs and cached textures remain unchanged.
-function correctedAtlas(source: THREE.Texture, id: string, surface = false): THREE.Texture | null {
+function correctedAtlas(source: THREE.Texture, id: string, surface = false, maskSource?: THREE.Texture): THREE.Texture | null {
   const image = source.image as CanvasImageSource & { width: number; height: number };
   if (!image || image.width !== 2048 || image.height !== 2048) return null;
   const canvas = document.createElement('canvas');
@@ -21,10 +21,23 @@ function correctedAtlas(source: THREE.Texture, id: string, surface = false): THR
   const rect = id === 'x8' ? [10, 1419, 530, 279] : [443, 701, 116, 1126];
   const [x,y,w,h] = rect;
   const data = ctx.getImageData(x,y,w,h);
+  let mask = data.data;
+  if (surface && maskSource) {
+    const maskCanvas = document.createElement('canvas');
+    maskCanvas.width = w; maskCanvas.height = h;
+    const maskCtx = maskCanvas.getContext('2d');
+    if (!maskCtx) return null;
+    maskCtx.drawImage(maskSource.image as CanvasImageSource,x,y,w,h,0,0,w,h);
+    mask = maskCtx.getImageData(0,0,w,h).data;
+  }
   for (let i=0;i<data.data.length;i+=4) {
     const r=data.data[i], g=data.data[i+1], b=data.data[i+2];
     if (id === 'x8') {
-      if (surface) { data.data[i+1]=214; data.data[i+2]=10; }
+      if (surface) {
+        if (mask[i] > mask[i+1]*1.35 && mask[i] > mask[i+2]*1.35) {
+          data.data[i+1]=214; data.data[i+2]=10;
+        }
+      }
       else if (r > g*1.35 && r > b*1.35) {
         data.data[i]=143; data.data[i+1]=29; data.data[i+2]=29;
       }
@@ -417,7 +430,16 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
                   const corrected = correctedAtlas(local.map,id);
                   if (corrected) { local.map=corrected; correctedTextures.push(corrected); }
                 }
-                // Do not modify the shared packed surface map without a verified pad mask.
+                // The red atlas island has full metallic response in the original packed map.
+                // Correct only red pixels in that island; retain the occlusion channel.
+                if (id === 'x8' && mat.map && local.metalnessMap && local.roughnessMap === local.metalnessMap) {
+                  const packed = correctedAtlas(local.metalnessMap,id,true,mat.map);
+                  if (packed) {
+                    local.metalnessMap = packed;
+                    local.roughnessMap = packed;
+                    correctedTextures.push(packed);
+                  }
+                }
                 return local;
               });
               child.material = Array.isArray(child.material) ? mats : mats[0];
