@@ -739,7 +739,7 @@ export function createShowroomPodiumRig(): PodiumStageRig {
     new THREE.MeshBasicMaterial({
       map: contactShadowTex,
       transparent: true,
-      opacity: 0.48,
+      opacity: 0.68,
       depthWrite: false,
     })
   );
@@ -784,8 +784,8 @@ export function createShowroomPodiumRig(): PodiumStageRig {
 
       const limeSkirtMat = trackMat(
         new THREE.MeshStandardMaterial({
-          color: '#b7d800',
-          emissive: new THREE.Color('#9be02e'),
+          color: '#f2d9b6',
+          emissive: new THREE.Color('#ffd6a5'),
           emissiveIntensity: 0.46,
           roughness: 0.26,
           metalness: 0,
@@ -801,8 +801,8 @@ export function createShowroomPodiumRig(): PodiumStageRig {
 
       const warmTopMat = trackMat(
         new THREE.MeshStandardMaterial({
-          color: '#b8bec6',
-          emissive: new THREE.Color('#b8bec6'),
+          color: '#f1dfc8',
+          emissive: new THREE.Color('#ffe0b8'),
           emissiveIntensity: 0.22,
           roughness: 0.42,
           metalness: 0.55,
@@ -855,8 +855,8 @@ export function createShowroomPodiumRig(): PodiumStageRig {
 
       const limeMidMat = trackMat(
         new THREE.MeshStandardMaterial({
-          color: '#bde96e',
-          emissive: new THREE.Color('#9be02e'),
+          color: '#f1dfc8',
+          emissive: new THREE.Color('#ffd6a5'),
           emissiveIntensity: 0.55,
           roughness: 0.26,
           metalness: 0,
