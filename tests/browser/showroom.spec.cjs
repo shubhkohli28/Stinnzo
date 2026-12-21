@@ -103,6 +103,7 @@ for (const viewport of [{width:320,height:740},{width:360,height:800},{width:390
     await page.goto('/?home=1');
     const podium = page.locator('#showroom-3d');
     await expect(podium.locator('canvas')).toBeVisible();
+    await expect(podium).toHaveAttribute('data-models-ready','true',{timeout:90000});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
     await page.screenshot({path:info.outputPath('showroom.png'),timeout:60000});
   });
