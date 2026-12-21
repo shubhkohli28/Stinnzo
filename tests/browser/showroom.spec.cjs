@@ -130,3 +130,12 @@ test('inspect product GLB mesh and material metadata for targeted visual fixes',
   expect(x8.meshes.length).toBeGreaterThan(0);
   expect(x80.meshes.length).toBeGreaterThan(0);
 });
+
+
+test('render decoded X8 and X80 UV layouts for texture-region identification', async ({ page }, info) => {
+  await page.goto('/glb-diagnostic');
+  await expect(page.getByRole('heading', { name: 'GLB UV diagnostic' })).toBeVisible();
+  await expect(page.locator('pre')).toContainText('polySurface11', { timeout: 60000 });
+  await expect(page.locator('pre')).toContainText('pCylinder7');
+  await page.screenshot({ path: info.outputPath('glb-uv-diagnostic.png'), fullPage: true });
+});
