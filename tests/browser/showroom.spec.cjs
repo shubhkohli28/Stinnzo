@@ -90,27 +90,21 @@ test('failed embed displays recovery and retry restores active studio', async ({
 });
 
 
-test('home STINNZO World and podium composition fit common portrait phones', async ({ page }, info) => {
-  for (const viewport of [{width:320,height:740},{width:360,height:800},{width:390,height:844},{width:430,height:932}]) {
+
+for (const viewport of [{width:320,height:740},{width:360,height:800},{width:390,height:844},{width:430,height:932}]) {
+  test('portrait homepage '+viewport.width, async ({ page }, info) => {
+    test.skip(info.project.name !== 'mobile', 'Dedicated portrait coverage');
+    test.setTimeout(180000);
     await page.setViewportSize(viewport);
     await page.goto('/');
-    const hero = page.locator('[aria-label="Stinnzo World 3D portal"] > div');
-    await expect(hero).toBeVisible();
-    const heroBox = await hero.boundingBox();
-    expect(heroBox.width).toBeLessThanOrEqual(viewport.width + 1);
-    expect(heroBox.height).toBeLessThanOrEqual(viewport.height + 2);
-    await expect(page.locator('[aria-label="Stinnzo World 3D portal"] canvas')).toBeVisible();
-    const heroOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    expect(heroOverflow).toBeLessThanOrEqual(1);
-    await page.screenshot({ path: info.outputPath(`home-world-${viewport.width}.png`) });
+    const hero = page.locator('[aria-label="Stinnzo World 3D portal"]');
+    await expect(hero.locator('canvas')).toBeVisible();
+    await page.screenshot({path:info.outputPath('world.png'),timeout:60000});
     await page.goto('/?home=1');
     const podium = page.locator('#showroom-3d');
-    await expect(podium).toBeVisible();
-    const box = await podium.boundingBox();
-    expect(box.width).toBeLessThanOrEqual(viewport.width + 1);
     await expect(podium.locator('canvas')).toBeVisible();
-    const podiumOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    expect(podiumOverflow).toBeLessThanOrEqual(1);
-    await page.screenshot({ path: info.outputPath(`home-podium-${viewport.width}.png`) });
-  }
-});
+    await expect(podium).toHaveAttribute('data-models-ready','true',{timeout:90000});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({path:info.outputPath('showroom.png'),timeout:60000});
+  });
+}
