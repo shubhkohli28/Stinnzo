@@ -66,6 +66,7 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
   const [preview, setPreview] = useState<HardwarePreview | null>(null);
   const [iframeRoute, setIframeRoute] = useState<StudioId>(first);
   const [iframeReload, setIframeReload] = useState(0);
+  const [embedHeight, setEmbedHeight] = useState<number | null>(null);
   const iframeRouteRef = useRef<StudioId>(first);
   const viewerZoomRef = useRef(1);
   const showCabin = active === 'sim' && androidMode === 'cabin';
@@ -82,10 +83,17 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
       const frame = frameRef.current;
       if (event.origin !== window.location.origin || event.source !== frame?.contentWindow) return;
       const data = event.data as HardwarePreview | {
-        type: 'stinnzo-box-expand' | 'stinnzo-hardware-filter-change' | 'stinnzo-studio-route';
+        type: 'stinnzo-box-expand' | 'stinnzo-hardware-filter-change' | 'stinnzo-studio-route' | 'stinnzo-embed-height';
         route?: string;
         family?: string;
+        height?: number;
       };
+      if (data?.type === 'stinnzo-embed-height') {
+        if (typeof data.height === 'number' && Number.isFinite(data.height)) {
+          setEmbedHeight(Math.min(5000, Math.max(480, Math.ceil(data.height))));
+        }
+        return;
+      }
       if (data?.type === 'stinnzo-hardware-preview') {
         if (!HARDWARE_FAMILIES.some(id => id === data.family)) return;
         setPreview(data);
@@ -148,6 +156,7 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
     if (id === active) return;
     setActive(id);
     setPreview(null);
+    setEmbedHeight(null);
     setFilter('all');
     if (iframeRouteRef.current !== id) {
       iframeRouteRef.current = id;
@@ -289,7 +298,7 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
                       )}
                     </div>
                   )}
-                  <div className={`${styles.showroomPreviewFrame} ${isBox ? styles.boxFrame : ''} ${isBuild ? styles.buildFrame : ''} ${isCompare ? styles.compareFrame : ''}`}>
+                  <div className={`${styles.showroomPreviewFrame} ${isBox ? styles.boxFrame : ''} ${isBuild ? styles.buildFrame : ''} ${isCompare ? styles.compareFrame : ''}`} style={embedHeight && !isBox ? { height: `${embedHeight}px`, minHeight: `${embedHeight}px` } : undefined}>
                     {showCabin && (
                       <div ref={cabinRef} style={{ width: '100%', height: '100%' }}>
                         <CabinStudio />
@@ -300,7 +309,7 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
                       key={iframeReload}
                       className={styles.showroomPreviewEmbed}
                       hidden={showCabin}
-                      scrolling={isBox || isBuild || isCompare ? 'auto' : 'no'}
+                      scrolling={isBox ? "auto" : "no"}
                       src={`/STINNZO-Experience.html?embed=1${initialConcept === 'x80' ? '&concept=x80' : ''}#${iframeRoute}`}
                       onLoad={() => {
                         const child = frameRef.current?.contentWindow;
