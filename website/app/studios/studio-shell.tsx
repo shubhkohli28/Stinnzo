@@ -219,26 +219,24 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
               Choose a concept experience and explore the system from product design to software and brand development.
             </p>
 
-            <div className={styles.showroomStudios} role="tablist" aria-label="Choose a showroom experience">
+            <nav className={styles.showroomStudios} aria-label="Showroom experiences">
               {showroomStudios.map((studio) => (
                 <button
                   key={studio.id}
                   type="button"
-                  role="tab"
-                  aria-selected={active === studio.id}
+                  aria-current={active === studio.id ? 'page' : undefined}
                   onClick={() => selectStudio(studio.id)}
-                  aria-pressed={active === studio.id}
                   className={active === studio.id ? `${styles.showroomStudioBtn} ${styles.showroomStudioBtnActive}` : styles.showroomStudioBtn}
                 >
                   <span className={styles.showroomStudioNumber}>{studio.number}</span>
-                  <div className={styles.showroomStudioCopy}>
+                  <span className={styles.showroomStudioCopy}>
                     <span className={styles.showroomStudioTitle}>{studio.title}</span>
                     <span className={styles.showroomStudioCategory}>{studio.category}</span>
-                  </div>
+                  </span>
                   <span className={styles.showroomStudioArrow} aria-hidden="true">↗</span>
                 </button>
               ))}
-            </div>
+            </nav>
 
             {isHardware && (
             <div className={styles.showroomFilters}>
