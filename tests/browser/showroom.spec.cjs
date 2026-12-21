@@ -54,3 +54,37 @@ test('enquiry form requires input and does not send real requests', async ({ pag
   expect(submissions).toBe(0);
   await page.screenshot({ path: info.outputPath('enquiry.png'), fullPage: true });
 });
+
+
+test('hardware family selection and configure handoff stay synchronized', async ({ page }) => {
+  await unlock(page);
+  const nav = page.getByRole('navigation', { name: 'Showroom experiences' });
+  const family = page.getByRole('button', { name: 'T100', exact: true });
+  await expect(page.getByText('NOW PREPARING', { exact: true })).toHaveCount(0);
+  await family.click();
+  await expect(family).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('heading', { name: 'T100', exact: true })).toHaveCount(2);
+  await page.getByRole('button', { name: /Configure this family/ }).click();
+  await expect(nav.getByRole('button', { name: /Build My Android/ })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('heading', { name: 'T100', exact: true })).toHaveCount(2);
+  await page.getByRole('button', { name: 'TS7', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'TS7', exact: true })).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'TS7', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('failed embed displays recovery and retry restores active studio', async ({ page }) => {
+  let fail = true;
+  await page.route('**/STINNZO-Experience.html*', async route => {
+    if (fail) await route.fulfill({ status: 503, contentType: 'text/html', body: '<html><body>Temporary failure</body></html>' });
+    else await route.continue();
+  });
+  await unlock(page);
+  const retry = page.getByRole('button', { name: /Retry experience/ });
+  await expect(retry).toBeVisible();
+  fail = false;
+  await retry.click();
+  const frame = page.frameLocator('iframe[title="STINNZO Explore Androids interactive experience"]');
+  await expect(frame.locator('#main > *').first()).toBeVisible();
+  await expect(retry).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Configure this family/ })).toBeEnabled();
+});
