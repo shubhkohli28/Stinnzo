@@ -27,7 +27,16 @@ const VIEW_MODES = [
   ['exploded', 'Explode'],
 ] as const;
 
-const TS7_SPECS = [
+type HardwarePreview = {
+  type: 'stinnzo-hardware-preview';
+  route: 'explore' | 'build';
+  family: string;
+  architecture: string;
+  rows: [string, string][];
+  view: string;
+};
+
+const CABIN_SPECS = [
   ['Display', '10″ In-Cell'],
   ['RAM / Storage', '4 / 64 GB'],
   ['Wireless', 'Wi-Fi + 4G SIM'],
@@ -54,7 +63,7 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
   const [viewerView, setViewerView] = useState<string>('front');
   const frameRef = useRef<HTMLIFrameElement>(null);
   const cabinRef = useRef<HTMLDivElement>(null);
-  const [iframeReady, setIframeReady] = useState(false);
+  const [preview, setPreview] = useState<HardwarePreview | null>(null);
   const [iframeRoute, setIframeRoute] = useState<StudioId>(first);
   const [iframeReload, setIframeReload] = useState(0);
   const iframeRouteRef = useRef<StudioId>(first);
@@ -63,7 +72,8 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
   const activeRef = useRef<StudioId>(first);
   activeRef.current = active;
 
-  const activeFilter = filter === 'all' ? 'All families' : filter;
+  const isHardware = active === 'explore' || active === 'build';
+  const hardware = preview?.route === active ? preview : null;
   const activeCount = filter === 'all' ? 0 : 1;
   const totalFamilies = HARDWARE_FAMILIES.length;
 
@@ -71,7 +81,18 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
     function onMessage(event: MessageEvent) {
       const frame = frameRef.current;
       if (event.origin !== window.location.origin || event.source !== frame?.contentWindow) return;
-      const data = event.data as { type?: string; route?: string; family?: string };
+      const data = event.data as HardwarePreview | {
+        type: 'stinnzo-box-expand' | 'stinnzo-hardware-filter-change' | 'stinnzo-studio-route';
+        route?: string;
+        family?: string;
+      };
+      if (data?.type === 'stinnzo-hardware-preview') {
+        if (!HARDWARE_FAMILIES.some(id => id === data.family)) return;
+        setPreview(data);
+        setViewerView(data.view);
+        if (data.route === 'build') setFilter(data.family);
+        return;
+      }
       if (data?.type === 'stinnzo-box-expand') {
         enterFullscreen();
         return;
@@ -83,19 +104,24 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
       if (data?.type !== 'stinnzo-studio-route') return;
       const studio = studios.find((item) => item.id === data.route);
       if (!studio) return;
-if (studio.id === 'sim' && activeRef.current !== 'sim') setAndroidMode('cabin');
-        setActive(studio.id);
-        iframeRouteRef.current = studio.id;
-      }
+      if (studio.id === 'sim' && activeRef.current !== 'sim') setAndroidMode('cabin');
+      setActive(studio.id);
+      iframeRouteRef.current = studio.id;
+    }
     window.addEventListener('message', onMessage);
+    // The iframe can finish loading before React attaches its message listener.
+    frameRef.current?.contentWindow?.postMessage(
+      { type: 'stinnzo-hardware-filter', family: 'all' }, window.location.origin
+    );
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
-  useEffect(() => {
-    if (!iframeReady) return;
-    const child = frameRef.current?.contentWindow;
-    if (child) child.postMessage({ type: 'stinnzo-hardware-filter', family: filter, view: viewerView }, window.location.origin);
-  }, [iframeReady, filter, viewerView]);
+  function selectFamily(family: string) {
+    setFilter(family);
+    frameRef.current?.contentWindow?.postMessage(
+      { type: 'stinnzo-hardware-filter', family }, window.location.origin
+    );
+  }
 
   function sendViewerControl(payload: { view?: string; zoom?: number; rotate?: number }) {
     const child = frameRef.current?.contentWindow;
@@ -119,13 +145,25 @@ if (studio.id === 'sim' && activeRef.current !== 'sim') setAndroidMode('cabin');
 
   function selectStudio(id: StudioId) {
     if (id === 'sim') setAndroidMode('cabin');
+    if (id === active) return;
     setActive(id);
+    setPreview(null);
     setFilter('all');
     if (iframeRouteRef.current !== id) {
       iframeRouteRef.current = id;
       setIframeRoute(id);
       setIframeReload((count) => count + 1);
     }
+  }
+
+  function configureFamily() {
+    const frame = frameRef.current;
+    if (!frame || !hardware) return;
+    frame.contentWindow?.postMessage(
+      { type: 'stinnzo-configure-family', family: hardware.family }, window.location.origin
+    );
+    frame.focus({ preventScroll: true });
+    frame.scrollIntoView({ block: 'nearest' });
   }
 
   function enterFullscreen() {
@@ -138,6 +176,15 @@ if (studio.id === 'sim' && activeRef.current !== 'sim') setAndroidMode('cabin');
   const isBox = active === 'box';
   const isBuild = active === 'build';
   const isCompare = active === 'compare';
+  const panel = isBox
+    ? { name: 'Aurora A1', subtitle: 'Recycled corrugated board · 28 × 25 × 7 CM', rows: BOX_SPECS }
+    : active === 'sim'
+      ? { name: 'TS7', subtitle: 'Octa-core infotainment platform', rows: CABIN_SPECS }
+      : {
+          name: hardware?.family ?? 'Loading…',
+          subtitle: hardware ? `${hardware.architecture} infotainment platform` : '',
+          rows: hardware?.rows ?? [],
+        };
   const pageTitleId = standalone ? 'stinnzo-studio-title' : 'showroom-title';
 
   return (
@@ -190,7 +237,7 @@ if (studio.id === 'sim' && activeRef.current !== 'sim') setAndroidMode('cabin');
                 <button
                   type="button"
                   aria-pressed={filter === 'all'}
-                  onClick={() => setFilter('all')}
+                  onClick={() => selectFamily('all')}
                   className={filter === 'all' ? `${styles.showroomFilterPill} ${styles.showroomFilterPillActive}` : styles.showroomFilterPill}
                 >
                   <span className={styles.showroomFilterDot} aria-hidden="true" />
@@ -201,7 +248,7 @@ if (studio.id === 'sim' && activeRef.current !== 'sim') setAndroidMode('cabin');
                     key={family}
                     type="button"
                     aria-pressed={filter === family}
-                    onClick={() => setFilter(family)}
+                    onClick={() => selectFamily(family)}
                     className={filter === family ? `${styles.showroomFilterPill} ${styles.showroomFilterPillActive}` : styles.showroomFilterPill}
                   >
                     <span className={styles.showroomFilterDot} aria-hidden="true" />
@@ -231,7 +278,7 @@ if (studio.id === 'sim' && activeRef.current !== 'sim') setAndroidMode('cabin');
                         <p className={`${styles.showroomSectionLabel} ${isBox ? styles.boxSectionLabel : ''}`}>
                           {isBox ? 'PACKAGING STUDIO' : 'COLLECTION PREVIEW'}
                         </p>
-                        <h2 className={styles.showroomPreviewTitle}>{isBox ? 'Aurora A1' : 'TS7'}</h2>
+                        <h2 className={styles.showroomPreviewTitle}>{panel.name}</h2>
                       </div>
                       {!isBox && (
                         <button type="button" onClick={enterFullscreen} className={styles.showroomSpecBtnFrosted}>
@@ -259,7 +306,7 @@ if (studio.id === 'sim' && activeRef.current !== 'sim') setAndroidMode('cabin');
                         const hash = child.location.hash.slice(1);
                         if (hash && hash !== iframeRouteRef.current) iframeRouteRef.current = hash as StudioId;
                         if (child.location.hash.slice(1) !== activeRef.current) child.location.hash = activeRef.current;
-                        setIframeReady(true);
+                        if (isHardware) selectFamily(filter);
                       }}
                       title={`STINNZO ${selected.title} interactive experience`}
                       allow="fullscreen"
@@ -300,13 +347,13 @@ if (studio.id === 'sim' && activeRef.current !== 'sim') setAndroidMode('cabin');
                       {isBox ? 'PACKAGING SPECIFICATION' : 'DEMONSTRATION DATA'}
                     </p>
                     <h2 className={`${styles.showroomPreviewTitle} ${isBox ? styles.boxSpecTitle : ''}`}>
-                      {isBox ? 'Aurora A1' : 'TS7'}
+                      {panel.name}
                     </h2>
                     <p className={styles.showroomSpecSubtitle}>
-                      {isBox ? 'Recycled corrugated board · 28 × 25 × 7 CM' : 'Octa-core infotainment platform'}
+                      {panel.subtitle}
                     </p>
                     <div className={styles.showroomSpecRows}>
-                      {(isBox ? BOX_SPECS : TS7_SPECS).map(([label, value]) => (
+                      {panel.rows.map(([label, value]) => (
                         <div key={label} className={styles.showroomSpecRow}>
                           <span className={styles.showroomSpecLabel}>{label}</span>
                           <span className={styles.showroomSpecValue}>{value}</span>
@@ -316,10 +363,22 @@ if (studio.id === 'sim' && activeRef.current !== 'sim') setAndroidMode('cabin');
                     {isBox && (
                       <p className={styles.boxSpecNote}>Dieline PDF &amp; MOQ breakdown included</p>
                     )}
-                    <Link href="/enquiry" className={`${styles.showroomSpecBtn} ${styles.showroomSpecBtnConfigure}`}>
-                      <span>{isBox ? 'Request packaging spec' : 'Configure this family'}</span>
-                      <span aria-hidden="true">↗</span>
-                    </Link>
+                    {active === 'explore' ? (
+                      <button
+                        type="button"
+                        className={`${styles.showroomSpecBtn} ${styles.showroomSpecBtnConfigure}`}
+                        disabled={!hardware || (filter !== 'all' && filter !== hardware.family)}
+                        onClick={configureFamily}
+                      >
+                        <span>Configure this family</span>
+                        <span aria-hidden="true">↗</span>
+                      </button>
+                    ) : (
+                      <Link href="/enquiry" className={`${styles.showroomSpecBtn} ${styles.showroomSpecBtnConfigure}`}>
+                        <span>{isBox ? 'Request packaging spec' : 'Enquire about this system'}</span>
+                        <span aria-hidden="true">↗</span>
+                      </Link>
+                    )}
                   </div>
                 )}
               </div>
