@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-export function mountCabin({ stage, status, view, model, display, feedback, onViewChange, onControlsChange }) {
+export function mountCabin({ stage, status, view, model, display, feedback, onViewChange, onControlsChange }, onFallback) {
   const controller = new AbortController();
   const { signal } = controller;
   const cleanup = [];
@@ -20,7 +20,8 @@ export function mountCabin({ stage, status, view, model, display, feedback, onVi
     if (signal.aborted) return;
     dispose();
     status.hidden = false;
-    status.textContent = 'The 3D cabin could not load. Try a WebGL-enabled browser or open the software simulator.';
+    status.textContent = 'The 3D cabin could not load. Switching to the software simulator.';
+    onFallback?.(error);
     console.error(error);
   });
   return dispose;
