@@ -371,6 +371,13 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
               const mats = Array.isArray(child.material) ? child.material : [child.material];
               for (const mat of mats) {
                 const partName = `${child.name} ${mat.name}`.toLowerCase();
+                if (id === 'x80' && /(logo|label|decal|wordmark|branding)/.test(partName)) {
+                  // Increase contrast only on explicitly named branding materials.
+                  mat.color.set('#d8dce0');
+                  mat.roughness = Math.max(mat.roughness, 0.58);
+                  mat.metalness = Math.min(mat.metalness, 0.12);
+                  mat.envMapIntensity = Math.min(mat.envMapIntensity, 0.55);
+                }
                 if (id === 'x8' && /(top.?pad|mount.?pad|adhesive.?pad|bracket.?pad)/.test(partName)) {
                   // The X8 top mounting pad is matte automotive red, not a reflective metal.
                   mat.color.set('#8f1d1d');
