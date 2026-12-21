@@ -1129,8 +1129,8 @@ window.studioDrawing = function(kind) {
   const units=(k,v)=>k==='size'?v+'″':k==='ram'||k==='storage'?v+' GB':v;
   function spec(c) {return [
     ['Processor',c.processor+' · '+c.architecture],['Display',c.size+'″ '+c.display],['RAM / Storage',c.ram+' / '+c.storage+' GB'],
-    ['Wireless',c.sim?'Wi-Fi + 4G SIM':'Wi-Fi'],['Wireless CarPlay',flag(c.carplay)],['Android Auto',flag(c.androidAuto)],
-    ['Audio',c.dsp?'DSP audio':'Standard audio'],['Cameras',c.surround?'Front, rear + 360°':'Front + rear']
+    ['Wireless',[c.wifi && 'Wi-Fi',c.sim && '4G SIM'].filter(Boolean).join(' + ') || '—'],['Wireless CarPlay',flag(c.carplay)],['Android Auto',flag(c.androidAuto)],
+    ['Audio',c.dsp?'DSP audio':'Standard audio'],['Cameras',c.surround?'Front, rear + 360°':[c.frontCamera && 'Front',c.rearCamera && 'Rear'].filter(Boolean).join(' + ') || '—']
   ];}
   const labels = [...groups.flat()].reduce((a,[k,l])=>(a[k]=l,a),{});
   function title(kicker,title,desc=''){
@@ -1139,6 +1139,17 @@ window.studioDrawing = function(kind) {
   const badge='<span class="hw-badge">Demonstration data</span>';
   function stage(label,config){
     return '<div class="hw-stage"><div class="hw-caption"><span class="hw-kicker">'+label+'</span><b data-modelname>'+esc(config.concept||config.processor)+'</b><span class="hw-livevalue" aria-live="polite"></span></div><div class="hw-model" aria-label="Interactive 3D infotainment system"></div><div class="hw-stagebar"><div class="hw-view">'+['front','rear','inside','exploded'].map(v=>'<button data-view="'+v+'" aria-pressed="'+(v===view)+'">'+({front:'Front',rear:'Rear',inside:'Board',exploded:'Explode'}[v])+'</button>').join('')+'</div><div class="hw-zoom"><button data-spin aria-label="Rotate 30 degrees">↻</button><button data-zoom="-1" aria-label="Zoom out">−</button><button data-zoom="1" aria-label="Zoom in">+</button></div></div></div>';
+  }
+  function publishPreview(config) {
+    if (!embedMode) return;
+    parent.postMessage({
+      type: 'stinnzo-hardware-preview',
+      route,
+      family: config.processor,
+      architecture: config.architecture,
+      rows: spec(config).slice(1),
+      view
+    }, location.origin);
   }
   function attachStage(root,cfg){
     device=window.mountDevice(root.querySelector('.hw-model'),cfg,{interactive:true,studio:true});
@@ -1163,7 +1174,7 @@ window.studioDrawing = function(kind) {
     if(matched.length&&!matched.includes(sample))sample=matched[0];
     root.innerHTML='<section class="hw hw-explore">'+title('Product collection','Explore Androids.','Inspect nine sample hardware families and find a starting point for your build.')+
       (matched.length?'<div class="hw-layout">'+stage('Collection preview',sample)+'<aside class="hw-pane">'+badge+'<h2>'+sample.processor+'</h2><p class="hw-prose">'+sample.architecture+' infotainment platform</p><dl class="hw-spec">'+spec(sample).slice(1).map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')+'</dl></aside></div>':'<div class="hw-empty"><h2>No matching families</h2><p>Clear a filter to see more sample configurations.</p><button data-clear>Reset filters</button></div>')+'</section>';
-    if(matched.length){attachStage(root,sample);}
+    if(matched.length){attachStage(root,sample);publishPreview(sample);}
     root.querySelectorAll('[data-clear]').forEach(el=>el.onclick=()=>{selectedFilters={};explore(root);parent.postMessage({type:'stinnzo-hardware-filter-change',family:'all'},location.origin);});
   }
   function limits(k,v){
@@ -1211,6 +1222,7 @@ window.studioDrawing = function(kind) {
     return '<div class="hw-summary"><h3>'+esc(active.brand||'Unbranded')+' '+esc(active.concept||active.processor)+'</h3>'+groups.map((items,i)=>'<details '+(i===0?'open':'')+'><summary>'+steps[i]+'</summary><dl class="hw-spec">'+items.map(([k,l])=>'<div><dt>'+l+'</dt><dd>'+esc(typeof active[k]==='boolean'?(active[k]?'Enabled':'Off'):units(k,active[k]))+'</dd></div>').join('')+'</dl></details>').join('')+'</div><div class="hw-actions"><button class="hw-primary" data-save>Save to device</button><button data-export>Export build</button></div>';
   }
   function refreshControls(root){
+    publishPreview(active);
     const panel=root.querySelector('.hw-panelbody');
     const scroll=panel.scrollTop;
     panel.innerHTML=(step===4?summary():fields())+'<div class="hw-note" role="status">'+esc(notice)+'</div>';
@@ -1283,9 +1295,18 @@ window.studioDrawing = function(kind) {
     const data=event.data;
     if(!data||typeof data!=='object')return;
     if(data.type==='stinnzo-hardware-filter'&&currentRoot){
-      selectedFilters=data.family==='all'?{}:{processor:data.family};
-      explore(currentRoot);
-      if(data.view&&device)device.setView(data.view);
+      if (data.family !== 'all' && !families.includes(data.family)) return;
+      if (route === 'explore') {
+        selectedFilters = data.family === 'all' ? {} : {processor: data.family};
+        if (data.family === 'all' || data.family === sample.processor) publishPreview(sample);
+        else explore(currentRoot);
+      } else if (route === 'build') {
+        if (data.family !== 'all' && data.family !== active.processor) {
+          change('processor', data.family, currentRoot);
+        } else {
+          publishPreview(active);
+        }
+      }
     }else if(data.type==='stinnzo-viewer-control'){
       if(data.view){view=data.view;if(device)device.setView(data.view);}
       if(typeof data.zoom==='number'&&device)device.zoom(data.zoom);
