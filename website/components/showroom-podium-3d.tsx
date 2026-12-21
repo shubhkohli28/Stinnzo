@@ -118,6 +118,16 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       scene.add(spot, spot.target);
     };
 
+    // Narrow cool-white edge lights separate the rear products from the dark slatted wall.
+    const addRearRim = (x: number, targetX: number) => {
+      const rim = new THREE.SpotLight('#e8f1ff', 13, 10, 0.24, 0.92, 1.6);
+      rim.position.set(x, 3.15, 0.8);
+      rim.target.position.set(targetX, 0.95, -4.1);
+      scene.add(rim, rim.target);
+    };
+    addRearRim(-5.9, -5.35);
+    addRearRim(5.9, 5.35);
+
     // Uniform overhead SpotLights across the 3 foreground pedestals (no brightness mismatch)
     addTierSpot(-3.6, 5.1, 3.8, -3.55, -1.0, 1.45, 76, 0.3);
     addTierSpot(0, 5.2, 4.4, 0, -1.15, 2.35, 76, 0.28);
@@ -142,7 +152,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
     // Match the visible ceiling fixtures with warm, feathered architectural light pools.
     for (const x of [-3.9, 0, 3.9]) {
       const z = x === 0 ? -6.9 : -5.45;
-      const light = new THREE.SpotLight('#ffe7cf', 48, 12, 0.68, 1.0, 2);
+      const light = new THREE.SpotLight('#ffe7cf', 40, 12, 0.68, 1.0, 2);
       light.position.set(x, 4.38, z);
       light.target.position.set(x * 1.12, -0.1, -7.6);
       scene.add(light, light.target);
@@ -360,12 +370,28 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
             if (child instanceof THREE.Mesh) {
               const mats = Array.isArray(child.material) ? child.material : [child.material];
               for (const mat of mats) {
+                const partName = `${child.name} ${mat.name}`.toLowerCase();
+                if (id === 'x8' && /(top.?pad|mount.?pad|adhesive.?pad|bracket.?pad)/.test(partName)) {
+                  // The X8 top mounting pad is matte automotive red, not a reflective metal.
+                  mat.color.set('#8f1d1d');
+                  mat.roughness = 0.84;
+                  mat.metalness = 0.04;
+                  mat.envMapIntensity = 0.28;
+                  mat.emissive.setHex(0x000000);
+                  mat.emissiveIntensity = 0;
+                }
                 if (mat instanceof THREE.MeshStandardMaterial) {
                   // Keep surface pads/housings strictly non-emissive with controlled roughness.
                   mat.emissive.setHex(0x000000);
                   mat.emissiveIntensity = 0;
                   mat.roughness = Math.max(mat.roughness, 0.36);
                   mat.envMapIntensity = 0.9;
+                  if (id === 'x8' && /(top.?pad|mount.?pad|adhesive.?pad|bracket.?pad)/.test(`${child.name} ${mat.name}`.toLowerCase())) {
+                    mat.color.set('#8f1d1d');
+                    mat.roughness = 0.84;
+                    mat.metalness = 0.04;
+                    mat.envMapIntensity = 0.28;
+                  }
                 }
               }
             }
