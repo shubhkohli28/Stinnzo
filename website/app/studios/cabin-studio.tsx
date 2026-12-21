@@ -12,7 +12,7 @@ type DisplayControls = {
 const driverSeat = 'cam_driver_eye';
 const displayView = 'cam_screen_closeup';
 
-export default function CabinStudio() {
+export default function CabinStudio({ onFallback }: { onFallback?: () => void }) {
   const stage = useRef<HTMLDivElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
   const view = useRef<HTMLSelectElement>(null);
@@ -44,9 +44,12 @@ export default function CabinStudio() {
     let cancelled = false;
     let dispose: (() => void) | undefined;
     import('./cabin-viewer.js').then(({ mountCabin }) => {
-      if (!cancelled) dispose = mountCabin(elements);
+      if (!cancelled) dispose = mountCabin(elements, onFallback);
     }).catch(() => {
-      if (!cancelled) elements.status.textContent = 'The 3D cabin could not load. You can still open the software simulator.';
+      if (!cancelled) {
+        elements.status.textContent = 'The 3D cabin could not load. Switching to the software simulator.';
+        onFallback?.();
+      }
     });
     return () => {
       cancelled = true;
