@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { memo, useCallback, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import EnquiryEmblem3D from './enquiry-emblem-3d';
@@ -534,10 +535,14 @@ export default function EnquiryStudio() {
   return (
     <>
       <div aria-hidden="true" className="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
-      <img
+      <Image
         src="/image.png"
         alt=""
-        className="h-full w-full object-cover object-center"
+        fill
+        priority
+        quality={65}
+        sizes="100vw"
+        className="object-cover object-center"
       />
       <div className="absolute inset-0 bg-gradient-to-b from-[#0b0c0e]/70 via-[#0b0c0e]/55 to-[#0b0c0e]/85" />
       <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(120,92,64,0.10),transparent_45%)]" />
