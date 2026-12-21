@@ -970,3 +970,29 @@
     transition: none;
   }
 }
+
+
+/* Keep showroom controls readable and reachable on narrow screens. */
+.showroomStudioCopy { min-width: 0; }
+.showroomStudioTitle { overflow-wrap: anywhere; }
+.showroomSpecLabel, .showroomSpecValue { overflow-wrap: anywhere; }
+.showroomStudioBtn:focus-visible,
+.showroomFilterPill:focus-visible,
+.showroomViewGroup button:focus-visible,
+.showroomZoomGroup button:focus-visible,
+.showroomSpecBtn:focus-visible {
+  outline: 2px solid #a3e635;
+  outline-offset: 2px;
+}
+.showroomFilterRow { padding: 4px 3px 6px; }
+@media (max-width: 640px) {
+  .showroomPreviewHeader { flex-wrap: wrap; gap: 10px; }
+  .showroomPreviewActions { justify-content: flex-start; }
+  .showroomPreviewActions .showroomSpecBtn { width: auto; }
+  .showroomStudioCategory { white-space: normal; overflow: visible; }
+  .showroomViewGroup { flex-wrap: wrap; }
+  .showroomViewGroup button { flex: 1 1 auto; min-height: 44px; }
+  .showroomZoomGroup button, .showroomModeGroup button { min-height: 44px; }
+  .showroomSpecRow > span { flex: 1 1 0; min-width: 0; }
+  .showroomPreviewMeta { flex-wrap: wrap; }
+}
