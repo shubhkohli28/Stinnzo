@@ -131,9 +131,9 @@ const INITIAL_FORM: FormState = {
 };
 
 const INPUT_BASE =
-  'w-full rounded-xl bg-[#191c21] border border-white/10 px-3.5 text-sm text-white placeholder:text-neutral-500 transition-[border-color,box-shadow] duration-200 focus:outline-none focus:border-[#B7D800]/60 focus:ring-1 focus:ring-[#B7D800]/25';
+  'w-full rounded-xl bg-[#191c21] border border-white/20 px-3.5 text-base sm:text-sm text-white placeholder:text-neutral-400 transition-[border-color,box-shadow] duration-200 focus:outline-none focus:border-[#B7D800] focus:ring-2 focus:ring-[#B7D800]/30';
 
-const LABEL_CLASS = 'block text-[10px] font-semibold tracking-[0.12em] text-neutral-400 uppercase mb-1.5';
+const LABEL_CLASS = 'block text-xs font-semibold tracking-wide text-neutral-200 mb-2';
 
 const FaqCard = memo(function FaqCard({
   openFaqId,
@@ -159,7 +159,7 @@ const FaqCard = memo(function FaqCard({
 
   return (
     <aside
-      className="lg:col-span-6 bg-[#111316]/85 backdrop-blur-md border border-white/10 rounded-[24px] p-7 md:p-8 h-full flex flex-col"
+      className="lg:col-span-6 bg-[#111316]/85 backdrop-blur-md border border-white/10 rounded-[24px] p-4 sm:p-7 md:p-8 h-full flex flex-col"
       aria-labelledby="common-faqs-title"
     >
       <div className="flex-1 flex flex-col">
@@ -579,7 +579,7 @@ export default function EnquiryStudio() {
           </div>
         </section>
 
-        <section className="mt-12 max-w-[1220px] mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch pb-12">
+        <section className="mt-4 sm:mt-8 lg:mt-12 max-w-[1220px] mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch pb-12">
           <FaqCard
             openFaqId={openFaqId}
             setOpenFaqId={setOpenFaqId}
@@ -588,7 +588,7 @@ export default function EnquiryStudio() {
           />
 
           <div
-            className="lg:col-span-6 bg-[#111316]/85 backdrop-blur-md border border-white/10 rounded-[24px] p-7 md:p-8 h-full min-h-[560px] flex flex-col"
+            className="lg:col-span-6 bg-[#111316]/85 backdrop-blur-md border border-white/10 rounded-[24px] p-4 sm:p-7 md:p-8 h-full min-h-[560px] flex flex-col"
           >
             <div className="flex-1 flex flex-col">
               <div>
@@ -598,7 +598,7 @@ export default function EnquiryStudio() {
                 <h2 className="text-2xl font-bold tracking-tight text-white mt-1.5">
                   {currentTab.label}
                 </h2>
-                <p className="text-xs text-neutral-400 mt-1">{currentTab.note}</p>
+                <p className="text-sm text-neutral-300 leading-relaxed mt-2">{currentTab.note}</p>
               </div>
 
               <nav className="mt-5 grid grid-cols-3 gap-1 rounded-xl bg-white/[0.04] border border-white/10 p-1" role="tablist" aria-label="Enquiry type">
@@ -611,7 +611,7 @@ export default function EnquiryStudio() {
                       role="tab"
                       aria-selected={isSelected}
                       onClick={() => switchTab(tab.id)}
-                      className={`rounded-lg py-2 px-2 flex items-center justify-center gap-1.5 text-xs transition-colors ${
+                      className={`rounded-lg min-h-11 py-2 px-1 sm:px-2 flex flex-wrap items-center justify-center gap-1.5 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#B7D800] ${
                         isSelected
                           ? `bg-[#B7D800] text-[#0b0d0a] font-semibold border-0`
                           : `bg-transparent border-0 text-neutral-400 hover:text-white`
@@ -746,7 +746,7 @@ export default function EnquiryStudio() {
                     />
 
                     {error && (
-                      <p role="alert" className="text-xs text-rose-300">
+                      <p role="alert" className="rounded-lg border border-rose-400/30 bg-rose-400/10 p-3 text-sm text-rose-200">
                         {error}
                       </p>
                     )}
@@ -755,7 +755,7 @@ export default function EnquiryStudio() {
                       <button
                         type="submit"
                         disabled={submitting}
-                        className="h-11 w-full rounded-xl bg-[#B7D800] hover:brightness-105 active:scale-[0.99] text-[#0b0d0a] font-semibold text-sm flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-70"
+                        className="min-h-12 w-full rounded-xl bg-[#B7D800] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B7D800] hover:brightness-105 active:scale-[0.99] text-[#0b0d0a] font-semibold text-sm flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-70"
                       >
                         <span>{submitting ? 'Submitting…' : `Send ${currentTab.label}`}</span>
                         <ArrowUpRight className="w-4 h-4" />
