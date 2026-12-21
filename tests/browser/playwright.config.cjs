@@ -17,5 +17,5 @@ module.exports = defineConfig({
     { name: 'tablet', use: { viewport: { width: 768, height: 1024 } } },
     { name: 'mobile', use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } }
   ],
-  webServer: { command: 'npm run start -- --port 3000', cwd: '../website', url: 'http://localhost:3000', timeout: 120000 }
+  webServer: { command: 'npm run start -- --port 3000', cwd: require('node:path').resolve(__dirname, '../../website'), url: 'http://localhost:3000', timeout: 120000 }
 });
