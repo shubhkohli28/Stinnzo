@@ -454,13 +454,34 @@ export function createShowroomPodiumRig(): PodiumStageRig {
   const architecture = createAmphitheaterArchitecture();
   root.add(architecture.group);
 
+  // Fine vertical brushed-metal roughness: subtle studio reflections, not a noisy texture.
+  const brushCanvas = document.createElement('canvas');
+  brushCanvas.width = 512;
+  brushCanvas.height = 256;
+  const brushCtx = brushCanvas.getContext('2d')!;
+  brushCtx.fillStyle = 'rgb(178,178,178)';
+  brushCtx.fillRect(0, 0, brushCanvas.width, brushCanvas.height);
+  let brushSeed = 9271;
+  for (let x = 0; x < brushCanvas.width; x++) {
+    brushSeed = (brushSeed * 16807) % 2147483647;
+    const value = 166 + (brushSeed / 2147483647) * 25;
+    brushCtx.fillStyle = `rgba(${value},${value},${value},0.16)`;
+    brushCtx.fillRect(x, 0, 1, brushCanvas.height);
+  }
+  const brushedRoughness = trackTex(new THREE.CanvasTexture(brushCanvas));
+  brushedRoughness.wrapS = THREE.RepeatWrapping;
+  brushedRoughness.wrapT = THREE.RepeatWrapping;
+  brushedRoughness.repeat.set(2, 1);
+  brushedRoughness.anisotropy = 4;
+
   // Shared materials matching brushed dark gunmetal, anodized aluminum, optical glass, and LED accents
   const obsidianPodiumMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: '#343638',
-      metalness: 0.48,
-      roughness: 0.43,
-      envMapIntensity: 1.15,
+      metalness: 0.58,
+      roughness: 0.38,
+      roughnessMap: brushedRoughness,
+      envMapIntensity: 1.18,
     })
   );
   const podiumRecessMat = trackMat(
@@ -784,8 +805,8 @@ export function createShowroomPodiumRig(): PodiumStageRig {
 
       const limeSkirtMat = trackMat(
         new THREE.MeshStandardMaterial({
-          color: '#f2d9b6',
-          emissive: new THREE.Color('#ffd6a5'),
+          color: '#b7d800',
+          emissive: new THREE.Color('#9be02e'),
           emissiveIntensity: 0.46,
           roughness: 0.26,
           metalness: 0,
@@ -855,8 +876,8 @@ export function createShowroomPodiumRig(): PodiumStageRig {
 
       const limeMidMat = trackMat(
         new THREE.MeshStandardMaterial({
-          color: '#f1dfc8',
-          emissive: new THREE.Color('#ffd6a5'),
+          color: '#b7d800',
+          emissive: new THREE.Color('#9be02e'),
           emissiveIntensity: 0.55,
           roughness: 0.26,
           metalness: 0,
@@ -883,6 +904,21 @@ export function createShowroomPodiumRig(): PodiumStageRig {
     productShadow.rotation.x = -Math.PI / 2;
     productShadow.position.y = 0.0235;
     productShadow.scale.set(1.12, 0.82, 1);
+    const tightContact = new THREE.Mesh(
+      trackGeo(new THREE.CircleGeometry(r * 0.34, 40)),
+      trackMat(new THREE.MeshBasicMaterial({
+        map: contactShadowTex,
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+      }))
+    );
+    tightContact.rotation.x = -Math.PI / 2;
+    tightContact.position.y = 0.024;
+    tightContact.userData.ignoreHover = true;
+    podiumGroup.add(tightContact);
     productShadow.userData.ignoreHover = true;
     podiumGroup.add(productShadow);
 
