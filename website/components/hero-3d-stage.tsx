@@ -258,7 +258,7 @@ export default function Hero3DStage({ onDiveStart, onPortalComplete }: Hero3DSta
       currentTilt.x += (targetTilt.x - currentTilt.x) * tiltAlpha;
       currentTilt.y += (targetTilt.y - currentTilt.y) * tiltAlpha;
 
-      const baseCamZ = camera.aspect < 1 ? 12.8 / Math.max(Math.pow(camera.aspect, 0.88), 0.38) : 10.2;
+      const baseCamZ = camera.aspect < 1 ? 17.4 / Math.max(camera.aspect, 0.28) : 10.2;
       const splitPhase = easeInOutSine(clamp01(s / 0.48));
       const warpPhase = easeInOutSine(clamp01((s - 0.22) / 0.78));
 
