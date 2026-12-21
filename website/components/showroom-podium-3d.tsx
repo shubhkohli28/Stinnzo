@@ -372,6 +372,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       { id: 'x80', url: '/models/stinnzo-x80.glb', rx: Math.PI / 2, widthRatio: 1.32 },
       { id: 'x8', url: '/models/stinnzo-x8.glb', widthRatio: 1.22 },
     ];
+    const loadedForeground = new Set<string>();
     foregroundGlbs.forEach(({ id, url, rx, widthRatio }) => {
       const assembly = rig.assemblies.find((item) => item.spec.id === id);
       const podiumIndex = rig.assemblies.findIndex((item) => item.spec.id === id);
@@ -426,6 +427,8 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
           assembly.modelGroup.clear();
           assembly.modelGroup.position.set(0, 0, 0);
           assembly.modelGroup.add(model);
+          loadedForeground.add(id);
+          if (loadedForeground.size === foregroundGlbs.length) section.dataset.modelsReady = 'true';
           renderFrame(performance.now());
         })
         .catch((error: unknown) => {
