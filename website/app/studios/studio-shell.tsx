@@ -191,7 +191,7 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
     <>
       <main className={styles.showroomPage} id="top">
         {standalone ? (
-          <section className={`${styles.showroomHero} ${active !== 'explore' ? styles.showroomHeroCompact : ''}`} aria-labelledby={pageTitleId}>
+          <section className={styles.showroomHero} aria-labelledby={pageTitleId}>
             <p className={styles.showroomKicker}>PRIVATE LABEL PROGRAMME</p>
             <h1 id={pageTitleId} className={styles.showroomTitle}>
               STINNZO Studio<span>.</span>
@@ -201,7 +201,7 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
             </p>
           </section>
         ) : (
-          <section className={styles.showroomHero} aria-labelledby={pageTitleId}>
+          <section className={`${styles.showroomHero} ${active !== 'explore' ? styles.showroomHeroCompact : ''}`} aria-labelledby={pageTitleId}>
             <p className={styles.showroomKicker}>THE SHOWROOM</p>
             <h1 id={pageTitleId} className={styles.showroomTitle}>
               The showroom<span>.</span>
