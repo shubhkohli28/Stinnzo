@@ -904,3 +904,69 @@
     min-width: 0;
   }
 }
+
+
+/* Switch between the 3D cabin and its standalone software simulator. */
+.showroomPreviewActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.showroomModeGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.showroomModeGroup button {
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.showroomModeGroup button:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.showroomModeGroup button[aria-pressed='true'] {
+  color: #0d0f11;
+  background: #a3e635;
+}
+
+.showroomModeGroup button:focus-visible {
+  outline: 2px solid #a3e635;
+  outline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  .showroomPreviewActions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .showroomModeGroup button {
+    padding-inline: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .showroomModeGroup button {
+    transition: none;
+  }
+}
