@@ -909,7 +909,7 @@ export function createShowroomPodiumRig(): PodiumStageRig {
       trackMat(new THREE.MeshBasicMaterial({
         map: contactShadowTex,
         transparent: true,
-        opacity: 0.34,
+        opacity: 0.48,
         depthWrite: false,
         polygonOffset: true,
         polygonOffsetFactor: -2,
