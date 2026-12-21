@@ -88,3 +88,23 @@ test('failed embed displays recovery and retry restores active studio', async ({
   await expect(retry).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Configure this family/ })).toBeEnabled();
 });
+
+
+test('home STINNZO World and podium composition fit common portrait phones', async ({ page }) => {
+  for (const viewport of [{width:320,height:740},{width:360,height:800},{width:390,height:844},{width:430,height:932}]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    const hero = page.locator('.heroPortalFixed');
+    await expect(hero).toBeVisible();
+    const heroBox = await hero.boundingBox();
+    expect(heroBox.width).toBeLessThanOrEqual(viewport.width + 1);
+    expect(heroBox.height).toBeLessThanOrEqual(viewport.height + 2);
+    await page.screenshot({ path: `test-results/home-world-${viewport.width}.png` });
+    await page.goto('/?home=1');
+    const podium = page.locator('#showroom-3d');
+    await expect(podium).toBeVisible();
+    const box = await podium.boundingBox();
+    expect(box.width).toBeLessThanOrEqual(viewport.width + 1);
+    await page.screenshot({ path: `test-results/home-podium-${viewport.width}.png` });
+  }
+});
