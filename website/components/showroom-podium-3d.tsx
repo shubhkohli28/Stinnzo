@@ -7,6 +7,39 @@ import { createShowroomPodiumRig, PODIUM_SPECS } from './podium-models-3d';
 import { loadCachedGlbClone } from '../lib/glb-cache';
 import styles from '../app/landing.module.css';
 
+
+// Apply localized atlas corrections to showroom-only material clones.
+// Original GLBs and cached textures remain unchanged.
+function correctedAtlas(source: THREE.Texture, id: string, surface = false): THREE.Texture | null {
+  const image = source.image as CanvasImageSource & { width: number; height: number };
+  if (!image || image.width !== 2048 || image.height !== 2048) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width; canvas.height = image.height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.drawImage(image, 0, 0);
+  const rect = id === 'x8' ? [10, 1419, 530, 279] : [443, 701, 116, 1126];
+  const [x,y,w,h] = rect;
+  const data = ctx.getImageData(x,y,w,h);
+  for (let i=0;i<data.data.length;i+=4) {
+    const r=data.data[i], g=data.data[i+1], b=data.data[i+2];
+    if (id === 'x8') {
+      if (surface) { data.data[i+1]=214; data.data[i+2]=10; }
+      else if (r > g*1.35 && r > b*1.35) {
+        data.data[i]=143; data.data[i+1]=29; data.data[i+2]=29;
+      }
+    } else if (!surface && Math.max(r,g,b)<190) {
+      for(let c=0;c<3;c++) data.data[i+c]*=0.86;
+    }
+  }
+  ctx.putImageData(data,x,y);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.copy(source);
+  texture.image=canvas;
+  texture.needsUpdate=true;
+  return texture;
+}
+
 function resolvePodiumIndex(obj: THREE.Object3D | null): number {
   let curr: THREE.Object3D | null = obj;
   while (curr) {
@@ -162,6 +195,8 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
 
     const maxAnisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
     let disposed = false;
+    const correctedTextures: THREE.Texture[] = [];
+    const correctedMaterials: THREE.Material[] = [];
     let viewportW = host.clientWidth || window.innerWidth;
     let viewportH = host.clientHeight || window.innerHeight;
 
@@ -369,39 +404,23 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
           model.traverse((child) => {
             child.userData.podiumIndex = podiumIndex;
             if (child instanceof THREE.Mesh) {
-              const mats = Array.isArray(child.material) ? child.material : [child.material];
-              for (const mat of mats) {
-                const partName = `${child.name} ${mat.name}`.toLowerCase();
-                if (id === 'x80' && /(logo|label|decal|wordmark|branding)/.test(partName)) {
-                  // Increase contrast only on explicitly named branding materials.
-                  mat.color.set('#d8dce0');
-                  mat.roughness = Math.max(mat.roughness, 0.58);
-                  mat.metalness = Math.min(mat.metalness, 0.12);
-                  mat.envMapIntensity = Math.min(mat.envMapIntensity, 0.55);
+              const original = Array.isArray(child.material) ? child.material : [child.material];
+              const mats = original.map(mat => {
+                if (!(mat instanceof THREE.MeshStandardMaterial)) return mat;
+                const local = mat.clone();
+                correctedMaterials.push(local);
+                local.emissive.setHex(0x000000);
+                local.emissiveIntensity = 0;
+                local.roughness = Math.max(local.roughness, 0.36);
+                local.envMapIntensity = 0.9;
+                if ((id === 'x8' || id === 'x80') && local.map) {
+                  const corrected = correctedAtlas(local.map,id);
+                  if (corrected) { local.map=corrected; correctedTextures.push(corrected); }
                 }
-                if (id === 'x8' && /(top.?pad|mount.?pad|adhesive.?pad|bracket.?pad)/.test(partName)) {
-                  // The X8 top mounting pad is matte automotive red, not a reflective metal.
-                  mat.color.set('#8f1d1d');
-                  mat.roughness = 0.84;
-                  mat.metalness = 0.04;
-                  mat.envMapIntensity = 0.28;
-                  mat.emissive.setHex(0x000000);
-                  mat.emissiveIntensity = 0;
-                }
-                if (mat instanceof THREE.MeshStandardMaterial) {
-                  // Keep surface pads/housings strictly non-emissive with controlled roughness.
-                  mat.emissive.setHex(0x000000);
-                  mat.emissiveIntensity = 0;
-                  mat.roughness = Math.max(mat.roughness, 0.36);
-                  mat.envMapIntensity = 0.9;
-                  if (id === 'x8' && /(top.?pad|mount.?pad|adhesive.?pad|bracket.?pad)/.test(`${child.name} ${mat.name}`.toLowerCase())) {
-                    mat.color.set('#8f1d1d');
-                    mat.roughness = 0.84;
-                    mat.metalness = 0.04;
-                    mat.envMapIntensity = 0.28;
-                  }
-                }
-              }
+                // Do not modify the shared packed surface map without a verified pad mask.
+                return local;
+              });
+              child.material = Array.isArray(child.material) ? mats : mats[0];
             }
           });
 
@@ -439,6 +458,8 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       resizeObserver.disconnect();
       dom.removeEventListener('pointermove', onPointerMove);
       dom.removeEventListener('pointerleave', onPointerLeave);
+      correctedTextures.forEach(t => t.dispose());
+      correctedMaterials.forEach(m => m.dispose());
       environment.dispose();
       rig.dispose();
       renderer.dispose();
