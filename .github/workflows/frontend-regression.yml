@@ -1,0 +1,53 @@
+name: Frontend regression
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: website
+    env:
+      SHOWROOM_PASSWORD: ci-only-test-passphrase
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Install isolated browser test tools
+        run: |
+          npm install --prefix ../.ci-tools --no-save --package-lock=false @playwright/test@1.56.1 @lhci/cli@0.15.1
+          ../.ci-tools/node_modules/.bin/playwright install --with-deps chromium
+      - name: Run regression suite
+        run: |
+          cp -r ../tests/browser ../.ci-tools/browser
+          cd ../.ci-tools
+          ./node_modules/.bin/playwright test --config browser/playwright.config.cjs
+      - name: Lighthouse report
+        if: always()
+        run: |
+          npm run start -- --port 3100 > /tmp/stinnzo-lighthouse.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://localhost:3100/enquiry >/dev/null && break; sleep 1; done
+          CHROME_PATH=$(find ~/.cache/ms-playwright -path '*/chrome-linux64/chrome' -type f | head -1)
+          export CHROME_PATH
+          ../.ci-tools/node_modules/.bin/lhci collect --url=http://localhost:3100/enquiry --numberOfRuns=1 --settings.chromeFlags="--no-sandbox"
+          ../.ci-tools/node_modules/.bin/lhci upload --target=filesystem --outputDir=../.ci-tools/lighthouse
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontend-regression-reports
+          path: |
+            .ci-tools/playwright-report
+            .ci-tools/test-results
+            .ci-tools/lighthouse
+            website/.lighthouseci
