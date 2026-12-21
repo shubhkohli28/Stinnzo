@@ -669,3 +669,238 @@
     transform: none;
   }
 }
+
+
+/* Workspace refinement: prioritize the interactive product over page chrome. */
+.showroomHero {
+  padding-top: 26px;
+  padding-bottom: 24px;
+}
+
+.showroomTitle {
+  margin-top: 14px;
+  font-size: clamp(42px, 4.8vw, 72px);
+}
+
+.showroomLead {
+  margin-top: 12px;
+  max-width: 560px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.showroomStudios {
+  margin-top: 18px;
+  gap: 8px;
+}
+
+.showroomStudioBtn {
+  min-height: 58px;
+  padding: 10px 38px 10px 13px;
+}
+
+.showroomStudioTitle {
+  font-size: 13px;
+}
+
+.showroomFilters {
+  margin-top: 14px;
+}
+
+.showroomFilterLabel {
+  margin-bottom: 7px;
+}
+
+.showroomFilterCounter {
+  margin-top: 7px;
+}
+
+.showroomHeroCompact {
+  padding-top: 18px;
+  padding-bottom: 12px;
+}
+
+.showroomHeroCompact .showroomTitle {
+  margin-top: 8px;
+  font-size: clamp(34px, 3.5vw, 52px);
+}
+
+.showroomHeroCompact .showroomLead {
+  margin-top: 8px;
+  max-width: 520px;
+  font-size: 13px;
+}
+
+.showroomShowcase {
+  margin-bottom: 52px;
+}
+
+.showroomShowcaseCard {
+  padding: 20px;
+}
+
+.showroomShowcaseGrid {
+  grid-template-columns: minmax(0, 1.8fr) minmax(260px, 0.82fr);
+  gap: 22px;
+}
+
+.showroomPreviewFrame {
+  height: clamp(560px, calc(100vh - 270px), 860px);
+  min-height: 540px;
+}
+
+.showroomPreviewFrame.buildFrame {
+  height: clamp(660px, calc(100vh - 220px), 900px);
+  min-height: 620px;
+}
+
+.showroomPreviewFrame.boxFrame {
+  height: clamp(620px, calc(100vh - 260px), 900px);
+  min-height: 580px;
+}
+
+.showroomPreviewFrame.compareFrame {
+  height: clamp(600px, calc(100vh - 260px), 820px);
+  min-height: 560px;
+}
+
+.showroomPreviewHeader {
+  margin-bottom: 10px;
+}
+
+.showroomPreviewMeta {
+  margin-top: 10px;
+}
+
+.showroomViewerControls {
+  margin-top: 10px;
+}
+
+.showroomSpecs {
+  padding: 8px 4px 8px 0;
+}
+
+.showroomSpecSubtitle {
+  margin-bottom: 12px;
+}
+
+.showroomSpecRow {
+  padding: 10px 0;
+  font-size: 12px;
+}
+
+.showroomSpecValue {
+  min-width: 110px;
+}
+
+@media (max-width: 1023px) {
+  .showroomHero {
+    padding: 24px 5vw 18px;
+  }
+
+  .showroomHeroCompact {
+    padding-top: 16px;
+    padding-bottom: 10px;
+  }
+
+  .showroomShowcaseGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+  }
+
+  .showroomPreviewFrame {
+    height: min(68vh, 680px);
+    min-height: 440px;
+  }
+
+  .showroomPreviewFrame.buildFrame {
+    height: min(78vh, 780px);
+    min-height: 560px;
+  }
+
+  .showroomPreviewFrame.boxFrame,
+  .showroomPreviewFrame.compareFrame {
+    height: min(72vh, 720px);
+    min-height: 520px;
+  }
+
+  .showroomSpecs {
+    padding: 4px 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .showroomHero {
+    padding: 22px 5vw 14px;
+  }
+
+  .showroomHeroCompact {
+    padding-top: 14px;
+    padding-bottom: 8px;
+  }
+
+  .showroomTitle {
+    font-size: clamp(34px, 9vw, 48px);
+  }
+
+  .showroomHeroCompact .showroomTitle {
+    font-size: clamp(30px, 8vw, 40px);
+  }
+
+  .showroomLead,
+  .showroomHeroCompact .showroomLead {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .showroomStudios {
+    margin-top: 14px;
+    gap: 7px;
+  }
+
+  .showroomStudioBtn {
+    min-height: 54px;
+    padding: 9px 30px 9px 11px;
+  }
+
+  .showroomStudioTitle {
+    font-size: 12px;
+  }
+
+  .showroomStudioCategory {
+    font-size: 9px;
+  }
+
+  .showroomShowcase {
+    padding: 0 4vw;
+    margin-bottom: 40px;
+  }
+
+  .showroomShowcaseCard {
+    padding: 14px;
+  }
+
+  .showroomPreviewFrame {
+    height: 58vh;
+    min-height: 380px;
+  }
+
+  .showroomPreviewFrame.buildFrame {
+    height: 68vh;
+    min-height: 480px;
+  }
+
+  .showroomPreviewFrame.boxFrame,
+  .showroomPreviewFrame.compareFrame {
+    height: 62vh;
+    min-height: 440px;
+  }
+
+  .showroomSpecRow {
+    gap: 12px;
+  }
+
+  .showroomSpecValue {
+    min-width: 0;
+  }
+}
