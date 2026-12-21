@@ -298,7 +298,7 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
                       )}
                     </div>
                   )}
-                  <div className={`${styles.showroomPreviewFrame} ${isBox ? styles.boxFrame : ''} ${isBuild ? styles.buildFrame : ''} ${isCompare ? styles.compareFrame : ''}`} style={embedHeight ? { height: `${embedHeight}px`, minHeight: `${embedHeight}px` } : undefined}>
+                  <div className={`${styles.showroomPreviewFrame} ${isBox ? styles.boxFrame : ''} ${isBuild ? styles.buildFrame : ''} ${isCompare ? styles.compareFrame : ''}`} style={embedHeight && !isBox ? { height: `${embedHeight}px`, minHeight: `${embedHeight}px` } : undefined}>
                     {showCabin && (
                       <div ref={cabinRef} style={{ width: '100%', height: '100%' }}>
                         <CabinStudio />
@@ -309,7 +309,7 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
                       key={iframeReload}
                       className={styles.showroomPreviewEmbed}
                       hidden={showCabin}
-                      scrolling="no"
+                      scrolling={isBox ? "auto" : "no"}
                       src={`/STINNZO-Experience.html?embed=1${initialConcept === 'x80' ? '&concept=x80' : ''}#${iframeRoute}`}
                       onLoad={() => {
                         const child = frameRef.current?.contentWindow;
