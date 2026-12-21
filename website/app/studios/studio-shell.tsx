@@ -338,17 +338,29 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
                       allowFullScreen
                     />
                     {!showCabin && iframeStatus !== 'ready' && (
-                      <div className={styles.showroomEmbedState} role="status" aria-live="polite">
+                      <div className={styles.showroomEmbedState} data-state={iframeStatus} role="status" aria-live="polite">
+                        <div className={styles.showroomLoaderBrand}>
+                          <span className={styles.showroomLoaderMark}>S<span>.</span></span>
+                          <span>STINNZO <i> / </i> INTERACTIVE STUDIO</span>
+                        </div>
                         {iframeStatus === 'loading' ? (
                           <>
-                            <span className={styles.showroomEmbedSpinner} aria-hidden="true" />
-                            <strong>Preparing {selected.title}</strong>
-                            <span>Loading the interactive experience…</span>
+                            <div className={styles.showroomLoaderVisual} aria-hidden="true">
+                              <span className={styles.showroomLoaderOrbit} />
+                              <span className={styles.showroomLoaderCore}>S<span>.</span></span>
+                            </div>
+                            <p className={styles.showroomLoaderEyebrow}>NOW PREPARING</p>
+                            <strong>{selected.title}</strong>
+                            <span className={styles.showroomLoaderDescription}>Building your interactive showroom experience.</span>
+                            <span className={styles.showroomLoaderTrack} aria-hidden="true"><i /></span>
+                            <span className={styles.showroomLoaderFoot}>PLEASE WAIT <i>·</i> THIS MAY TAKE A MOMENT</span>
                           </>
                         ) : (
                           <>
-                            <strong>This experience couldn't load.</strong>
-                            <span>Check your connection and try again.</span>
+                            <span className={styles.showroomLoaderErrorMark} aria-hidden="true">!</span>
+                            <p className={styles.showroomLoaderEyebrow}>CONNECTION INTERRUPTED</p>
+                            <strong>We couldn't open this experience.</strong>
+                            <span className={styles.showroomLoaderDescription}>Check your connection, then try loading the studio again.</span>
                             <button
                               type="button"
                               onClick={() => {
@@ -356,7 +368,7 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
                                 setIframeReload(count => count + 1);
                               }}
                             >
-                              Try again
+                              Retry experience <span aria-hidden="true">↗</span>
                             </button>
                           </>
                         )}
