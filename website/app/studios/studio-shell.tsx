@@ -66,6 +66,7 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
   const [preview, setPreview] = useState<HardwarePreview | null>(null);
   const [iframeRoute, setIframeRoute] = useState<StudioId>(first);
   const [iframeReload, setIframeReload] = useState(0);
+  const [iframeStatus, setIframeStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [embedHeight, setEmbedHeight] = useState<number | null>(null);
   const iframeRouteRef = useRef<StudioId>(first);
   const viewerZoomRef = useRef(1);
@@ -124,6 +125,13 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
+  // An iframe load event alone does not prove that its application rendered.
+  useEffect(() => {
+    if (iframeStatus !== 'loading') return;
+    const timeout = window.setTimeout(() => setIframeStatus('error'), 20000);
+    return () => window.clearTimeout(timeout);
+  }, [iframeStatus, iframeReload]);
+
   function selectFamily(family: string) {
     setFilter(family);
     frameRef.current?.contentWindow?.postMessage(
@@ -159,6 +167,7 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
     setEmbedHeight(null);
     setFilter('all');
     if (iframeRouteRef.current !== id) {
+      setIframeStatus('loading');
       iframeRouteRef.current = id;
       setIframeRoute(id);
       setIframeReload((count) => count + 1);
@@ -324,15 +333,66 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
                       onLoad={() => {
                         const child = frameRef.current?.contentWindow;
                         if (!child) return;
+                        try {
+                          const root = child.document.querySelector('#main');
+                          if (!root?.firstElementChild) {
+                            setIframeStatus('error');
+                            return;
+                          }
+                        } catch {
+                          setIframeStatus('error');
+                          return;
+                        }
                         const hash = child.location.hash.slice(1);
                         if (hash && hash !== iframeRouteRef.current) iframeRouteRef.current = hash as StudioId;
                         if (child.location.hash.slice(1) !== activeRef.current) child.location.hash = activeRef.current;
                         if (isHardware) selectFamily(filter);
+                        setIframeStatus('ready');
                       }}
+                      onError={() => setIframeStatus('error')}
                       title={`STINNZO ${selected.title} interactive experience`}
                       allow="fullscreen"
                       allowFullScreen
                     />
+                    {!showCabin && iframeStatus !== 'ready' && (
+                      <div className={styles.showroomEmbedState} data-state={iframeStatus} role="status" aria-live="polite">
+                        <div className={styles.showroomLoaderBrand}>
+                          <span className={styles.showroomLoaderMark}>S<span>.</span></span>
+                          <span>STINNZO <i> / </i> INTERACTIVE STUDIO</span>
+                        </div>
+                        {iframeStatus === 'loading' ? (
+                          <>
+                            <div className={styles.showroomLoaderVisual} aria-hidden="true">
+                              <span className={styles.showroomLoaderOrbit} />
+                              <span className={styles.showroomLoaderCore}>S<span>.</span></span>
+                            </div>
+                            <p className={styles.showroomLoaderEyebrow}>NOW PREPARING</p>
+                            <strong>{selected.title}</strong>
+                            <span className={styles.showroomLoaderDescription}>Building your interactive showroom experience.</span>
+                            <span className={styles.showroomLoaderTrack} aria-hidden="true"><i /></span>
+                            <span className={styles.showroomLoaderFoot}>PLEASE WAIT <i>·</i> THIS MAY TAKE A MOMENT</span>
+                          </>
+                        ) : (
+                          <>
+                            <span className={styles.showroomLoaderErrorMark} aria-hidden="true">!</span>
+                            <p className={styles.showroomLoaderEyebrow}>CONNECTION INTERRUPTED</p>
+                            <strong>We couldn't open this experience.</strong>
+                            <span className={styles.showroomLoaderDescription}>Check your connection, then try loading the studio again.</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIframeStatus('loading');
+                                setIframeRoute(activeRef.current);
+                                iframeRouteRef.current = activeRef.current;
+                                setIframeReload(count => count + 1);
+                              }}
+                            >
+                              Retry experience <span aria-hidden="true">↗</span>
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
                   </div>
                   {!showCabin && active !== 'compare' && active !== 'box' && (
                     <div className={styles.showroomViewerControls}>

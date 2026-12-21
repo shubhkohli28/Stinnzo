@@ -159,10 +159,13 @@ function EnquiryEmblem3D({ activeIndex }: EnquiryEmblem3DProps) {
 
     const start = performance.now();
     let rafId = 0;
+    let inView = true;
+    let pausedAt: number | null = null;
+    let pausedDuration = 0;
 
     const animate = (now: number) => {
       rafId = requestAnimationFrame(animate);
-      const t = (now - start) * 0.001;
+      const t = (now - start - pausedDuration) * 0.001;
 
       // Continuous gentle ambient 3D float/wobble (always alive)
       const floatX = Math.sin(t * 0.7) * 0.22;   // ~±12°
@@ -181,13 +184,33 @@ function EnquiryEmblem3D({ activeIndex }: EnquiryEmblem3DProps) {
       renderer.render(scene, camera);
     };
 
-    rafId = requestAnimationFrame(animate);
+    // Pause only while the emblem is not visible; preserve animation phase.
+    const syncAnimation = () => {
+      if (!inView || document.hidden) {
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = 0;
+        if (pausedAt === null) pausedAt = performance.now();
+      } else if (!rafId) {
+        if (pausedAt !== null) pausedDuration += performance.now() - pausedAt;
+        pausedAt = null;
+        rafId = requestAnimationFrame(animate);
+      }
+    };
+    const visibilityObserver = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      syncAnimation();
+    });
+    visibilityObserver.observe(host);
+    document.addEventListener('visibilitychange', syncAnimation);
+    syncAnimation();
 
     const dom = renderer.domElement;
 
     return () => {
       cancelAnimationFrame(rafId);
       observer.disconnect();
+      visibilityObserver.disconnect();
+      document.removeEventListener('visibilitychange', syncAnimation);
       dom.removeEventListener('pointermove', onPointerMove);
       dom.removeEventListener('pointerleave', onPointerLeave);
       outerGeo.dispose();

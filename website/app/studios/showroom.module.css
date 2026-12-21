@@ -970,3 +970,331 @@
     transition: none;
   }
 }
+
+
+/* Loading and recovery state for embedded showroom experiences. */
+.showroomPreviewFrame {
+  isolation: isolate;
+}
+
+.showroomEmbedState {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  background: rgba(13, 15, 17, 0.96);
+  color: #f3f4f6;
+  text-align: center;
+}
+
+.showroomEmbedState strong {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.showroomEmbedState > span:not(.showroomEmbedSpinner) {
+  color: #9ca3af;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.showroomEmbedSpinner {
+  width: 28px;
+  height: 28px;
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  border-top-color: #a3e635;
+  border-radius: 50%;
+  animation: showroomEmbedSpin 0.8s linear infinite;
+}
+
+.showroomEmbedState button {
+  min-height: 40px;
+  margin-top: 4px;
+  padding: 9px 18px;
+  border: 1px solid #a3e635;
+  border-radius: 9999px;
+  background: #a3e635;
+  color: #0d0f11;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.showroomEmbedState button:hover {
+  background: #b4f54f;
+}
+
+.showroomEmbedState button:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+@keyframes showroomEmbedSpin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .showroomEmbedSpinner { animation: none; }
+}
+
+
+/* Editorial loading screen for the interactive showroom. */
+.showroomEmbedState {
+  overflow: hidden;
+  gap: 0;
+  padding: clamp(24px, 4vw, 56px);
+  border: 1px solid rgba(255,255,255,0.10);
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(163,230,53,0.105), transparent 37%),
+    linear-gradient(145deg, rgba(23,27,29,0.99), rgba(8,10,12,0.99) 68%);
+}
+
+.showroomEmbedState::before,
+.showroomEmbedState::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  border: 1px solid rgba(255,255,255,0.055);
+  border-radius: 50%;
+  width: min(72vw, 760px);
+  aspect-ratio: 1;
+}
+
+.showroomEmbedState::before { width: min(55vw, 560px); }
+.showroomEmbedState::after { width: min(78vw, 800px); }
+
+.showroomLoaderBrand {
+  position: absolute;
+  top: clamp(18px, 3vw, 34px);
+  left: clamp(18px, 3vw, 38px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: rgba(243,244,246,0.72);
+  font: 600 9px/1.2 'Courier New', monospace;
+  letter-spacing: .19em;
+}
+
+.showroomLoaderMark {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(163,230,53,0.55);
+  border-radius: 50%;
+  color: #f3f4f6;
+  font: italic 700 15px/1 Georgia,serif;
+  letter-spacing: -.08em;
+}
+
+.showroomLoaderMark span,
+.showroomLoaderCore span { color: #a3e635; }
+
+.showroomLoaderBrand i,
+.showroomLoaderFoot i { color: #a3e635; font-style: normal; }
+
+.showroomLoaderVisual {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 104px;
+  margin-bottom: 30px;
+  border: 1px solid rgba(163,230,53,0.18);
+  border-radius: 50%;
+  box-shadow: 0 0 55px rgba(163,230,53,0.08), inset 0 0 30px rgba(163,230,53,0.045);
+}
+
+.showroomLoaderOrbit {
+  position: absolute;
+  inset: -8px;
+  border: 1px solid transparent;
+  border-top-color: rgba(163,230,53,0.9);
+  border-right-color: rgba(163,230,53,0.22);
+  border-radius: 50%;
+  animation: showroomEmbedSpin 2.8s linear infinite;
+}
+
+.showroomLoaderCore {
+  color: #f3f4f6;
+  font: italic 600 44px/1 Georgia,serif;
+  letter-spacing: -.12em;
+  text-shadow: 0 0 24px rgba(163,230,53,0.24);
+}
+
+.showroomLoaderEyebrow {
+  margin: 0 0 10px;
+  color: #a3e635;
+  font: 600 9px/1.3 'Courier New', monospace;
+  letter-spacing: .22em;
+}
+
+.showroomEmbedState strong {
+  font-size: clamp(20px, 2.5vw, 29px);
+  font-weight: 500;
+  letter-spacing: -.045em;
+}
+
+.showroomEmbedState .showroomLoaderDescription {
+  max-width: 330px;
+  margin-top: 10px;
+  color: #9ca3af;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.showroomLoaderTrack {
+  position: relative;
+  display: block;
+  width: min(230px, 65%);
+  height: 2px;
+  margin-top: 28px;
+  overflow: hidden;
+  background: rgba(255,255,255,0.10);
+}
+
+.showroomLoaderTrack i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 38%;
+  background: #a3e635;
+  box-shadow: 0 0 12px rgba(163,230,53,0.55);
+  animation: showroomLoaderProgress 1.6s ease-in-out infinite;
+}
+
+.showroomLoaderFoot {
+  margin-top: 14px;
+  color: #687078;
+  font: 600 8px/1.4 'Courier New', monospace;
+  letter-spacing: .15em;
+}
+
+.showroomLoaderErrorMark {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin-bottom: 22px;
+  border: 1px solid rgba(248,113,113,0.55);
+  border-radius: 50%;
+  color: #fca5a5;
+  font: 500 22px/1 Arial,sans-serif;
+}
+
+.showroomEmbedState[data-state='error'] .showroomLoaderEyebrow {
+  color: #fca5a5;
+}
+
+.showroomEmbedState button {
+  margin-top: 24px;
+  padding: 11px 20px;
+  border-radius: 9999px;
+  background: #a3e635;
+  color: #0d0f11;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .02em;
+}
+
+.showroomEmbedState button span {
+  margin-left: 10px;
+}
+
+@keyframes showroomLoaderProgress {
+  0% { transform: translateX(-110%); }
+  55% { transform: translateX(165%); }
+  100% { transform: translateX(310%); }
+}
+
+@media (max-width: 640px) {
+  .showroomLoaderBrand { top: 16px; left: 16px; font-size: 8px; }
+  .showroomLoaderVisual { width: 82px; height: 82px; margin-bottom: 24px; }
+  .showroomLoaderCore { font-size: 36px; }
+  .showroomEmbedState { padding: 22px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .showroomLoaderOrbit,
+  .showroomLoaderTrack i { animation: none; }
+  .showroomLoaderTrack i { width: 100%; opacity: .65; }
+}
+
+
+/* Keep showroom controls readable and reachable on narrow screens. */
+.showroomStudioCopy { min-width: 0; }
+.showroomStudioTitle { overflow-wrap: anywhere; }
+.showroomSpecLabel, .showroomSpecValue { overflow-wrap: anywhere; }
+.showroomStudioBtn:focus-visible,
+.showroomFilterPill:focus-visible,
+.showroomViewGroup button:focus-visible,
+.showroomZoomGroup button:focus-visible,
+.showroomSpecBtn:focus-visible {
+  outline: 2px solid #a3e635;
+  outline-offset: 2px;
+}
+.showroomFilterRow { padding: 4px 3px 6px; }
+@media (max-width: 640px) {
+  .showroomPreviewHeader { flex-wrap: wrap; gap: 10px; }
+  .showroomPreviewActions { justify-content: flex-start; }
+  .showroomPreviewActions .showroomSpecBtn { width: auto; }
+  .showroomStudioCategory { white-space: normal; overflow: visible; }
+  .showroomViewGroup { flex-wrap: wrap; }
+  .showroomViewGroup button { flex: 1 1 auto; min-height: 44px; }
+  .showroomZoomGroup button, .showroomModeGroup button { min-height: 44px; }
+  .showroomSpecRow > span { flex: 1 1 0; min-width: 0; }
+  .showroomPreviewMeta { flex-wrap: wrap; }
+}
+
+
+/* Consistent feedback for showroom controls; no layout or viewer changes. */
+.showroomStudioBtn:active,
+.showroomFilterPill:active,
+.showroomViewGroup button:active,
+.showroomZoomGroup button:active,
+.showroomModeGroup button:active {
+  box-shadow: inset 0 0 0 1px rgba(163,230,53,.55);
+}
+.showroomSpecBtn:disabled {
+  opacity: .48;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+.showroomSpecBtnConfigure:disabled:hover {
+  background: #a3e635;
+  box-shadow: none;
+  transform: none;
+}
+.showroomSpecBtnFrosted {
+  cursor: pointer;
+  transition: background-color .18s ease, border-color .18s ease;
+}
+.showroomSpecBtnFrosted:focus-visible {
+  outline: 2px solid #a3e635;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .showroomSpecBtnFrosted,
+  .showroomViewGroup button,
+  .showroomZoomGroup button { transition: none; }
+  .showroomSpecBtnConfigure:hover { transform: none; }
+}
+
+
+/* Final mobile spacing pass: retain all interactive viewport dimensions. */
+@media (max-width: 640px) {
+  .showroomHeroCompact { padding-top: 12px; padding-bottom: 6px; }
+  .showroomShowcase { margin-bottom: 28px; }
+  .showroomShowcaseCard { padding: 12px; }
+  .showroomShowcaseGrid { gap: 16px; }
+  .showroomPreviewHeader { margin-bottom: 8px; }
+  .showroomPreviewMeta { margin-top: 8px; }
+}
