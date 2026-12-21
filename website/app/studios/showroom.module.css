@@ -970,3 +970,38 @@
     transition: none;
   }
 }
+
+
+/* Consistent feedback for showroom controls; no layout or viewer changes. */
+.showroomStudioBtn:active,
+.showroomFilterPill:active,
+.showroomViewGroup button:active,
+.showroomZoomGroup button:active,
+.showroomModeGroup button:active {
+  box-shadow: inset 0 0 0 1px rgba(163,230,53,.55);
+}
+.showroomSpecBtn:disabled {
+  opacity: .48;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+.showroomSpecBtnConfigure:disabled:hover {
+  background: #a3e635;
+  box-shadow: none;
+  transform: none;
+}
+.showroomSpecBtnFrosted {
+  cursor: pointer;
+  transition: background-color .18s ease, border-color .18s ease;
+}
+.showroomSpecBtnFrosted:focus-visible {
+  outline: 2px solid #a3e635;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .showroomSpecBtnFrosted,
+  .showroomViewGroup button,
+  .showroomZoomGroup button { transition: none; }
+  .showroomSpecBtnConfigure:hover { transform: none; }
+}
