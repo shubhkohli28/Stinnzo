@@ -133,18 +133,18 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
     addTierSpot(5.5, 5.1, -1.9, 5.35, 1.05, -4.25, 98, 0.3);
 
     // Soft rear slat cove uplights pulled away from individual slats so lower walls fade smoothly
-    const wingLimeL = new THREE.PointLight('#ffd0a0', 8, 12, 2);
-    wingLimeL.position.set(-6.4, -0.35, -3.45);
-    const wingLimeR = new THREE.PointLight('#ffd0a0', 8, 12, 2);
-    wingLimeR.position.set(6.4, -0.35, -3.45);
+    const wingLimeL = new THREE.PointLight('#ffd0a0', 2.4, 12, 2);
+    wingLimeL.position.set(-7.6, -0.25, -4.8);
+    const wingLimeR = new THREE.PointLight('#ffd0a0', 2.4, 12, 2);
+    wingLimeR.position.set(7.6, -0.25, -4.8);
     scene.add(wingLimeL, wingLimeR);
 
     // Match the visible ceiling fixtures with warm, feathered architectural light pools.
     for (const x of [-3.9, 0, 3.9]) {
       const z = x === 0 ? -6.9 : -5.45;
-      const light = new THREE.SpotLight('#ffe0bd', 42, 12, 0.52, 0.95, 2);
+      const light = new THREE.SpotLight('#ffe0bd', 65, 12, 0.56, 0.9, 2);
       light.position.set(x, 4.38, z);
-      light.target.position.set(x * 1.25, -0.5, -7.5);
+      light.target.position.set(x * 1.12, 0.5, -7.6);
       scene.add(light, light.target);
     }
     const rig = createShowroomPodiumRig();
