@@ -172,6 +172,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       viewportH = height;
       renderer.setSize(width, height, false);
       camera.aspect = width / Math.max(height, 1);
+      camera.fov = camera.aspect < 0.72 ? 50 : 44;
       camera.updateProjectionMatrix();
     };
     resize();
@@ -232,10 +233,10 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
 
       // Wide elevated hero framing of the full amphitheater arc + centered STINNZO wall logo
       const responsivePullback =
-        camera.aspect < 1.55 ? 10.65 * Math.pow(1.55 / Math.max(camera.aspect, 0.62), 0.56) : 10.65;
+        camera.aspect < 1.55 ? 11.4 * Math.pow(1.55 / Math.max(camera.aspect, 0.42), 0.62) : 10.65;
 
       camera.position.x = currentParallax.x * 0.68;
-      camera.position.y = 1.54 + currentParallax.y * 0.34;
+      camera.position.y = (camera.aspect < 0.72 ? 1.28 : 1.54) + currentParallax.y * 0.24;
       camera.position.z = responsivePullback;
       camera.lookAt(0, 0.16, -1.6);
       camera.updateMatrixWorld();
