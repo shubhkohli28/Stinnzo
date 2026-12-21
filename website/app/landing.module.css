@@ -2156,10 +2156,9 @@
     line-height: 0.95;
   }
   .podiumSection {
-    height: 88svh;
-    height: 88dvh;
-    min-height: 600px;
-    max-height: 820px;
+    height: clamp(360px, 120vw, 540px);
+    min-height: 0;
+    max-height: none;
   }
   .podiumSection::after {
     height: 24px;
@@ -2168,9 +2167,8 @@
 
 @media (max-width: 390px) {
   .podiumSection {
-    height: 84svh;
-    height: 84dvh;
-    min-height: 570px;
+    height: clamp(350px, 120vw, 480px);
+    min-height: 0;
   }
 }
 
