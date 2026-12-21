@@ -152,8 +152,8 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
   }
 
   function selectStudio(id: StudioId) {
-    if (id === 'sim') setAndroidMode('cabin');
     if (id === active) return;
+    if (id === 'sim') setAndroidMode('cabin');
     setActive(id);
     setPreview(null);
     setEmbedHeight(null);
@@ -291,17 +291,29 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
                         </p>
                         <h2 className={styles.showroomPreviewTitle}>{panel.name}</h2>
                       </div>
-                      {!isBox && (
-                        <button type="button" onClick={enterFullscreen} className={styles.showroomSpecBtnFrosted}>
-                          Expand ↗
-                        </button>
-                      )}
+                      <div className={styles.showroomPreviewActions}>
+                        {active === 'sim' && (
+                          <div className={styles.showroomModeGroup} role="group" aria-label="Choose Android experience">
+                            <button type="button" aria-pressed={androidMode === 'cabin'} onClick={() => setAndroidMode('cabin')}>
+                              3D Cabin
+                            </button>
+                            <button type="button" aria-pressed={androidMode === 'software'} onClick={() => setAndroidMode('software')}>
+                              Software
+                            </button>
+                          </div>
+                        )}
+                        {!isBox && (
+                          <button type="button" onClick={enterFullscreen} className={styles.showroomSpecBtnFrosted}>
+                            Expand ↗
+                          </button>
+                        )}
+                      </div>
                     </div>
                   )}
                   <div className={`${styles.showroomPreviewFrame} ${isBox ? styles.boxFrame : ''} ${isBuild ? styles.buildFrame : ''} ${isCompare ? styles.compareFrame : ''}`} style={embedHeight && !isBox ? { height: `${embedHeight}px`, minHeight: `${embedHeight}px` } : undefined}>
                     {showCabin && (
                       <div ref={cabinRef} style={{ width: '100%', height: '100%' }}>
-                        <CabinStudio />
+                        <CabinStudio onFallback={() => setAndroidMode('software')} />
                       </div>
                     )}
                     <iframe
