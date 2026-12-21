@@ -1,10 +1,14 @@
 'use client';
 
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import Image from 'next/image';
-import { memo, useCallback, useState, type FormEvent } from 'react';
+import { memo, useCallback, useEffect, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import EnquiryEmblem3D from './enquiry-emblem-3d';
+const EnquiryEmblem3D = dynamic(() => import('./enquiry-emblem-3d'), {
+  ssr: false,
+  loading: () => <div aria-hidden="true" className="h-44 w-44 lg:h-48 lg:w-48" />,
+});
 import {
   ArrowUpRight,
   CheckCircle2,
@@ -488,6 +492,22 @@ export default function EnquiryStudio() {
   const [error, setError] = useState<string | null>(null);
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
 
+  // Defer the decorative Three.js emblem until the browser has idle time.
+  const [showEmblem, setShowEmblem] = useState(false);
+  useEffect(() => {
+    let timeoutId: number | undefined;
+    let idleId: number | undefined;
+    if ('requestIdleCallback' in window) {
+      idleId = window.requestIdleCallback(() => setShowEmblem(true), { timeout: 1800 });
+    } else {
+      timeoutId = window.setTimeout(() => setShowEmblem(true), 900);
+    }
+    return () => {
+      if (idleId !== undefined && 'cancelIdleCallback' in window) window.cancelIdleCallback(idleId);
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+    };
+  }, []);
+
   const activeIndex = ENQUIRY_TABS.findIndex((t) => t.id === activeTab);
   const currentTab = ENQUIRY_TABS[activeIndex] ?? ENQUIRY_TABS[0];
 
@@ -579,7 +599,11 @@ export default function EnquiryStudio() {
             </div>
 
               <div className="relative w-44 h-44 lg:w-48 lg:h-48 shrink-0 cursor-pointer select-none">
-                <EnquiryEmblem3D activeIndex={activeIndex} />
+                {showEmblem ? (
+                  <EnquiryEmblem3D activeIndex={activeIndex} />
+                ) : (
+                  <div aria-hidden="true" className="h-full w-full rounded-full border border-white/10 bg-white/[0.02]" />
+                )}
               </div>
           </div>
         </section>
