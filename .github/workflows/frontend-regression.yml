@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     defaults:
       run:
@@ -39,12 +39,14 @@ jobs:
           npm run start -- --port 3100 > /tmp/stinnzo-lighthouse.log 2>&1 &
           for i in $(seq 1 60); do curl -fsS http://localhost:3100/enquiry >/dev/null && break; sleep 1; done
           CHROME_PATH=$(find ~/.cache/ms-playwright -path '*/chrome-linux64/chrome' -type f | head -1)
-          export CHROME_PATH
+          if [ -n "$CHROME_PATH" ]; then export CHROME_PATH; else unset CHROME_PATH; fi
           ../.ci-tools/node_modules/.bin/lhci collect --url=http://localhost:3100/enquiry --numberOfRuns=1 --settings.chromeFlags="--no-sandbox"
+          node -e 'const fs=require("fs"); for(const f of fs.readdirSync(".lighthouseci").filter(x=>x.startsWith("lhr-")&&x.endsWith(".json"))){const r=JSON.parse(fs.readFileSync(".lighthouseci/"+f)); console.log("Lighthouse scores:", JSON.stringify(Object.fromEntries(Object.entries(r.categories).map(([k,v])=>[k,v.score]))));}'
           ../.ci-tools/node_modules/.bin/lhci upload --target=filesystem --outputDir=../.ci-tools/lighthouse
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          include-hidden-files: true
           name: frontend-regression-reports
           path: |
             .ci-tools/playwright-report
