@@ -33,9 +33,8 @@ function correctedAtlas(source: THREE.Texture, id: string, surface = false): THR
     }
   }
   ctx.putImageData(data,x,y);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.copy(source);
-  texture.image=canvas;
+  const texture = source.clone();
+  texture.source = new THREE.Source(canvas);
   texture.needsUpdate=true;
   return texture;
 }
