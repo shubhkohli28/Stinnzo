@@ -97,7 +97,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
     scene.add(ambient, hemi, frontSculpt, backRowCoolKey);
 
     // Wide soft warm-white overhead wash across concrete floor & curved amphitheater step risers
-    const stageWash = new THREE.SpotLight('#ffe4c5', 85, 26, 0.92, 1.0, 1.35);
+    const stageWash = new THREE.SpotLight('#ffe4c5', 69, 26, 0.92, 1.0, 1.35);
     stageWash.position.set(0, 6.8, 6.6);
     stageWash.target.position.set(0, -1.5, -1.6);
     scene.add(stageWash, stageWash.target);
