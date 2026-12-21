@@ -107,7 +107,7 @@ function makeConcreteFloorTextures() {
   const bctx = bumpCanvas.getContext('2d')!;
 
   // Dark slate / polished concrete base (#1c1e21) so reflections and steps read clearly
-  actx.fillStyle = '#403b35';
+  actx.fillStyle = '#24282d';
   actx.fillRect(0, 0, size, size);
 
   rctx.fillStyle = '#737373';
@@ -129,8 +129,8 @@ function makeConcreteFloorTextures() {
     const light = rand() > 0.45;
 
     const gradA = actx.createRadialGradient(x, y, 0, x, y, r);
-    gradA.addColorStop(0, light ? 'rgba(91, 83, 74, 0.25)' : 'rgba(28, 25, 23, 0.25)');
-    gradA.addColorStop(1, 'rgba(64, 59, 53, 0)');
+    gradA.addColorStop(0, light ? 'rgba(45, 50, 57, 0.20)' : 'rgba(16, 19, 23, 0.18)');
+    gradA.addColorStop(1, 'rgba(36, 40, 45, 0)');
     actx.fillStyle = gradA;
     actx.beginPath();
     actx.arc(x, y, r, 0, Math.PI * 2);
@@ -202,11 +202,11 @@ function makeConcreteFloorTextures() {
   const roughPixels = rctx.getImageData(0, 0, size, size);
   const bumpPixels = bctx.getImageData(0, 0, size, size);
   for (let i = 0; i < pixels.data.length; i += 4) {
-    const grain = (rand() - 0.5) * 18;
+    const grain = (rand() - 0.5) * 7;
     for (let c = 0; c < 3; c++) {
       pixels.data[i + c] += grain;
-      roughPixels.data[i + c] += grain * 1.6;
-      bumpPixels.data[i + c] += grain * 1.2;
+      roughPixels.data[i + c] += grain * 0.75;
+      bumpPixels.data[i + c] += grain * 0.55;
     }
   }
   actx.putImageData(pixels, 0, 0);
@@ -300,7 +300,7 @@ export function createAmphitheaterArchitecture(): AmphitheaterArchitectureRig {
       map: albedoMap,
       roughnessMap,
       bumpMap,
-      bumpScale: 0.022,
+      bumpScale: 0.012,
       color: '#ffffff',
       roughness: 0.49,
       metalness: 0.16,
