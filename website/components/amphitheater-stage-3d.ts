@@ -137,7 +137,7 @@ function makeConcreteFloorTextures() {
     actx.fill();
 
     const gradR = rctx.createRadialGradient(x, y, 0, x, y, r);
-    const roughVal = light ? 132 : 88;
+    const roughVal = light ? 155 : 78;
     gradR.addColorStop(0, `rgba(${roughVal}, ${roughVal}, ${roughVal}, 0.28)`);
     gradR.addColorStop(1, 'rgba(115, 115, 115, 0)');
     rctx.fillStyle = gradR;
@@ -196,6 +196,22 @@ function makeConcreteFloorTextures() {
     bctx.lineTo(x2, y2);
     bctx.stroke();
   }
+
+  // Fine mineral grain baked once into existing maps, not a per-frame effect.
+  const pixels = actx.getImageData(0, 0, size, size);
+  const roughPixels = rctx.getImageData(0, 0, size, size);
+  const bumpPixels = bctx.getImageData(0, 0, size, size);
+  for (let i = 0; i < pixels.data.length; i += 4) {
+    const grain = (rand() - 0.5) * 18;
+    for (let c = 0; c < 3; c++) {
+      pixels.data[i + c] += grain;
+      roughPixels.data[i + c] += grain * 1.6;
+      bumpPixels.data[i + c] += grain * 1.2;
+    }
+  }
+  actx.putImageData(pixels, 0, 0);
+  rctx.putImageData(roughPixels, 0, 0);
+  bctx.putImageData(bumpPixels, 0, 0);
 
   const albedoMap = new THREE.CanvasTexture(albedoCanvas);
   albedoMap.colorSpace = THREE.SRGBColorSpace;
@@ -284,7 +300,7 @@ export function createAmphitheaterArchitecture(): AmphitheaterArchitectureRig {
       map: albedoMap,
       roughnessMap,
       bumpMap,
-      bumpScale: 0.012,
+      bumpScale: 0.022,
       color: '#ffffff',
       roughness: 0.49,
       metalness: 0.16,
