@@ -125,6 +125,13 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
+  // An iframe load event alone does not prove that its application rendered.
+  useEffect(() => {
+    if (iframeStatus !== 'loading') return;
+    const timeout = window.setTimeout(() => setIframeStatus('error'), 20000);
+    return () => window.clearTimeout(timeout);
+  }, [iframeStatus, iframeReload]);
+
   function selectFamily(family: string) {
     setFilter(family);
     frameRef.current?.contentWindow?.postMessage(
@@ -158,9 +165,9 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
     setActive(id);
     setPreview(null);
     setEmbedHeight(null);
-    setIframeStatus('loading');
     setFilter('all');
     if (iframeRouteRef.current !== id) {
+      setIframeStatus('loading');
       iframeRouteRef.current = id;
       setIframeRoute(id);
       setIframeReload((count) => count + 1);
@@ -326,6 +333,16 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
                       onLoad={() => {
                         const child = frameRef.current?.contentWindow;
                         if (!child) return;
+                        try {
+                          const root = child.document.querySelector('#main');
+                          if (!root?.firstElementChild) {
+                            setIframeStatus('error');
+                            return;
+                          }
+                        } catch {
+                          setIframeStatus('error');
+                          return;
+                        }
                         const hash = child.location.hash.slice(1);
                         if (hash && hash !== iframeRouteRef.current) iframeRouteRef.current = hash as StudioId;
                         if (child.location.hash.slice(1) !== activeRef.current) child.location.hash = activeRef.current;
@@ -365,6 +382,8 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
                               type="button"
                               onClick={() => {
                                 setIframeStatus('loading');
+                                setIframeRoute(activeRef.current);
+                                iframeRouteRef.current = activeRef.current;
                                 setIframeReload(count => count + 1);
                               }}
                             >
