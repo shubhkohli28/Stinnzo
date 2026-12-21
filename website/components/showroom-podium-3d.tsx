@@ -68,7 +68,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
     renderer.setPixelRatio(pixelRatio);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.12;
     renderer.shadowMap.enabled = false;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -85,19 +85,19 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
     // Studio IBL with overhead softbox lightformers so dark metal & glass products shine clearly
     const environment = buildStudioEnvironment(renderer);
     scene.environment = environment.texture;
-    scene.environmentIntensity = 0.78;
+    scene.environmentIntensity = 0.95;
 
     // Balanced architectural showroom lighting rig + cool back-row key fill
-    const ambient = new THREE.AmbientLight('#e2e8f0', 0.28);
-    const hemi = new THREE.HemisphereLight('#64748b', '#111318', 0.42);
-    const frontSculpt = new THREE.DirectionalLight('#f8fafc', 0.56);
+    const ambient = new THREE.AmbientLight('#fff0df', 0.16);
+    const hemi = new THREE.HemisphereLight('#e6d8c8', '#24201c', 0.32);
+    const frontSculpt = new THREE.DirectionalLight('#fff6e9', 0.72);
     frontSculpt.position.set(0, 3.6, 11.0);
-    const backRowCoolKey = new THREE.DirectionalLight('#dbeafe', 0.68);
+    const backRowCoolKey = new THREE.DirectionalLight('#e9edf5', 0.36);
     backRowCoolKey.position.set(0, 4.2, 6.0);
     scene.add(ambient, hemi, frontSculpt, backRowCoolKey);
 
     // Wide soft warm-white overhead wash across concrete floor & curved amphitheater step risers
-    const stageWash = new THREE.SpotLight('#fff5e4', 44, 26, 0.92, 1.0, 1.12);
+    const stageWash = new THREE.SpotLight('#ffe4c5', 85, 26, 0.92, 1.0, 1.35);
     stageWash.position.set(0, 6.8, 6.6);
     stageWash.target.position.set(0, -1.5, -1.6);
     scene.add(stageWash, stageWash.target);
@@ -112,7 +112,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       intensity: number,
       angle = 0.32
     ) => {
-      const spot = new THREE.SpotLight('#f8fafc', intensity, 22, angle, 0.85, 1.2);
+      const spot = new THREE.SpotLight('#fff2df', intensity, 22, angle, 0.92, 1.2);
       spot.position.set(x, y, z);
       spot.target.position.set(tx, ty, tz);
       scene.add(spot, spot.target);
@@ -133,12 +133,20 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
     addTierSpot(5.5, 5.1, -1.9, 5.35, 1.05, -4.25, 98, 0.3);
 
     // Soft rear slat cove uplights pulled away from individual slats so lower walls fade smoothly
-    const wingLimeL = new THREE.PointLight('#9be02e', 0.55, 12, 2);
+    const wingLimeL = new THREE.PointLight('#ffd0a0', 8, 12, 2);
     wingLimeL.position.set(-6.4, -0.35, -3.45);
-    const wingLimeR = new THREE.PointLight('#9be02e', 0.55, 12, 2);
+    const wingLimeR = new THREE.PointLight('#ffd0a0', 8, 12, 2);
     wingLimeR.position.set(6.4, -0.35, -3.45);
     scene.add(wingLimeL, wingLimeR);
 
+    // Match the visible ceiling fixtures with warm, feathered architectural light pools.
+    for (const x of [-3.9, 0, 3.9]) {
+      const z = x === 0 ? -6.9 : -5.45;
+      const light = new THREE.SpotLight('#ffe0bd', 42, 12, 0.52, 0.95, 2);
+      light.position.set(x, 4.38, z);
+      light.target.position.set(x * 1.25, -0.5, -7.5);
+      scene.add(light, light.target);
+    }
     const rig = createShowroomPodiumRig();
     scene.add(rig.root);
 
@@ -357,7 +365,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
                   mat.emissive.setHex(0x000000);
                   mat.emissiveIntensity = 0;
                   mat.roughness = Math.max(mat.roughness, 0.36);
-                  mat.envMapIntensity = 0.72;
+                  mat.envMapIntensity = 0.9;
                 }
               }
             }
