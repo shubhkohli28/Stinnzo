@@ -88,3 +88,45 @@ test('failed embed displays recovery and retry restores active studio', async ({
   await expect(retry).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Configure this family/ })).toBeEnabled();
 });
+
+
+test('inspect product GLB mesh and material metadata for targeted visual fixes', async ({ page }) => {
+  await page.goto('/');
+  const inspect = async (url) => page.evaluate(async (assetUrl) => {
+    const response = await fetch(assetUrl);
+    if (!response.ok) throw new Error('Unable to load ' + assetUrl);
+    const bytes = await response.arrayBuffer();
+    const view = new DataView(bytes);
+    if (view.getUint32(0, true) !== 0x46546c67) throw new Error('Invalid GLB: ' + assetUrl);
+    const length = view.getUint32(12, true);
+    const json = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, 20, length)).trim());
+    return {
+      meshes: (json.meshes || []).map((mesh, index) => ({
+        index, name: mesh.name,
+        primitives: (mesh.primitives || []).map(primitive => ({
+          material: primitive.material,
+          mode: primitive.mode,
+          attributes: Object.keys(primitive.attributes || {})
+        }))
+      })),
+      materials: (json.materials || []).map((material, index) => ({
+        index, name: material.name,
+        baseColorFactor: material.pbrMetallicRoughness?.baseColorFactor,
+        baseColorTexture: material.pbrMetallicRoughness?.baseColorTexture,
+        metallicFactor: material.pbrMetallicRoughness?.metallicFactor,
+        roughnessFactor: material.pbrMetallicRoughness?.roughnessFactor,
+        emissiveFactor: material.emissiveFactor,
+        emissiveTexture: material.emissiveTexture,
+        normalTexture: material.normalTexture
+      })),
+      textures: (json.textures || []).map((texture, index) => ({index, source:texture.source, sampler:texture.sampler})),
+      images: (json.images || []).map((image, index) => ({index, name:image.name, mimeType:image.mimeType}))
+    };
+  }, url);
+  const x8 = await inspect('/models/stinnzo-x8.glb');
+  const x80 = await inspect('/models/stinnzo-x80.glb');
+  console.log('X8 GLB MATERIAL AUDIT', JSON.stringify(x8));
+  console.log('X80 GLB MATERIAL AUDIT', JSON.stringify(x80));
+  expect(x8.meshes.length).toBeGreaterThan(0);
+  expect(x80.meshes.length).toBeGreaterThan(0);
+});
