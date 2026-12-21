@@ -35,8 +35,13 @@ export default function GlbDiagnosticPage() {
             if(ctx){
               const offset=url.includes('x8.glb')?0:canvas.width/2;
               const scale=canvas.width/2;
+              const material=Array.isArray(obj.material)?obj.material[0]:obj.material;
+              const image=(material as THREE.MeshStandardMaterial).map?.image as CanvasImageSource|undefined;
+              if(image){
+                try { ctx.drawImage(image,offset,0,scale,canvas.height); } catch { /* UV wireframe remains useful if image is not canvas-ready. */ }
+              }
               ctx.save();ctx.translate(offset,0);ctx.scale(1,-1);ctx.translate(0,-canvas.height);
-              ctx.strokeStyle=url.includes('x8.glb')?'#ef4444':'#22c55e';ctx.globalAlpha=.25;ctx.lineWidth=.35;
+              ctx.strokeStyle=url.includes('x8.glb')?'#ef4444':'#22c55e';ctx.globalAlpha=.52;ctx.lineWidth=.55;
               const index=obj.geometry.index;
               if(index){for(let t=0;t<index.count;t+=3){ctx.beginPath();for(let k=0;k<3;k++){const vi=index.getX(t+k),x=uv.getX(vi)*scale,y=uv.getY(vi)*canvas.height;if(k===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.closePath();ctx.stroke();}}
               ctx.restore();
