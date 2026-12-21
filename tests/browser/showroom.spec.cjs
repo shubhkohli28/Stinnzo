@@ -108,3 +108,14 @@ for (const viewport of [{width:320,height:740},{width:360,height:800},{width:390
     await page.screenshot({path:info.outputPath('showroom.png'),timeout:60000});
   });
 }
+
+
+test('desktop homepage renders all foreground GLBs for final material review', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'Desktop material review');
+  test.setTimeout(180000);
+  await page.goto('/?home=1');
+  const podium = page.locator('#showroom-3d');
+  await expect(podium.locator('canvas')).toBeVisible();
+  await expect(podium).toHaveAttribute('data-models-ready','true',{timeout:90000});
+  await page.screenshot({path:info.outputPath('desktop-material-review.png'),timeout:60000});
+});
