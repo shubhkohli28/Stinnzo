@@ -457,10 +457,10 @@ export function createShowroomPodiumRig(): PodiumStageRig {
   // Shared materials matching brushed dark gunmetal, anodized aluminum, optical glass, and LED accents
   const obsidianPodiumMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: '#23262a',
-      metalness: 0.75,
-      roughness: 0.35,
-      envMapIntensity: 1.05,
+      color: '#343638',
+      metalness: 0.48,
+      roughness: 0.43,
+      envMapIntensity: 1.15,
     })
   );
   const podiumRecessMat = trackMat(
@@ -882,6 +882,7 @@ export function createShowroomPodiumRig(): PodiumStageRig {
     );
     productShadow.rotation.x = -Math.PI / 2;
     productShadow.position.y = 0.0235;
+    productShadow.scale.set(1.12, 0.82, 1);
     productShadow.userData.ignoreHover = true;
     podiumGroup.add(productShadow);
 
