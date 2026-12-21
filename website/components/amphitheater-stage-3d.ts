@@ -107,7 +107,7 @@ function makeConcreteFloorTextures() {
   const bctx = bumpCanvas.getContext('2d')!;
 
   // Dark slate / polished concrete base (#1c1e21) so reflections and steps read clearly
-  actx.fillStyle = '#1c1e21';
+  actx.fillStyle = '#36322e';
   actx.fillRect(0, 0, size, size);
 
   rctx.fillStyle = '#737373';
@@ -129,8 +129,8 @@ function makeConcreteFloorTextures() {
     const light = rand() > 0.45;
 
     const gradA = actx.createRadialGradient(x, y, 0, x, y, r);
-    gradA.addColorStop(0, light ? 'rgba(54, 58, 66, 0.22)' : 'rgba(16, 18, 22, 0.24)');
-    gradA.addColorStop(1, 'rgba(28, 30, 33, 0)');
+    gradA.addColorStop(0, light ? 'rgba(91, 83, 74, 0.25)' : 'rgba(28, 25, 23, 0.25)');
+    gradA.addColorStop(1, 'rgba(54, 50, 46, 0)');
     actx.fillStyle = gradA;
     actx.beginPath();
     actx.arc(x, y, r, 0, Math.PI * 2);
@@ -158,7 +158,7 @@ function makeConcreteFloorTextures() {
   // Architectural concentric & radial concrete slab scoring lines around the pit center
   const cx = size * 0.5;
   const cy = size * 0.5;
-  actx.strokeStyle = 'rgba(66, 72, 82, 0.45)';
+  actx.strokeStyle = 'rgba(66, 60, 54, 0.22)';
   actx.lineWidth = 1.6;
   rctx.strokeStyle = 'rgba(170, 170, 170, 0.42)';
   rctx.lineWidth = 2;
@@ -220,8 +220,8 @@ function makeWingSlatBacklightTexture(): THREE.CanvasTexture {
   const grad = ctx.createLinearGradient(0, 0, 0, 256);
   grad.addColorStop(0.0, 'rgba(17, 18, 20, 0)');
   grad.addColorStop(0.58, 'rgba(17, 18, 20, 0)');
-  grad.addColorStop(0.85, 'rgba(155, 224, 46, 0.035)');
-  grad.addColorStop(1.0, 'rgba(155, 224, 46, 0.09)');
+  grad.addColorStop(0.85, 'rgba(255, 198, 140, 0.07)');
+  grad.addColorStop(1.0, 'rgba(255, 198, 140, 0.19)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 256, 256);
 
@@ -237,8 +237,8 @@ export function makeContactShadowTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d')!;
 
   const grad = ctx.createRadialGradient(128, 128, 10, 128, 128, 124);
-  grad.addColorStop(0.0, 'rgba(4, 5, 8, 0.72)');
-  grad.addColorStop(0.45, 'rgba(4, 5, 8, 0.42)');
+  grad.addColorStop(0.0, 'rgba(4, 5, 8, 0.86)');
+  grad.addColorStop(0.45, 'rgba(4, 5, 8, 0.55)');
   grad.addColorStop(0.78, 'rgba(4, 5, 8, 0.12)');
   grad.addColorStop(1.0, 'rgba(4, 5, 8, 0)');
   ctx.fillStyle = grad;
@@ -284,11 +284,11 @@ export function createAmphitheaterArchitecture(): AmphitheaterArchitectureRig {
       map: albedoMap,
       roughnessMap,
       bumpMap,
-      bumpScale: 0.018,
+      bumpScale: 0.012,
       color: '#ffffff',
-      roughness: 0.45,
-      metalness: 0.25,
-      envMapIntensity: 0.9,
+      roughness: 0.62,
+      metalness: 0.12,
+      envMapIntensity: 1.1,
     })
   );
   const floorGeo = trackGeo(new THREE.CircleGeometry(15.2, 84));
@@ -310,7 +310,7 @@ export function createAmphitheaterArchitecture(): AmphitheaterArchitectureRig {
 
   const centerPanelMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: '#141519',
+      color: '#292622',
       roughness: 0.72,
       metalness: 0.18,
       envMapIntensity: 0.45,
@@ -449,9 +449,9 @@ export function createAmphitheaterArchitecture(): AmphitheaterArchitectureRig {
   const slatGeo = trackGeo(new THREE.BoxGeometry(0.14, 5.8, 0.62));
   const slatMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: '#1e2022',
-      roughness: 0.45,
-      metalness: 0.6,
+      color: '#302c28',
+      roughness: 0.65,
+      metalness: 0.25,
       envMapIntensity: 0.85,
     })
   );
