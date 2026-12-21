@@ -314,7 +314,6 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
                       onLoad={() => {
                         const child = frameRef.current?.contentWindow;
                         if (!child) return;
-                        setEmbedHeight(null);
                         const hash = child.location.hash.slice(1);
                         if (hash && hash !== iframeRouteRef.current) iframeRouteRef.current = hash as StudioId;
                         if (child.location.hash.slice(1) !== activeRef.current) child.location.hash = activeRef.current;
