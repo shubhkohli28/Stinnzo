@@ -497,13 +497,13 @@ export default function EnquiryStudio() {
   useEffect(() => {
     let timeoutId: number | undefined;
     let idleId: number | undefined;
-    if ('requestIdleCallback' in window) {
+    if (typeof window.requestIdleCallback === 'function') {
       idleId = window.requestIdleCallback(() => setShowEmblem(true), { timeout: 1800 });
     } else {
       timeoutId = window.setTimeout(() => setShowEmblem(true), 900);
     }
     return () => {
-      if (idleId !== undefined && 'cancelIdleCallback' in window) window.cancelIdleCallback(idleId);
+      if (idleId !== undefined && typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(idleId);
       if (timeoutId !== undefined) window.clearTimeout(timeoutId);
     };
   }, []);
