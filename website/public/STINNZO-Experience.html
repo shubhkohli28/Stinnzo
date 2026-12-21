@@ -903,6 +903,26 @@ body.embed-mode .bx-shadow{background:radial-gradient(ellipse,rgba(0,0,0,0.65),t
   .cockpit-display .sx-switch-settings { margin-left: auto; }
   .cockpit-display .sx-dock .sx-dockkey { padding: 4px; flex-direction: column; }
 }
+
+/* Embedded comparison: preserve row context while scrolling horizontally. */
+body.embed-mode .hw-compare .hw-tablewrap { border-color: rgba(255,255,255,.18); }
+body.embed-mode .hw-compare tr > :first-child {
+  position: sticky; left: 0; z-index: 2; background: #171a1e;
+  border-right: 1px solid rgba(255,255,255,.14);
+}
+body.embed-mode .hw-compare thead tr > :first-child { background: #171a1e; }
+body.embed-mode .hw-compare tbody th { color: #cbd5e1; }
+body.embed-mode .hw-compare tbody tr:nth-child(even) { background: rgba(255,255,255,.045); }
+body.embed-mode .hw-compare td.is-muted { color: #9ca3af; }
+body.embed-mode .hw-compare .hw-compare-cta:focus-visible,
+body.embed-mode .hw-compare .hw-families button:focus-visible {
+  outline: 2px solid #B7D800; outline-offset: -2px;
+}
+@media (max-width: 640px) {
+  body.embed-mode .hw-compare th, body.embed-mode .hw-compare td { padding-inline: 12px; }
+  body.embed-mode .hw-compare .hw-families button,
+  body.embed-mode .hw-compare .hw-compare-cta { min-height: 44px; }
+}
 </style></head><body><header id="top"></header><main id="main"></main><dialog id="menu"></dialog><div id="notice" role="status"></div><script>
 // Axonometric drawings share a single projection, material palette and light direction.
 window.studioDrawing = function(kind) {
