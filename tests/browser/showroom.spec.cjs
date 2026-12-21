@@ -90,52 +90,20 @@ test('failed embed displays recovery and retry restores active studio', async ({
 });
 
 
-test('inspect product GLB mesh and material metadata for targeted visual fixes', async ({ page }) => {
-  await page.goto('/');
-  const inspect = async (url) => page.evaluate(async (assetUrl) => {
-    const response = await fetch(assetUrl);
-    if (!response.ok) throw new Error('Unable to load ' + assetUrl);
-    const bytes = await response.arrayBuffer();
-    const view = new DataView(bytes);
-    if (view.getUint32(0, true) !== 0x46546c67) throw new Error('Invalid GLB: ' + assetUrl);
-    const length = view.getUint32(12, true);
-    const json = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, 20, length)).trim());
-    return {
-      meshes: (json.meshes || []).map((mesh, index) => ({
-        index, name: mesh.name,
-        primitives: (mesh.primitives || []).map(primitive => ({
-          material: primitive.material,
-          mode: primitive.mode,
-          attributes: Object.keys(primitive.attributes || {})
-        }))
-      })),
-      materials: (json.materials || []).map((material, index) => ({
-        index, name: material.name,
-        baseColorFactor: material.pbrMetallicRoughness?.baseColorFactor,
-        baseColorTexture: material.pbrMetallicRoughness?.baseColorTexture,
-        metallicFactor: material.pbrMetallicRoughness?.metallicFactor,
-        roughnessFactor: material.pbrMetallicRoughness?.roughnessFactor,
-        emissiveFactor: material.emissiveFactor,
-        emissiveTexture: material.emissiveTexture,
-        normalTexture: material.normalTexture
-      })),
-      textures: (json.textures || []).map((texture, index) => ({index, source:texture.source, sampler:texture.sampler})),
-      images: (json.images || []).map((image, index) => ({index, name:image.name, mimeType:image.mimeType}))
-    };
-  }, url);
-  const x8 = await inspect('/models/stinnzo-x8.glb');
-  const x80 = await inspect('/models/stinnzo-x80.glb');
-  console.log('X8 GLB MATERIAL AUDIT', JSON.stringify(x8));
-  console.log('X80 GLB MATERIAL AUDIT', JSON.stringify(x80));
-  expect(x8.meshes.length).toBeGreaterThan(0);
-  expect(x80.meshes.length).toBeGreaterThan(0);
-});
 
-
-test('render decoded X8 and X80 UV layouts for texture-region identification', async ({ page }, info) => {
-  await page.goto('/glb-diagnostic');
-  await expect(page.getByRole('heading', { name: 'GLB UV diagnostic' })).toBeVisible();
-  await expect(page.locator('pre')).toContainText('polySurface11', { timeout: 60000 });
-  await expect(page.locator('pre')).toContainText('pCylinder7');
-  await page.screenshot({ path: info.outputPath('glb-uv-diagnostic.png'), fullPage: true });
-});
+for (const viewport of [{width:320,height:740},{width:360,height:800},{width:390,height:844},{width:430,height:932}]) {
+  test('portrait homepage '+viewport.width, async ({ page }, info) => {
+    test.skip(info.project.name !== 'mobile', 'Dedicated portrait coverage');
+    test.setTimeout(180000);
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    const hero = page.locator('[aria-label="Stinnzo World 3D portal"]');
+    await expect(hero.locator('canvas')).toBeVisible();
+    await page.screenshot({path:info.outputPath('world.png'),timeout:60000});
+    await page.goto('/?home=1');
+    const podium = page.locator('#showroom-3d');
+    await expect(podium.locator('canvas')).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({path:info.outputPath('showroom.png'),timeout:60000});
+  });
+}
