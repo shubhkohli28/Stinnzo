@@ -107,7 +107,7 @@ function makeConcreteFloorTextures() {
   const bctx = bumpCanvas.getContext('2d')!;
 
   // Dark slate / polished concrete base (#1c1e21) so reflections and steps read clearly
-  actx.fillStyle = '#36322e';
+  actx.fillStyle = '#403b35';
   actx.fillRect(0, 0, size, size);
 
   rctx.fillStyle = '#737373';
@@ -130,7 +130,7 @@ function makeConcreteFloorTextures() {
 
     const gradA = actx.createRadialGradient(x, y, 0, x, y, r);
     gradA.addColorStop(0, light ? 'rgba(91, 83, 74, 0.25)' : 'rgba(28, 25, 23, 0.25)');
-    gradA.addColorStop(1, 'rgba(54, 50, 46, 0)');
+    gradA.addColorStop(1, 'rgba(64, 59, 53, 0)');
     actx.fillStyle = gradA;
     actx.beginPath();
     actx.arc(x, y, r, 0, Math.PI * 2);
@@ -286,9 +286,9 @@ export function createAmphitheaterArchitecture(): AmphitheaterArchitectureRig {
       bumpMap,
       bumpScale: 0.012,
       color: '#ffffff',
-      roughness: 0.62,
-      metalness: 0.12,
-      envMapIntensity: 1.1,
+      roughness: 0.49,
+      metalness: 0.16,
+      envMapIntensity: 1.15,
     })
   );
   const floorGeo = trackGeo(new THREE.CircleGeometry(15.2, 84));
