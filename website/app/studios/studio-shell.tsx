@@ -313,7 +313,7 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
                   <div className={`${styles.showroomPreviewFrame} ${isBox ? styles.boxFrame : ''} ${isBuild ? styles.buildFrame : ''} ${isCompare ? styles.compareFrame : ''}`} style={embedHeight && !isBox ? { height: `${embedHeight}px`, minHeight: `${embedHeight}px` } : undefined}>
                     {showCabin && (
                       <div ref={cabinRef} style={{ width: '100%', height: '100%' }}>
-                        <CabinStudio onFallback={() => setAndroidMode('software')} />
+                        <CabinStudio />
                       </div>
                     )}
                     <iframe
