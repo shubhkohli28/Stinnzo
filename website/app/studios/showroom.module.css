@@ -1287,3 +1287,14 @@
   .showroomZoomGroup button { transition: none; }
   .showroomSpecBtnConfigure:hover { transform: none; }
 }
+
+
+/* Final mobile spacing pass: retain all interactive viewport dimensions. */
+@media (max-width: 640px) {
+  .showroomHeroCompact { padding-top: 12px; padding-bottom: 6px; }
+  .showroomShowcase { margin-bottom: 28px; }
+  .showroomShowcaseCard { padding: 12px; }
+  .showroomShowcaseGrid { gap: 16px; }
+  .showroomPreviewHeader { margin-bottom: 8px; }
+  .showroomPreviewMeta { margin-top: 8px; }
+}
