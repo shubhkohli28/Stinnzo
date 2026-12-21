@@ -156,6 +156,16 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
     }
   }
 
+  function configureFamily() {
+    const frame = frameRef.current;
+    if (!frame || !hardware) return;
+    frame.contentWindow?.postMessage(
+      { type: 'stinnzo-configure-family', family: hardware.family }, window.location.origin
+    );
+    frame.focus({ preventScroll: true });
+    frame.scrollIntoView({ block: 'nearest' });
+  }
+
   function enterFullscreen() {
     const experience = showCabin ? cabinRef.current : frameRef.current;
     if (document.fullscreenElement) void document.exitFullscreen();
@@ -353,10 +363,22 @@ export default function StudioShell({ initialStudio, initialConcept, standalone 
                     {isBox && (
                       <p className={styles.boxSpecNote}>Dieline PDF &amp; MOQ breakdown included</p>
                     )}
-                    <Link href="/enquiry" className={`${styles.showroomSpecBtn} ${styles.showroomSpecBtnConfigure}`}>
-                      <span>{isBox ? 'Request packaging spec' : 'Configure this family'}</span>
-                      <span aria-hidden="true">↗</span>
-                    </Link>
+                    {active === 'explore' ? (
+                      <button
+                        type="button"
+                        className={`${styles.showroomSpecBtn} ${styles.showroomSpecBtnConfigure}`}
+                        disabled={!hardware || (filter !== 'all' && filter !== hardware.family)}
+                        onClick={configureFamily}
+                      >
+                        <span>Configure this family</span>
+                        <span aria-hidden="true">↗</span>
+                      </button>
+                    ) : (
+                      <Link href="/enquiry" className={`${styles.showroomSpecBtn} ${styles.showroomSpecBtnConfigure}`}>
+                        <span>{isBox ? 'Request packaging spec' : 'Enquire about this system'}</span>
+                        <span aria-hidden="true">↗</span>
+                      </Link>
+                    )}
                   </div>
                 )}
               </div>

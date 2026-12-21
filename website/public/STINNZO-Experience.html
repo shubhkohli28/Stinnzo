@@ -1286,7 +1286,16 @@ window.studioDrawing = function(kind) {
     '<div class="hw-families">'+catalogue.map(c=>'<button data-pick="'+c.processor+'" aria-pressed="'+comparison.includes(c.processor)+'" '+(!comparison.includes(c.processor)&&picks.length===4?'disabled':'')+'>'+c.processor+'</button>').join('')+'</div>'+
     (picks.length?'<div class="hw-tablewrap"><table><thead><tr><th scope="col">'+badge+'</th>'+picks.map(c=>'<th scope="col">'+chipSvg+'<span>'+c.processor+'</span></th>').join('')+'</tr></thead><tbody>'+names.map((l,i)=>'<tr><th scope="row">'+l+'</th>'+picks.map(c=>{const v=spec(c)[i][1];const muted=v==='Not selected'||v==='Not available'||v==='Standard audio';return '<td'+(muted?' class="is-muted"':'')+'>'+v+'</td>';}).join('')+'</tr>').join('')+'</tbody><tfoot><tr><th scope="row"></th>'+picks.map(c=>'<td><button type="button" class="hw-compare-cta" data-cfg="'+c.processor+'">Configure '+c.processor+' <span aria-hidden="true">↗</span></button></td>').join('')+'</tr></tfoot></table></div>':'<div class="hw-empty"><h2>Select a model above.</h2></div>')+'</section>';
     root.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{const id=b.dataset.pick;comparison=comparison.includes(id)?comparison.filter(x=>x!==id):comparison.concat(id);compare(root);});
-    root.querySelectorAll('[data-cfg]').forEach(b=>b.onclick=()=>{const found=catalogue.find(c=>c.processor===b.dataset.cfg);if(!found)return;active=copy(found);step=0;view='front';go('build');});
+    root.querySelectorAll('[data-cfg]').forEach(b=>b.onclick=()=>configureFamily(b.dataset.cfg));
+  }
+  function configureFamily(family) {
+    const model = catalogue.find(c=>c.processor===family);
+    if (!model) return;
+    active = copy(model);
+    step = 0;
+    view = 'front';
+    notice = '';
+    go('build');
   }
   let currentRoot=null;
   window.hardwarePage=(route,root)=>{currentRoot=root;view='front';({build:builder,compare,explore}[route])(root);};
@@ -1294,6 +1303,10 @@ window.studioDrawing = function(kind) {
     if(event.origin!==location.origin||event.source!==window.parent)return;
     const data=event.data;
     if(!data||typeof data!=='object')return;
+    if (data.type === 'stinnzo-configure-family' && route === 'explore' && currentRoot) {
+      configureFamily(data.family);
+      return;
+    }
     if(data.type==='stinnzo-hardware-filter'&&currentRoot){
       if (data.family !== 'all' && !families.includes(data.family)) return;
       if (route === 'explore') {
