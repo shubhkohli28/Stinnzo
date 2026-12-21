@@ -94,6 +94,7 @@ export default function Hero3DStage({ onDiveStart, onPortalComplete }: Hero3DSta
       const height = host.clientHeight || window.innerHeight;
       renderer.setSize(width, height, false);
       camera.aspect = width / Math.max(height, 1);
+      camera.fov = camera.aspect < 0.72 ? 45 : 38;
       camera.updateProjectionMatrix();
     };
     resize();
@@ -257,7 +258,7 @@ export default function Hero3DStage({ onDiveStart, onPortalComplete }: Hero3DSta
       currentTilt.x += (targetTilt.x - currentTilt.x) * tiltAlpha;
       currentTilt.y += (targetTilt.y - currentTilt.y) * tiltAlpha;
 
-      const baseCamZ = camera.aspect < 1 ? 11.2 / Math.max(camera.aspect, 0.48) : 10.2;
+      const baseCamZ = camera.aspect < 1 ? 17.4 / Math.max(camera.aspect, 0.28) : 10.2;
       const splitPhase = easeInOutSine(clamp01(s / 0.48));
       const warpPhase = easeInOutSine(clamp01((s - 0.22) / 0.78));
 

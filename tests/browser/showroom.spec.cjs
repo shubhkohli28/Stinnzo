@@ -88,3 +88,23 @@ test('failed embed displays recovery and retry restores active studio', async ({
   await expect(retry).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Configure this family/ })).toBeEnabled();
 });
+
+
+
+for (const viewport of [{width:320,height:740},{width:360,height:800},{width:390,height:844},{width:430,height:932}]) {
+  test('portrait homepage '+viewport.width, async ({ page }, info) => {
+    test.skip(info.project.name !== 'mobile', 'Dedicated portrait coverage');
+    test.setTimeout(180000);
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    const hero = page.locator('[aria-label="Stinnzo World 3D portal"]');
+    await expect(hero.locator('canvas')).toBeVisible();
+    await page.screenshot({path:info.outputPath('world.png'),timeout:60000});
+    await page.goto('/?home=1');
+    const podium = page.locator('#showroom-3d');
+    await expect(podium.locator('canvas')).toBeVisible();
+    await expect(podium).toHaveAttribute('data-models-ready','true',{timeout:90000});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({path:info.outputPath('showroom.png'),timeout:60000});
+  });
+}
