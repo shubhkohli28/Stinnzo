@@ -2131,3 +2131,50 @@
   }
 }
 
+
+
+/* Portrait-first home experience: keep the 3D wordmark and full podium composition inside the safe viewport. */
+@media (max-width: 720px) {
+  .heroPortalTrack {
+    height: 100svh;
+    min-height: 620px;
+    height: 100dvh;
+  }
+  .heroPortalFixed {
+    height: 100svh;
+    height: 100dvh;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .heroCanvasHost {
+    inset: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+  .heroFallback {
+    flex-direction: column;
+    gap: 4px;
+    font-size: clamp(42px, 12vw, 68px);
+    line-height: 0.95;
+  }
+  .podiumSection {
+    height: 88svh;
+    height: 88dvh;
+    min-height: 600px;
+    max-height: 820px;
+  }
+  .podiumSection::after {
+    height: 24px;
+  }
+}
+
+@media (max-width: 390px) {
+  .podiumSection {
+    height: 84svh;
+    height: 84dvh;
+    min-height: 570px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heroCanvasHost,
+  .podiumCanvasHost { scroll-behavior: auto; }
+}
