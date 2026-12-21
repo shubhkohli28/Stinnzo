@@ -482,10 +482,10 @@ export function createShowroomPodiumRig(): PodiumStageRig {
   const foregroundDeckMat = trackMat(
     new THREE.MeshPhysicalMaterial({
       color: '#1b1d21',
-      metalness: 0.76,
-      roughness: 0.25,
-      clearcoat: 0.48,
-      clearcoatRoughness: 0.22,
+      metalness: 0.65,
+      roughness: 0.38,
+      clearcoat: 0.32,
+      clearcoatRoughness: 0.36,
       envMapIntensity: 1.1,
     })
   );
@@ -877,7 +877,7 @@ export function createShowroomPodiumRig(): PodiumStageRig {
 
     // Soft contact shadow directly under each product on top of the pedestal
     const productShadow = new THREE.Mesh(
-      trackGeo(new THREE.CircleGeometry(r * (spec.tier === 'fg' ? 0.61 : 0.72), 40)),
+      trackGeo(new THREE.CircleGeometry(r * (spec.tier === 'fg' ? 0.76 : 0.78), 40)),
       spec.tier === 'fg' ? foregroundContactShadowMat : contactShadowMat
     );
     productShadow.rotation.x = -Math.PI / 2;
