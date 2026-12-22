@@ -2176,3 +2176,23 @@
   .heroCanvasHost,
   .podiumCanvasHost { scroll-behavior: auto; }
 }
+
+/* Dedicated portrait showroom: one readable product at a time. */
+.mobileShowroomHeading,.mobileShowroomControls,.mobilePortalAction { display:none; }
+@media (max-width:720px) and (orientation:portrait) {
+  .podiumSection { height:auto; min-height:0; max-height:none; padding:76px 16px 24px; display:flex; flex-direction:column; gap:12px; background:#101114; }
+  .podiumSection::after { display:none; }
+  .podiumCanvasHost { position:relative; inset:auto; width:100%; height:clamp(260px,92vw,440px); overflow:hidden; border:1px solid rgba(255,255,255,.12); border-radius:18px; }
+  .podiumLabelsLayer { display:none; }
+  .mobileShowroomHeading { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:10px; letter-spacing:.09em; color:#b7d800; }
+  .mobileShowroomHeading button,.mobileShowroomArrows button { min-height:44px; min-width:44px; border:1px solid #45474b; border-radius:12px; background:#191b20; color:#f5f5f0; padding:8px 12px; font:inherit; }
+  .mobileShowroomControls { display:grid; grid-template-columns:1fr auto; align-items:center; gap:12px; }
+  .mobileShowroomControls small { color:#b7d800; font-size:10px; letter-spacing:.08em; }
+  .mobileShowroomControls h2 { margin:4px 0; font-size:clamp(19px,5.8vw,26px); line-height:1.15; }
+  .mobileShowroomControls a { grid-column:1/-1; display:flex; align-items:center; min-height:44px; color:#e6e8df; font-size:13px; }
+  .mobileShowroomArrows { display:flex; align-items:center; gap:8px; font-size:11px; }
+  .mobilePortalAction { display:flex; position:absolute; z-index:5; bottom:calc(12% + env(safe-area-inset-bottom)); left:16px; right:16px; flex-direction:column; align-items:center; gap:14px; }
+  .mobilePortalAction p { font-size:10px; letter-spacing:.12em; text-align:center; color:#b0b2b8; }
+  .mobilePortalAction button { background:#b7d800; color:#10110a; border:0; border-radius:999px; min-height:48px; padding:0 24px; font-weight:700; }
+  .brandsAmphTiltOuter { transform:none !important; opacity:1 !important; }
+}
