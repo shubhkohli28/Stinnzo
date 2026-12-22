@@ -2196,3 +2196,8 @@
   .mobilePortalAction button { background:#b7d800; color:#10110a; border:0; border-radius:999px; min-height:48px; padding:0 24px; font-weight:700; }
   .brandsAmphTiltOuter { transform:none !important; opacity:1 !important; }
 }
+
+/* Mobile-first spacing and touch controls; desktop unchanged. */
+@media (max-width: 600px) {
+.mobileShowroomControls a{justify-content:center;background:#b7d800;color:#10110a;border-radius:999px;font-weight:700}.mobileShowroomControls h2{overflow-wrap:anywhere}.mobileShowroomArrows{gap:4px}.sectionBlock{padding:40px 20px}.brandsSection{padding:40px 20px 48px}.brandsMainHeading{font-size:clamp(38px,11vw,58px)}.brandStageGrid{gap:24px}.brandTab{min-height:48px}.catalogArchLink{padding:16px}.catalogSearchInput{font-size:16px}.enquirySplit{gap:24px}.enquiryDeskRight{padding-top:24px}.footer{flex-wrap:wrap;gap:12px}
+}
