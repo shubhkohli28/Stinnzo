@@ -33,6 +33,7 @@ export default function Hero3DStage({ onDiveStart, onPortalComplete }: Hero3DSta
   const backdropRef = useRef<HTMLDivElement>(null);
   const canvasHostRef = useRef<HTMLDivElement>(null);
   const completedRef = useRef(false);
+  const enterRef = useRef<(() => void) | null>(null);
   const onDiveStartRef = useRef(onDiveStart);
   onDiveStartRef.current = onDiveStart;
   const onCompleteRef = useRef(onPortalComplete);
@@ -112,6 +113,7 @@ export default function Hero3DStage({ onDiveStart, onPortalComplete }: Hero3DSta
       onDiveStartRef.current?.();
     };
 
+    enterRef.current = triggerDive;
     const onWheel = (e: WheelEvent) => {
       if (e.deltaY > 4) {
         e.preventDefault();
@@ -362,6 +364,7 @@ export default function Hero3DStage({ onDiveStart, onPortalComplete }: Hero3DSta
     rafId = requestAnimationFrame(animate);
 
     return () => {
+      enterRef.current = null;
       cancelAnimationFrame(rafId);
       observer.disconnect();
       window.removeEventListener('wheel', onWheel);
@@ -392,6 +395,7 @@ export default function Hero3DStage({ onDiveStart, onPortalComplete }: Hero3DSta
             </div>
           )}
         </div>
+        <div className={styles.mobilePortalAction}><p>INTERACTIVE AUTOMOTIVE SHOWROOM</p><button type="button" onClick={() => { if (enterRef.current) enterRef.current(); else onCompleteRef.current(); }}>Enter showroom ↓</button></div>
       </div>
     </div>
   );
