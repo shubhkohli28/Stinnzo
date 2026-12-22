@@ -7,6 +7,51 @@ import { createShowroomPodiumRig, PODIUM_SPECS } from './podium-models-3d';
 import { loadCachedGlbClone } from '../lib/glb-cache';
 import styles from '../app/landing.module.css';
 
+
+// Apply localized atlas corrections to showroom-only material clones.
+// Original GLBs and cached textures remain unchanged.
+function correctedAtlas(source: THREE.Texture, id: string, surface = false, maskSource?: THREE.Texture): THREE.Texture | null {
+  const image = source.image as CanvasImageSource & { width: number; height: number };
+  if (!image || image.width !== 2048 || image.height !== 2048) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width; canvas.height = image.height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.drawImage(image, 0, 0);
+  const rect = id === 'x8' ? [10, 1419, 530, 279] : [443, 701, 116, 1126];
+  const [x,y,w,h] = rect;
+  const data = ctx.getImageData(x,y,w,h);
+  let mask = data.data;
+  if (surface && maskSource) {
+    const maskCanvas = document.createElement('canvas');
+    maskCanvas.width = w; maskCanvas.height = h;
+    const maskCtx = maskCanvas.getContext('2d');
+    if (!maskCtx) return null;
+    maskCtx.drawImage(maskSource.image as CanvasImageSource,x,y,w,h,0,0,w,h);
+    mask = maskCtx.getImageData(0,0,w,h).data;
+  }
+  for (let i=0;i<data.data.length;i+=4) {
+    const r=data.data[i], g=data.data[i+1], b=data.data[i+2];
+    if (id === 'x8') {
+      if (surface) {
+        if (mask[i] > mask[i+1]*1.35 && mask[i] > mask[i+2]*1.35) {
+          data.data[i+1]=214; data.data[i+2]=10;
+        }
+      }
+      else if (r > g*1.35 && r > b*1.35) {
+        data.data[i]=143; data.data[i+1]=29; data.data[i+2]=29;
+      }
+    } else if (!surface && Math.max(r,g,b)<190) {
+      for(let c=0;c<3;c++) data.data[i+c]*=0.86;
+    }
+  }
+  ctx.putImageData(data,x,y);
+  const texture = source.clone();
+  texture.source = new THREE.Source(canvas);
+  texture.needsUpdate=true;
+  return texture;
+}
+
 function resolvePodiumIndex(obj: THREE.Object3D | null): number {
   let curr: THREE.Object3D | null = obj;
   while (curr) {
@@ -68,7 +113,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
     renderer.setPixelRatio(pixelRatio);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.12;
     renderer.shadowMap.enabled = false;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -85,19 +130,19 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
     // Studio IBL with overhead softbox lightformers so dark metal & glass products shine clearly
     const environment = buildStudioEnvironment(renderer);
     scene.environment = environment.texture;
-    scene.environmentIntensity = 0.78;
+    scene.environmentIntensity = 0.95;
 
     // Balanced architectural showroom lighting rig + cool back-row key fill
-    const ambient = new THREE.AmbientLight('#e2e8f0', 0.28);
-    const hemi = new THREE.HemisphereLight('#64748b', '#111318', 0.42);
-    const frontSculpt = new THREE.DirectionalLight('#f8fafc', 0.56);
+    const ambient = new THREE.AmbientLight('#fff0df', 0.16);
+    const hemi = new THREE.HemisphereLight('#e6d8c8', '#24201c', 0.32);
+    const frontSculpt = new THREE.DirectionalLight('#fff6e9', 0.72);
     frontSculpt.position.set(0, 3.6, 11.0);
-    const backRowCoolKey = new THREE.DirectionalLight('#dbeafe', 0.68);
+    const backRowCoolKey = new THREE.DirectionalLight('#e9edf5', 0.36);
     backRowCoolKey.position.set(0, 4.2, 6.0);
     scene.add(ambient, hemi, frontSculpt, backRowCoolKey);
 
     // Wide soft warm-white overhead wash across concrete floor & curved amphitheater step risers
-    const stageWash = new THREE.SpotLight('#fff5e4', 44, 26, 0.92, 1.0, 1.12);
+    const stageWash = new THREE.SpotLight('#ffe4c5', 69, 26, 0.92, 1.0, 1.35);
     stageWash.position.set(0, 6.8, 6.6);
     stageWash.target.position.set(0, -1.5, -1.6);
     scene.add(stageWash, stageWash.target);
@@ -112,11 +157,21 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       intensity: number,
       angle = 0.32
     ) => {
-      const spot = new THREE.SpotLight('#f8fafc', intensity, 22, angle, 0.85, 1.2);
+      const spot = new THREE.SpotLight('#fff2df', intensity, 22, angle, 0.92, 1.2);
       spot.position.set(x, y, z);
       spot.target.position.set(tx, ty, tz);
       scene.add(spot, spot.target);
     };
+
+    // Narrow cool-white edge lights separate the rear products from the dark slatted wall.
+    const addRearRim = (x: number, targetX: number) => {
+      const rim = new THREE.SpotLight('#e8f1ff', 13, 10, 0.24, 0.92, 1.6);
+      rim.position.set(x, 3.15, 0.8);
+      rim.target.position.set(targetX, 0.95, -4.1);
+      scene.add(rim, rim.target);
+    };
+    addRearRim(-5.9, -5.35);
+    addRearRim(5.9, 5.35);
 
     // Uniform overhead SpotLights across the 3 foreground pedestals (no brightness mismatch)
     addTierSpot(-3.6, 5.1, 3.8, -3.55, -1.0, 1.45, 76, 0.3);
@@ -133,17 +188,27 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
     addTierSpot(5.5, 5.1, -1.9, 5.35, 1.05, -4.25, 98, 0.3);
 
     // Soft rear slat cove uplights pulled away from individual slats so lower walls fade smoothly
-    const wingLimeL = new THREE.PointLight('#9be02e', 0.55, 12, 2);
-    wingLimeL.position.set(-6.4, -0.35, -3.45);
-    const wingLimeR = new THREE.PointLight('#9be02e', 0.55, 12, 2);
-    wingLimeR.position.set(6.4, -0.35, -3.45);
+    const wingLimeL = new THREE.PointLight('#ffd0a0', 2.4, 12, 2);
+    wingLimeL.position.set(-7.6, -0.25, -4.8);
+    const wingLimeR = new THREE.PointLight('#ffd0a0', 2.4, 12, 2);
+    wingLimeR.position.set(7.6, -0.25, -4.8);
     scene.add(wingLimeL, wingLimeR);
 
+    // Match the visible ceiling fixtures with warm, feathered architectural light pools.
+    for (const x of [-3.9, 0, 3.9]) {
+      const z = x === 0 ? -6.9 : -5.45;
+      const light = new THREE.SpotLight('#ffe7cf', 40, 12, 0.68, 1.0, 2);
+      light.position.set(x, 4.38, z);
+      light.target.position.set(x * 1.12, -0.1, -7.6);
+      scene.add(light, light.target);
+    }
     const rig = createShowroomPodiumRig();
     scene.add(rig.root);
 
     const maxAnisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
     let disposed = false;
+    const correctedTextures: THREE.Texture[] = [];
+    const correctedMaterials: THREE.Material[] = [];
     let viewportW = host.clientWidth || window.innerWidth;
     let viewportH = host.clientHeight || window.innerHeight;
 
@@ -352,16 +417,32 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
           model.traverse((child) => {
             child.userData.podiumIndex = podiumIndex;
             if (child instanceof THREE.Mesh) {
-              const mats = Array.isArray(child.material) ? child.material : [child.material];
-              for (const mat of mats) {
-                if (mat instanceof THREE.MeshStandardMaterial) {
-                  // Keep surface pads/housings strictly non-emissive with controlled roughness.
-                  mat.emissive.setHex(0x000000);
-                  mat.emissiveIntensity = 0;
-                  mat.roughness = Math.max(mat.roughness, 0.36);
-                  mat.envMapIntensity = 0.72;
+              const original = Array.isArray(child.material) ? child.material : [child.material];
+              const mats = original.map(mat => {
+                if (!(mat instanceof THREE.MeshStandardMaterial)) return mat;
+                const local = mat.clone();
+                correctedMaterials.push(local);
+                local.emissive.setHex(0x000000);
+                local.emissiveIntensity = 0;
+                local.roughness = Math.max(local.roughness, 0.36);
+                local.envMapIntensity = 0.9;
+                if ((id === 'x8' || id === 'x80') && local.map) {
+                  const corrected = correctedAtlas(local.map,id);
+                  if (corrected) { local.map=corrected; correctedTextures.push(corrected); }
                 }
-              }
+                // The red atlas island has full metallic response in the original packed map.
+                // Correct only red pixels in that island; retain the occlusion channel.
+                if (id === 'x8' && mat.map && local.metalnessMap && local.roughnessMap === local.metalnessMap) {
+                  const packed = correctedAtlas(local.metalnessMap,id,true,mat.map);
+                  if (packed) {
+                    local.metalnessMap = packed;
+                    local.roughnessMap = packed;
+                    correctedTextures.push(packed);
+                  }
+                }
+                return local;
+              });
+              child.material = Array.isArray(child.material) ? mats : mats[0];
             }
           });
 
@@ -401,6 +482,8 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       resizeObserver.disconnect();
       dom.removeEventListener('pointermove', onPointerMove);
       dom.removeEventListener('pointerleave', onPointerLeave);
+      correctedTextures.forEach(t => t.dispose());
+      correctedMaterials.forEach(m => m.dispose());
       environment.dispose();
       rig.dispose();
       renderer.dispose();
