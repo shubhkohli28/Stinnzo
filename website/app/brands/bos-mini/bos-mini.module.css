@@ -351,3 +351,8 @@
     transition: none;
   }
 }
+
+/* Mobile-first spacing and touch controls; desktop unchanged. */
+@media (max-width: 600px) {
+.intro{padding:80px 20px 36px}.introGrid{gap:24px;margin-top:24px}.logoCard{min-height:170px}.catalog{padding:36px 20px 48px}.productCard{border-radius:14px}.productInfo{padding:16px}.features{font-size:14px;line-height:1.5}.primaryAction,.secondaryAction,.downloadLink,.backLink{min-height:44px}.actions{flex-wrap:wrap}
+}
