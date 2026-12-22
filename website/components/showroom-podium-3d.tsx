@@ -295,12 +295,8 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       const focus = window.matchMedia('(max-width: 720px) and (orientation: portrait)').matches && !mobileSelection.current.overview;
       const selected = rig.assemblies[mobileSelection.current.index];
       rig.assemblies.forEach((item, i) => { item.root.visible = !focus || i === mobileSelection.current.index; });
-      if (focus && selected) {
-        const p = selected.spec.homePos;
-        const radius = selected.spec.podiumRadius;
-        camera.position.set(p.x, p.y + radius * 1.1, p.z + radius * 4.1 / Math.min(camera.aspect, 1));
-        camera.lookAt(p.x, p.y + radius * 0.48, p.z);
-      }
+      const portrait = window.matchMedia('(max-width: 720px) and (orientation: portrait)').matches;
+      rig.brandLogo.visible = !focus;
       camera.updateMatrixWorld();
 
       if (pointerDirty && activePropRef.current) {
@@ -327,7 +323,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       const hoverAlpha = 1 - Math.exp(-9.2 * dt);
 
       rig.assemblies.forEach((item, idx) => {
-        const isHovered = hoveredIdxRef.current === idx;
+        const isHovered = !portrait && hoveredIdxRef.current === idx;
         item.hoverAmount += ((isHovered ? 1 : 0) - item.hoverAmount) * hoverAlpha;
 
         const delayFactor = idx * 0.06;
@@ -337,23 +333,23 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
 
         tmpTargetPos.set(
           item.spec.homePos.x,
-          item.spec.homePos.y + riseOffset + item.hoverAmount * 0.09,
+          item.spec.homePos.y + (portrait ? 0 : riseOffset) + item.hoverAmount * 0.09,
           item.spec.homePos.z
         );
 
-        item.root.position.lerp(tmpTargetPos, posAlpha);
+        if (portrait) item.root.position.copy(tmpTargetPos); else item.root.position.lerp(tmpTargetPos, posAlpha);
 
         const targetScale = 1 + item.hoverAmount * 0.04;
         const nextScale = THREE.MathUtils.lerp(item.root.scale.x, targetScale, posAlpha);
         item.root.scale.setScalar(nextScale);
 
-        item.modelGroup.rotation.y = THREE.MathUtils.lerp(item.modelGroup.rotation.y, item.spec.homeYaw, yawAlpha);
+        item.modelGroup.rotation.y = portrait ? item.spec.homeYaw : THREE.MathUtils.lerp(item.modelGroup.rotation.y, item.spec.homeYaw, yawAlpha);
         item.turntable.rotation.x = THREE.MathUtils.lerp(item.turntable.rotation.x, 0, yawAlpha);
         if (item.spinAngle === undefined) item.spinAngle = 0;
-        if (!isHovered) item.spinAngle += dt * 0.16;
+        if (!portrait && !isHovered) item.spinAngle += dt * 0.16;
         // Foreground trio uses smooth gimbal sway so their logos stay readable; rear units spin continuously
         item.turntable.rotation.y =
-          item.spec.tier === 'fg'
+          portrait ? 0 : item.spec.tier === 'fg'
             ? Math.sin(elapsed * 0.6 + item.spinOffset) * 0.22
             : Math.sin(elapsed * 0.55 + item.spinOffset) * 0.35 + item.spinAngle;
 
@@ -361,6 +357,22 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
         const baseGlow = item.spec.tier === 'fg' ? 0.22 : 0.72;
         haloMat.emissiveIntensity = baseGlow + item.hoverAmount * (item.spec.tier === 'fg' ? 0.08 : 0.2);
       });
+
+      // Frame the actual product and pedestal together, not their nominal stage position.
+      if (focus && selected) {
+        selected.root.updateWorldMatrix(true, true);
+        const bounds = new THREE.Box3().setFromObject(selected.modelGroup);
+        bounds.union(new THREE.Box3().setFromObject(selected.podiumGroup));
+        if (!bounds.isEmpty()) {
+          const center = bounds.getCenter(new THREE.Vector3());
+          const size = bounds.getSize(new THREE.Vector3());
+          const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
+          const distance = Math.max(size.y / (2 * Math.tan(halfFov)), size.x / (2 * Math.tan(halfFov) * camera.aspect)) * 1.22 + size.z / 2;
+          camera.position.set(center.x, center.y + distance * 0.12, center.z + distance);
+          camera.lookAt(center);
+          camera.updateMatrixWorld();
+        }
+      }
 
       // Position single hover pill directly above whichever product is hovered
       const pillWrap = hoverPillRef.current;
