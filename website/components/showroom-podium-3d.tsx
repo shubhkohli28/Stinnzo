@@ -73,6 +73,12 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
   const hoveredIdxRef = useRef(-1);
   const scheduleResumeRef = useRef<(() => void) | null>(null);
 
+  const [mobileIndex, setMobileIndex] = useState(0);
+  const [overview, setOverview] = useState(false);
+  const mobileSelection = useRef({ index: 0, overview: false });
+  mobileSelection.current = { index: mobileIndex, overview };
+  const swipeStart = useRef<{x:number;y:number}|null>(null);
+  const moveProduct = (delta:number) => { setOverview(false); setMobileIndex(i => (i + delta + PODIUM_SPECS.length) % PODIUM_SPECS.length); };
   const [hoveredProductId, setHoveredProductId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -109,7 +115,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       return;
     }
 
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, window.matchMedia('(max-width: 720px)').matches ? 2 : 1.5);
     renderer.setPixelRatio(pixelRatio);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -286,6 +292,15 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       camera.position.y = (camera.aspect < 0.72 ? 1.28 : 1.54) + currentParallax.y * 0.24;
       camera.position.z = responsivePullback;
       camera.lookAt(0, 0.16, -1.6);
+      const focus = window.matchMedia('(max-width: 720px) and (orientation: portrait)').matches && !mobileSelection.current.overview;
+      const selected = rig.assemblies[mobileSelection.current.index];
+      rig.assemblies.forEach((item, i) => { item.root.visible = !focus || i === mobileSelection.current.index; });
+      if (focus && selected) {
+        const p = selected.spec.homePos;
+        const radius = selected.spec.podiumRadius;
+        camera.position.set(p.x, p.y + radius * 1.1, p.z + radius * 4.1 / Math.min(camera.aspect, 1));
+        camera.lookAt(p.x, p.y + radius * 0.48, p.z);
+      }
       camera.updateMatrixWorld();
 
       if (pointerDirty && activePropRef.current) {
@@ -500,7 +515,13 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       className={styles.podiumSection}
       aria-label="Interactive 3D Stinnzo hardware podium showcase"
     >
-      <div ref={canvasHostRef} className={styles.podiumCanvasHost} />
+      <div className={styles.mobileShowroomHeading}><span>INTERACTIVE SHOWROOM</span><button type="button" onClick={() => setOverview(v => !v)}>{overview ? 'Product view' : 'Full showroom'}</button></div>
+      <div ref={canvasHostRef} className={styles.podiumCanvasHost} onTouchStart={e => { swipeStart.current = {x:e.touches[0].clientX,y:e.touches[0].clientY}; }} onTouchEnd={e => { const start = swipeStart.current; swipeStart.current = null; if (!start) return; const dx=e.changedTouches[0].clientX-start.x, dy=e.changedTouches[0].clientY-start.y; if(Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)*1.5) moveProduct(dx<0?1:-1); }} />
+      <div className={styles.mobileShowroomControls}>
+        <div aria-live="polite"><small>{overview ? 'THE COLLECTION' : PODIUM_SPECS[mobileIndex].category}</small><h2>{overview ? 'Explore STINNZO' : PODIUM_SPECS[mobileIndex].shortLabel}</h2></div>
+        <div className={styles.mobileShowroomArrows}><button type="button" aria-label="Previous product" onClick={()=>moveProduct(-1)}>←</button><span>{mobileIndex+1} / {PODIUM_SPECS.length}</span><button type="button" aria-label="Next product" onClick={()=>moveProduct(1)}>→</button></div>
+        <a href={PODIUM_SPECS[mobileIndex].href}>Explore products ↗</a>
+      </div>
 
       <div className={styles.podiumLabelsLayer} aria-live="polite">
         <div
