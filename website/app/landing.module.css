@@ -2179,7 +2179,7 @@
 
 /* Dedicated portrait showroom: one readable product at a time. */
 .mobileShowroomHeading,.mobileShowroomControls,.mobilePortalAction { display:none; }
-@media (max-width:720px) and (orientation:portrait) {
+@media (max-width:720px) {
   .podiumSection { height:auto; min-height:0; max-height:none; padding:76px 16px 24px; display:flex; flex-direction:column; gap:12px; background:#101114; }
   .podiumSection::after { display:none; }
   .podiumCanvasHost { position:relative; inset:auto; width:100%; height:clamp(260px,92vw,440px); overflow:hidden; border:1px solid rgba(255,255,255,.12); border-radius:18px; }
