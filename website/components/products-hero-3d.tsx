@@ -187,7 +187,10 @@ export default function ProductsHero3D({ activeId }: { activeId: SpotlightProduc
       if (activeModel && entryProgress < 1) requestRender();
       controls.update();
       renderer.render(scene, camera);
-    };
+      if (entryProgress === 1 && !renderer.domElement.dataset.model) {
+        renderer.domElement.dataset.model = activeId;
+      }
+    }
 
     const loadActiveModel = async () => {
       let model: THREE.Group;

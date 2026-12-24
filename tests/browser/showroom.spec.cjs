@@ -160,3 +160,26 @@ test('navigation, FAQ animation and enquiry tabs stay interactive', async ({ pag
   await expect(page.locator('main canvas')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('product selector switches models and clears the phone menu', async ({ page }, info) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/products', { waitUntil: 'domcontentloaded' });
+  test.setTimeout(240000);
+  const viewer = page.getByLabel('Interactive 3D product stage');
+  const selector = page.getByRole('group', { name: 'Select 3D preview model' });
+  if (info.project.name === 'mobile') {
+    const menu = await page.getByRole('button', { name: 'Open navigation menu' }).boundingBox();
+    const title = await page.locator('main').getByText('STINNZO HARDWARE ARCHIVE', { exact: true }).boundingBox();
+    expect(title.y).toBeGreaterThan(menu.y + menu.height);
+  }
+  await expect(viewer.locator('canvas')).toBeVisible();
+  await expect(viewer.locator('canvas')).toHaveAttribute('data-model', 'x80', { timeout: 60000 });
+  for (const model of ['Diamond', 'TS7', 'X80']) {
+    await selector.getByRole('button', { name: new RegExp(model) }).click();
+    await expect(page.getByRole('link', { name: new RegExp('Inspect ' + model) })).toBeVisible();
+    await expect(viewer.locator('canvas')).toHaveCount(1);
+    await expect(viewer.locator('canvas')).toHaveAttribute('data-model', model.toLowerCase(), { timeout: 60000 });
+  }
+  expect(errors).toEqual([]);
+});
