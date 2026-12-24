@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, LazyMotion, domAnimation, m } from 'motion/react';
 import BrandLogo from '../app/brand-logo';
 import { setShowroomUnlocked } from '../lib/showroom-visit-lock';
 import styles from './side-nav.module.css';
@@ -138,7 +138,7 @@ export default function SideNav() {
   }
 
   return (
-    <>
+    <LazyMotion features={domAnimation}>
       {/* Desktop slim icon rail (collapsed state, inspired by minimal workspace rails) */}
       <aside className={styles.rail} aria-label="Quick navigation rail">
         <div className={styles.railTop}>
@@ -209,7 +209,7 @@ export default function SideNav() {
       <AnimatePresence>
         {expanded && (
           <>
-            <motion.div
+            <m.div
               key="side-nav-backdrop"
               className={styles.backdrop}
               initial={{ opacity: 0 }}
@@ -220,7 +220,7 @@ export default function SideNav() {
               aria-hidden="true"
             />
 
-            <motion.aside
+            <m.aside
               key="side-nav-drawer"
               className={styles.drawer}
               aria-label="Site navigation"
@@ -318,10 +318,10 @@ export default function SideNav() {
                   </div>
                 </div>
               </div>
-            </motion.aside>
+            </m.aside>
           </>
         )}
       </AnimatePresence>
-    </>
+    </LazyMotion>
   );
 }

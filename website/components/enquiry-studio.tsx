@@ -4,7 +4,7 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import { memo, useCallback, useEffect, useState, type FormEvent } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, LazyMotion, domAnimation, m } from 'motion/react';
 const EnquiryEmblem3D = dynamic(() => import('./enquiry-emblem-3d'), {
   ssr: false,
   loading: () => <div aria-hidden="true" className="h-44 w-44 lg:h-48 lg:w-48" />,
@@ -219,7 +219,7 @@ const FaqCard = memo(function FaqCard({
                   </button>
                   <AnimatePresence initial={false}>
                     {isOpen && (
-                      <motion.div
+                      <m.div
                         initial={{ height: 0, opacity: 0 }}
                         animate={{ height: 'auto', opacity: 1 }}
                         exit={{ height: 0, opacity: 0 }}
@@ -229,7 +229,7 @@ const FaqCard = memo(function FaqCard({
                         <p className="py-3 text-sm text-neutral-400 leading-relaxed">
                           {item.answer}
                         </p>
-                      </motion.div>
+                      </m.div>
                     )}
                   </AnimatePresence>
                 </div>
@@ -553,7 +553,7 @@ export default function EnquiryStudio() {
   }
 
   return (
-    <>
+    <LazyMotion features={domAnimation}>
       <div aria-hidden="true" className="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
       <Image
         src="/image.png"
@@ -657,7 +657,7 @@ export default function EnquiryStudio() {
 
               <AnimatePresence>
                 {submittedRef ? (
-                  <motion.div
+                  <m.div
                     key="submitted"
                     className="mt-5 space-y-3"
                     initial={{ opacity: 0, y: 14 }}
@@ -685,7 +685,7 @@ export default function EnquiryStudio() {
                       <span>New enquiry</span>
                       <span aria-hidden="true">↗</span>
                     </button>
-                  </motion.div>
+                  </m.div>
                 ) : (
                   <form
                     key="enquiry-form"
@@ -813,6 +813,6 @@ export default function EnquiryStudio() {
         </a>
       </footer>
     </div>
-    </>
+    </LazyMotion>
   );
 }

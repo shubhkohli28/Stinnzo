@@ -142,3 +142,21 @@ test('phone showroom keeps product selection across orientation changes', async 
   await expect(stage.getByRole('heading')).toHaveText('Stinnzo X6');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
+
+test('navigation, FAQ animation and enquiry tabs stay interactive', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/enquiry', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: /Open navigation (menu|sidebar)/ }).click();
+  await page.getByRole('button', { name: 'Close sidebar' }).click();
+  await expect(page.getByRole('complementary', { name: 'Site navigation' })).toHaveCount(0);
+  const faq = page.locator('main button[aria-expanded=false]').first();
+  const label = await faq.innerText();
+  await faq.click();
+  await expect(page.locator('main button[aria-expanded=true]')).toContainText(label.split('\n').pop());
+  await page.getByRole('tab', { name: /General Query/ }).click();
+  await expect(page.getByRole('heading', { name: 'General Query' })).toBeVisible();
+  await page.locator('main canvas').scrollIntoViewIfNeeded();
+  await expect(page.locator('main canvas')).toBeVisible();
+  expect(errors).toEqual([]);
+});

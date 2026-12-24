@@ -66,6 +66,11 @@ export default function ProductsHero3D({ activeId }: { activeId: SpotlightProduc
     controls.maxPolarAngle = Math.PI / 2 + 0.18;
     controls.target.set(0, 0.02, 0);
 
+    let rafId = 0;
+    let inView = true;
+    function requestRender() {
+      if (inView && !rafId && !controller.signal.aborted) rafId = requestAnimationFrame(animate);
+    }
     const resize = () => {
       const w = host.clientWidth || 420;
       const h = host.clientHeight || 360;
@@ -80,6 +85,7 @@ export default function ProductsHero3D({ activeId }: { activeId: SpotlightProduc
         camera.position.set(0, 0.72, targetDist);
       }
       camera.updateProjectionMatrix();
+      requestRender();
     };
     resize();
     const observer = new ResizeObserver(resize);
@@ -153,12 +159,18 @@ export default function ProductsHero3D({ activeId }: { activeId: SpotlightProduc
     let ownsActiveResources = false;
     let entryProgress = 0;
 
-    let rafId = 0;
-    const start = performance.now();
-    let lastNow = start;
+    let lastNow = performance.now();
+    const visibility = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      if (inView) requestRender();
+    });
+    visibility.observe(host);
+    controls.addEventListener('change', requestRender);
+    renderer.domElement.addEventListener('webglcontextrestored', requestRender);
 
-    const animate = (now: number) => {
-      rafId = requestAnimationFrame(animate);
+    function animate(now: number) {
+      rafId = 0;
+      if (!inView) return;
       const dt = Math.min(Math.max((now - lastNow) * 0.001, 0.001), 0.05);
       lastNow = now;
 
@@ -171,6 +183,8 @@ export default function ProductsHero3D({ activeId }: { activeId: SpotlightProduc
         turntable.position.y = (1 - ease) * -0.18;
       }
 
+      // OrbitControls emits change events until damping has settled.
+      if (activeModel && entryProgress < 1) requestRender();
       controls.update();
       renderer.render(scene, camera);
     };
@@ -207,18 +221,20 @@ export default function ProductsHero3D({ activeId }: { activeId: SpotlightProduc
       activeModel = model;
       ownsActiveResources = ownsResources;
       turntable.add(model);
+      requestRender();
     };
 
     loadActiveModel().catch(() => {
       // Leave pedestal clear if model fails to load.
     });
 
-    rafId = requestAnimationFrame(animate);
-
     return () => {
       controller.abort();
       cancelAnimationFrame(rafId);
       observer.disconnect();
+      visibility.disconnect();
+      controls.removeEventListener('change', requestRender);
+      renderer.domElement.removeEventListener('webglcontextrestored', requestRender);
       controls.dispose();
 
       if (activeModel && ownsActiveResources) {

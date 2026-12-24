@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createStinnzoWordmarkRig } from './stinnzo-wordmark-3d';
-import { preloadShowroomGlbs } from '../lib/glb-cache';
 import styles from '../app/landing.module.css';
 
 function easeOutCubic(t: number): number {
@@ -234,7 +233,6 @@ export default function Hero3DStage({ onDiveStart, onPortalComplete }: Hero3DSta
     const startTime = performance.now();
     let lastNow = startTime;
     let rafId = 0;
-    preloadShowroomGlbs();
 
     const animate = (now: number) => {
       const dt = Math.min(Math.max((now - lastNow) * 0.001, 0.001), 0.05);

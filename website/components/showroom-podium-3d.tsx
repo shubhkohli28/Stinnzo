@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { buildStudioEnvironment } from './amphitheater-stage-3d';
 import { createShowroomPodiumRig, PODIUM_SPECS } from './podium-models-3d';
-import { loadCachedGlbClone } from '../lib/glb-cache';
+import { loadCachedGlbClone, preloadShowroomGlbs } from '../lib/glb-cache';
 import styles from '../app/landing.module.css';
 
 
@@ -116,6 +116,8 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       return;
     }
 
+    // Overlap downloads with environment lighting and procedural texture setup.
+    preloadShowroomGlbs();
     const compactView = window.matchMedia('(max-width: 768px), (max-width: 980px) and (max-height: 540px) and (pointer: coarse)');
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -252,6 +254,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       targetParallax.x = pointerNdc.x * 0.45;
       targetParallax.y = pointerNdc.y * 0.22;
       pointerDirty = true;
+      scheduleLoop();
     };
 
     const onPointerLeave = () => {
@@ -259,6 +262,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       pointerNdc.set(99, 99);
       targetParallax.x = 0;
       targetParallax.y = 0;
+      if (!compactView.matches) scheduleLoop();
       if (hoveredIdxRef.current !== -1) {
         hoveredIdxRef.current = -1;
         setHoveredProductId(null);
@@ -266,6 +270,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
     };
 
     const dom = renderer.domElement;
+    dom.addEventListener('webglcontextrestored', scheduleLoop);
     dom.addEventListener('pointermove', onPointerMove);
     dom.addEventListener('pointerleave', onPointerLeave);
 
@@ -321,6 +326,10 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
         }
       }
 
+      // Stop at subpixel differences. Pointer, resize and asset events wake the scene.
+      let moving = entryProgress < 1 ||
+        Math.abs(targetParallax.x - currentParallax.x) > 0.0001 ||
+        Math.abs(targetParallax.y - currentParallax.y) > 0.0001;
       const posAlpha = 1 - Math.exp(-7.2 * dt);
       const hoverAlpha = 1 - Math.exp(-9.2 * dt);
 
@@ -344,6 +353,10 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
         const targetScale = 1 + item.hoverAmount * 0.04;
         const nextScale = THREE.MathUtils.lerp(item.root.scale.x, targetScale, posAlpha);
         item.root.scale.setScalar(compact ? 1 : nextScale);
+
+        if (Math.abs(item.hoverAmount - Number(isHovered)) > 0.0001 ||
+            item.root.position.distanceToSquared(tmpTargetPos) > 1e-8 ||
+            Math.abs(nextScale - targetScale) > 0.0001) moving = true;
 
         item.modelGroup.rotation.y = focus ? 0 : item.spec.homeYaw;
 
@@ -383,21 +396,20 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       }
 
       renderer.render(scene, camera);
+      return !compact && moving;
     };
 
-    const scheduleLoop = () => {
+    function scheduleLoop() {
       if (disposed || rafId !== 0) return;
       if (!isInViewRef.current || !activePropRef.current) return;
       lastNow = performance.now();
       rafId = requestAnimationFrame(tick);
-    };
+    }
 
     const tick = (now: number) => {
       rafId = 0;
       if (disposed || !isInViewRef.current || !activePropRef.current) return;
-      renderFrame(now);
-      if (compactView.matches) return;
-      rafId = requestAnimationFrame(tick);
+      if (renderFrame(now)) rafId = requestAnimationFrame(tick);
     };
 
     scheduleResumeRef.current = scheduleLoop;
@@ -473,7 +485,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
           assembly.modelGroup.add(model);
           loadedForeground.add(id);
           if (loadedForeground.size === foregroundGlbs.length) section.dataset.modelsReady = 'true';
-          renderFrame(performance.now());
+          scheduleLoop();
         })
         .catch((error: unknown) => {
           if (!disposed) {
@@ -493,7 +505,6 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
     );
     visibilityObserver.observe(section);
 
-    renderFrame(performance.now());
     scheduleLoop();
 
     return () => {
@@ -502,6 +513,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       if (rafId !== 0) cancelAnimationFrame(rafId);
       visibilityObserver.disconnect();
       resizeObserver.disconnect();
+      dom.removeEventListener('webglcontextrestored', scheduleLoop);
       dom.removeEventListener('pointermove', onPointerMove);
       dom.removeEventListener('pointerleave', onPointerLeave);
       correctedTextures.forEach(t => t.dispose());
