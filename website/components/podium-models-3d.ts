@@ -33,8 +33,6 @@ export type PodiumAssembly = {
   hitTarget: THREE.Mesh;
   modelGroup: THREE.Group;
   hoverAmount: number;
-  spinOffset: number;
-  spinAngle?: number;
 };
 
 export type PodiumStageRig = {
@@ -960,7 +958,6 @@ export function createShowroomPodiumRig(): PodiumStageRig {
       hitTarget,
       modelGroup,
       hoverAmount: 0,
-      spinOffset: idx * 0.85,
     });
   });
 

@@ -1298,3 +1298,8 @@
   .showroomPreviewHeader { margin-bottom: 8px; }
   .showroomPreviewMeta { margin-top: 8px; }
 }
+
+/* Mobile-first spacing and touch controls; desktop unchanged. */
+@media (max-width: 600px) {
+.showroomStudioBtn,.showroomFilterPill,.showroomSpecBtn{min-height:44px}.showroomStudioCopy{min-width:0}.showroomPreviewFrame{min-height:260px}.showroomSpecRows{gap:8px}.showroomSpecValue{font-size:13px}.showroomPreviewActions{flex-wrap:wrap}.showroomFilterRow{scrollbar-width:thin}.showroomViewerControls{gap:8px}
+}

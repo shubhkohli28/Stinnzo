@@ -1,3 +1,4 @@
+import { geist } from '../../landing-font';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import BrandLogo from '../../brand-logo';
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function BosMiniPage() {
   return (
-    <div id="top" className={styles.landingRoot}>
+    <div id="top" className={`${geist.variable} ${styles.landingRoot}`}>
       <main>
         <BosMiniInteractive />
       </main>

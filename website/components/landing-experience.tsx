@@ -1,5 +1,6 @@
 'use client';
 
+import { geist } from '../app/landing-font';
 import { useCallback, useLayoutEffect, useState } from 'react';
 import Link from 'next/link';
 import BrandLogo from '../app/brand-logo';
@@ -32,7 +33,7 @@ export default function LandingExperience({ initialEntered = false }: { initialE
   }, [hasEnteredPortal, initialEntered]);
 
   return (
-    <div id="top" className={styles.landingRoot}>
+    <div id="top" className={`${geist.variable} ${styles.landingRoot}`}>
       {!hasEnteredPortal && (
         <Hero3DStage onDiveStart={handleDiveStart} onPortalComplete={handlePortalComplete} />
       )}

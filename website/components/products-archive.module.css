@@ -789,6 +789,22 @@
   }
 }
 
+@media (max-width: 768px) {
+  /* Leave the first line clear of the fixed mobile navigation trigger. */
+  .productsArchiveHero {
+    padding-top: calc(76px + env(safe-area-inset-top));
+  }
+
+  .spotlightSwitch {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 380px) {
+  .spotlightSelectorRow { gap: 8px; }
+  .spotlightSwitch { padding-inline: 10px; gap: 6px; }
+}
+
 @media (max-width: 640px) {
   .catalogArchiveGrid {
     grid-template-columns: 1fr;

@@ -66,16 +66,11 @@ export default function ProductsHero3D({ activeId }: { activeId: SpotlightProduc
     controls.maxPolarAngle = Math.PI / 2 + 0.18;
     controls.target.set(0, 0.02, 0);
 
-    let isUserDragging = false;
-    const onControlStart = () => {
-      isUserDragging = true;
-    };
-    const onControlEnd = () => {
-      isUserDragging = false;
-    };
-    controls.addEventListener('start', onControlStart);
-    controls.addEventListener('end', onControlEnd);
-
+    let rafId = 0;
+    let inView = true;
+    function requestRender() {
+      if (inView && !rafId && !controller.signal.aborted) rafId = requestAnimationFrame(animate);
+    }
     const resize = () => {
       const w = host.clientWidth || 420;
       const h = host.clientHeight || 360;
@@ -90,6 +85,7 @@ export default function ProductsHero3D({ activeId }: { activeId: SpotlightProduc
         camera.position.set(0, 0.72, targetDist);
       }
       camera.updateProjectionMatrix();
+      requestRender();
     };
     resize();
     const observer = new ResizeObserver(resize);
@@ -163,15 +159,20 @@ export default function ProductsHero3D({ activeId }: { activeId: SpotlightProduc
     let ownsActiveResources = false;
     let entryProgress = 0;
 
-    let rafId = 0;
-    const start = performance.now();
-    let lastNow = start;
+    let lastNow = performance.now();
+    const visibility = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      if (inView) requestRender();
+    });
+    visibility.observe(host);
+    controls.addEventListener('change', requestRender);
+    renderer.domElement.addEventListener('webglcontextrestored', requestRender);
 
-    const animate = (now: number) => {
-      rafId = requestAnimationFrame(animate);
+    function animate(now: number) {
+      rafId = 0;
+      if (!inView) return;
       const dt = Math.min(Math.max((now - lastNow) * 0.001, 0.001), 0.05);
       lastNow = now;
-      const t = (now - start) * 0.001;
 
       if (activeModel) {
         if (entryProgress < 1) {
@@ -180,14 +181,16 @@ export default function ProductsHero3D({ activeId }: { activeId: SpotlightProduc
         const ease = 1 - Math.pow(1 - entryProgress, 3);
         turntable.scale.setScalar(0.88 + 0.12 * ease);
         turntable.position.y = (1 - ease) * -0.18;
-        if (!isUserDragging) {
-          turntable.rotation.y = Math.sin(t * 0.6) * 0.22 + (1 - ease) * -0.35;
-        }
       }
 
+      // OrbitControls emits change events until damping has settled.
+      if (activeModel && entryProgress < 1) requestRender();
       controls.update();
       renderer.render(scene, camera);
-    };
+      if (entryProgress === 1 && !renderer.domElement.dataset.model) {
+        renderer.domElement.dataset.model = activeId;
+      }
+    }
 
     const loadActiveModel = async () => {
       let model: THREE.Group;
@@ -195,7 +198,6 @@ export default function ProductsHero3D({ activeId }: { activeId: SpotlightProduc
 
       if (activeId === 'x80') {
         const glb = await loadCachedGlbClone('/models/stinnzo-x80.glb', 4);
-        glb.rotation.set(Math.PI / 2, 0, 0);
         const holder = new THREE.Group();
         holder.add(glb);
         model = holder;
@@ -222,20 +224,20 @@ export default function ProductsHero3D({ activeId }: { activeId: SpotlightProduc
       activeModel = model;
       ownsActiveResources = ownsResources;
       turntable.add(model);
+      requestRender();
     };
 
     loadActiveModel().catch(() => {
       // Leave pedestal clear if model fails to load.
     });
 
-    rafId = requestAnimationFrame(animate);
-
     return () => {
       controller.abort();
       cancelAnimationFrame(rafId);
       observer.disconnect();
-      controls.removeEventListener('start', onControlStart);
-      controls.removeEventListener('end', onControlEnd);
+      visibility.disconnect();
+      controls.removeEventListener('change', requestRender);
+      renderer.domElement.removeEventListener('webglcontextrestored', requestRender);
       controls.dispose();
 
       if (activeModel && ownsActiveResources) {

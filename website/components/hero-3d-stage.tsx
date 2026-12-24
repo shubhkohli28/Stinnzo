@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createStinnzoWordmarkRig } from './stinnzo-wordmark-3d';
-import { preloadShowroomGlbs } from '../lib/glb-cache';
 import styles from '../app/landing.module.css';
 
 function easeOutCubic(t: number): number {
@@ -33,6 +32,7 @@ export default function Hero3DStage({ onDiveStart, onPortalComplete }: Hero3DSta
   const backdropRef = useRef<HTMLDivElement>(null);
   const canvasHostRef = useRef<HTMLDivElement>(null);
   const completedRef = useRef(false);
+  const enterRef = useRef<(() => void) | null>(null);
   const onDiveStartRef = useRef(onDiveStart);
   onDiveStartRef.current = onDiveStart;
   const onCompleteRef = useRef(onPortalComplete);
@@ -112,6 +112,7 @@ export default function Hero3DStage({ onDiveStart, onPortalComplete }: Hero3DSta
       onDiveStartRef.current?.();
     };
 
+    enterRef.current = triggerDive;
     const onWheel = (e: WheelEvent) => {
       if (e.deltaY > 4) {
         e.preventDefault();
@@ -232,7 +233,6 @@ export default function Hero3DStage({ onDiveStart, onPortalComplete }: Hero3DSta
     const startTime = performance.now();
     let lastNow = startTime;
     let rafId = 0;
-    preloadShowroomGlbs();
 
     const animate = (now: number) => {
       const dt = Math.min(Math.max((now - lastNow) * 0.001, 0.001), 0.05);
@@ -362,6 +362,7 @@ export default function Hero3DStage({ onDiveStart, onPortalComplete }: Hero3DSta
     rafId = requestAnimationFrame(animate);
 
     return () => {
+      enterRef.current = null;
       cancelAnimationFrame(rafId);
       observer.disconnect();
       window.removeEventListener('wheel', onWheel);
@@ -392,6 +393,7 @@ export default function Hero3DStage({ onDiveStart, onPortalComplete }: Hero3DSta
             </div>
           )}
         </div>
+        <div className={styles.mobilePortalAction}><p>INTERACTIVE AUTOMOTIVE SHOWROOM</p><button type="button" onClick={() => { if (enterRef.current) enterRef.current(); else onCompleteRef.current(); }}>Enter showroom ↓</button></div>
       </div>
     </div>
   );

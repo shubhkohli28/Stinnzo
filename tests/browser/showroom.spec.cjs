@@ -102,7 +102,7 @@ for (const viewport of [{width:320,height:740},{width:360,height:800},{width:390
     await page.screenshot({path:info.outputPath('world.png'),timeout:60000});
     await page.goto('/?home=1');
     const podium = page.locator('#showroom-3d');
-    await expect(podium.locator('canvas')).toBeVisible();
+    await expect(podium.locator('canvas:visible')).toBeVisible();
     await expect(podium).toHaveAttribute('data-models-ready','true',{timeout:90000});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
     await page.screenshot({path:info.outputPath('showroom.png'),timeout:60000});
@@ -115,7 +115,89 @@ test('desktop homepage renders all foreground GLBs for final material review', a
   test.setTimeout(180000);
   await page.goto('/?home=1');
   const podium = page.locator('#showroom-3d');
-  await expect(podium.locator('canvas')).toBeVisible();
+  await expect(podium.locator('canvas:visible')).toBeVisible();
   await expect(podium).toHaveAttribute('data-models-ready','true',{timeout:90000});
+  await podium.getByRole('button', { name: 'Pause product rotation' }).click();
   await page.screenshot({path:info.outputPath('desktop-material-review.png'),timeout:60000});
+  await checkDisplay(page);
+  await podium.getByRole('button', { name: 'Play product rotation' }).click();
+  await expect(podium.getByRole('button', { name: 'Pause product rotation' })).toBeVisible();
 });
+
+test('phone showroom keeps product selection across orientation changes', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile', 'Touch navigation');
+  test.setTimeout(180000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/?home=1', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('button', { name: 'Play product rotation' })).toBeVisible();
+  const stage = page.locator('#showroom-3d');
+  await expect(stage).toHaveAttribute('data-models-ready', 'true', { timeout: 90000 });
+  const next = stage.getByRole('button', { name: 'Next product' });
+  await next.click();
+  await expect(stage.getByRole('heading')).toHaveText('Diamond X80');
+  await expect(stage.getByRole('link', { name: /Explore X80/ })).toHaveAttribute('href', '/products/x80');
+  await checkDisplay(page);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(next).toBeInViewport();
+  await expect(stage.getByRole('heading')).toHaveText('Diamond X80');
+  await stage.getByRole('button', { name: 'Full showroom' }).click();
+  await expect(stage.getByRole('heading')).toHaveText('Explore STINNZO');
+  await stage.getByRole('button', { name: 'Product view' }).click();
+  await page.setViewportSize({ width: 320, height: 740 });
+  await expect(stage.getByRole('heading')).toHaveText('Diamond X80');
+  await stage.getByRole('button', { name: 'Previous product' }).click();
+  await expect(stage.getByRole('heading')).toHaveText('Stinnzo X6');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('navigation, FAQ animation and enquiry tabs stay interactive', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/enquiry', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: /Open navigation (menu|sidebar)/ }).click();
+  await page.getByRole('button', { name: 'Close sidebar' }).click();
+  await expect(page.getByRole('complementary', { name: 'Site navigation' })).toHaveCount(0);
+  const faq = page.locator('main button[aria-expanded=false]').first();
+  const label = await faq.innerText();
+  await faq.click();
+  await expect(page.locator('main button[aria-expanded=true]')).toContainText(label.split('\n').pop());
+  await page.getByRole('tab', { name: /General Query/ }).click();
+  await expect(page.getByRole('heading', { name: 'General Query' })).toBeVisible();
+  await page.locator('main canvas').scrollIntoViewIfNeeded();
+  await expect(page.locator('main canvas')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('product selector switches models and clears the phone menu', async ({ page }, info) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/products', { waitUntil: 'domcontentloaded' });
+  test.setTimeout(240000);
+  const viewer = page.getByLabel('Interactive 3D product stage');
+  const selector = page.getByRole('group', { name: 'Select 3D preview model' });
+  if (info.project.name === 'mobile') {
+    const menu = await page.getByRole('button', { name: 'Open navigation menu' }).boundingBox();
+    const title = await page.locator('main').getByText('STINNZO HARDWARE ARCHIVE', { exact: true }).boundingBox();
+    expect(title.y).toBeGreaterThan(menu.y + menu.height);
+  }
+  await expect(viewer.locator('canvas')).toBeVisible();
+  await expect(viewer.locator('canvas')).toHaveAttribute('data-model', 'x80', { timeout: 60000 });
+  for (const model of ['Diamond', 'TS7', 'X80']) {
+    await selector.getByRole('button', { name: new RegExp(model) }).click();
+    await expect(page.getByRole('link', { name: new RegExp('Inspect ' + model) })).toBeVisible();
+    await expect(viewer.locator('canvas')).toHaveCount(1);
+    await expect(viewer.locator('canvas')).toHaveAttribute('data-model', model.toLowerCase(), { timeout: 60000 });
+  }
+  expect(errors).toEqual([]);
+});
+
+async function checkDisplay(page) {
+  await page.getByRole('button', { name: 'Enlarge X80 display' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Diamond X80 display' });
+  await expect(dialog).toBeVisible();
+  const screen = dialog.locator('canvas');
+  await expect(screen).toHaveAttribute('width', '1410');
+  expect(await screen.evaluate(canvas => canvas.getContext('2d').getImageData(705, 308, 1, 1).data[3])).toBe(255);
+  await dialog.getByRole('button', { name: 'Close display' }).click();
+  await expect(dialog).toBeHidden();
+}
