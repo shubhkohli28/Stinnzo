@@ -1,21 +1,15 @@
 import * as THREE from 'three';
 import type { PodiumAssembly } from './podium-models-3d';
 
-/**
- * With a fixed camera, the podiums and other products don't change during a turn.
- * Copy the stationary pixels on the GPU once per group, then render only the
- * moving meshes, still with the original camera, lighting and depth testing.
- * Layer 0 is the complete scene. Layers 1–3 each hold one presentation group.
- */
+// Cache the fixed room on layer 0 and composite the turning products on layer 1.
 export function createPodiumBackdrop(
   renderer: THREE.WebGLRenderer,
   scene: THREE.Scene,
   camera: THREE.PerspectiveCamera,
   assemblies: PodiumAssembly[],
-  groups: number[],
 ) {
   let saved: THREE.FramebufferTexture | undefined;
-  let cachedGroup = -1;
+  let cached = false;
   const plane = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms: { frame: { value: null } },
     depthTest: false,
@@ -31,36 +25,36 @@ export function createPodiumBackdrop(
   scene.add(plane);
   scene.traverse(node => { if (node instanceof THREE.Light) node.layers.enableAll(); });
   const register = (index: number) => {
-    assemblies[index].modelGroup.traverse(node => node.layers.enable(groups[index] + 1));
+    assemblies[index].modelGroup.traverse(node => node.layers.enable(1));
   };
   assemblies.forEach((_, index) => register(index));
-  groups.forEach(group => plane.layers.enable(group + 1));
+  plane.layers.enable(1);
 
   function invalidate() {
-    cachedGroup = -1;
+    cached = false;
   }
 
-  function render(group: number) {
+  function render(useCache: boolean) {
     const { width, height } = renderer.domElement;
     // Avoid a large extra allocation on very high resolution displays.
-    if (group < 0 || width * height > 5000000) {
+    if (!useCache || width * height > 5000000) {
       invalidate();
       renderer.render(scene, camera);
       return;
     }
-    if (cachedGroup !== group) {
+    if (!cached) {
       if (!saved || saved.image.width !== width || saved.image.height !== height) {
         saved?.dispose();
         saved = new THREE.FramebufferTexture(width, height);
         plane.material.uniforms.frame.value = saved;
       }
-      assemblies.forEach((item, i) => { item.modelGroup.visible = groups[i] !== group; });
+      assemblies.forEach(item => { item.modelGroup.visible = false; });
       renderer.render(scene, camera);
       renderer.copyFramebufferToTexture(saved);
       assemblies.forEach(item => { item.modelGroup.visible = true; });
-      cachedGroup = group;
+      cached = true;
     }
-    camera.layers.set(group + 1);
+    camera.layers.set(1);
     renderer.render(scene, camera);
     camera.layers.set(0);
   }

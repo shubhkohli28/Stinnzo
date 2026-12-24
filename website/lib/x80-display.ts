@@ -17,12 +17,4 @@ export function configureX80Display(material: MeshStandardMaterial) {
       #include <colorspace_fragment>
     `);
   };
-  return source;
-}
-
-export function drawX80Display(canvas: HTMLCanvasElement, source: CanvasImageSource) {
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  ctx.setTransform(0, -1, 1, 0, 0, 616);
-  ctx.drawImage(source, 134, 546, 616, 1410, 0, 0, 616, 1410);
 }
