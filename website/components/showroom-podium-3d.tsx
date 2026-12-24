@@ -409,7 +409,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
     // Scale foreground GLBs (~20% more compact) so units & side pods sit cleanly inside the circular rings.
     const foregroundGlbs: { id: string; url: string; rx?: number; widthRatio: number }[] = [
       { id: 'x6', url: '/models/stinnzo-x6.glb', widthRatio: 1.24 },
-      { id: 'x80', url: '/models/stinnzo-x80.glb', rx: Math.PI / 2, widthRatio: 1.32 },
+      { id: 'x80', url: '/models/stinnzo-x80.glb', widthRatio: 1.32 },
       { id: 'x8', url: '/models/stinnzo-x8.glb', widthRatio: 1.22 },
     ];
     const loadedForeground = new Set<string>();
@@ -453,7 +453,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
                 local.emissiveIntensity = 0;
                 local.roughness = Math.max(local.roughness, 0.36);
                 local.envMapIntensity = 0.9;
-                if ((id === 'x8' || id === 'x80') && local.map) {
+                if (id === 'x8' && local.map) {
                   const corrected = correctedAtlas(local.map,id);
                   if (corrected) { local.map=corrected; correctedTextures.push(corrected); }
                 }
