@@ -2,13 +2,31 @@
 
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { configureX80Display } from '../lib/x80-display';
+import { showroomX80Material } from '../lib/x80-display';
+import { createShowroomFinishes } from './showroom-finishes';
 import { createPodiumBackdrop } from './podium-backdrop';
 import { buildStudioEnvironment } from './amphitheater-stage-3d';
 import { createShowroomPodiumRig, PODIUM_SPECS } from './podium-models-3d';
 import { loadCachedGlbClone, preloadShowroomGlbs } from '../lib/glb-cache';
 import styles from '../app/landing.module.css';
 
+
+function softenX6Shell(material: THREE.MeshStandardMaterial) {
+  if (!material.map) return;
+  material.onBeforeCompile = shader => {
+    shader.uniforms.shellTint = { value: new THREE.Color('#e8e8e8') };
+    shader.fragmentShader = 'uniform vec3 shellTint;\n' +
+      shader.fragmentShader.replace('#include <roughnessmap_fragment>', `
+        #include <roughnessmap_fragment>
+        bool displayArea = vMapUv.x < 0.62 && vMapUv.y > 0.38 && vMapUv.y < 0.56;
+        if (!displayArea && vMapUv.y < 0.92) {
+          float shell = smoothstep(0.35, 0.55, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)));
+          diffuseColor.rgb *= mix(vec3(1.0), shellTint, shell);
+          roughnessFactor = mix(roughnessFactor, 0.45, shell);
+        }
+      `);
+  };
+}
 
 // Preserve the original X8 texture and material maps. Limit the white softbox
 // reflection using the texture's own RGB ratios and a single brightness scale.
@@ -23,7 +41,8 @@ function dimX8Panel(material: THREE.MeshStandardMaterial) {
           atlasPx.y >= 1419.0 && atlasPx.y < 1698.0 &&
           diffuseColor.r > 1.9 * max(diffuseColor.g, diffuseColor.b)) {
         vec3 original = linearToOutputTexel(diffuseColor).rgb;
-        float shade = min(1.0, gl_FragColor.r / max(original.r, 0.001));
+        // Keep the pad's original red visible as the matte finish scatters the softbox.
+        float shade = mix(0.78, 1.0, min(1.0, gl_FragColor.r / max(original.r, 0.001)));
         gl_FragColor.rgb = original * (0.85 * shade);
       }
     `);
@@ -124,8 +143,10 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
     const compactView = window.matchMedia('(max-width: 768px), (max-width: 980px) and (max-height: 540px) and (pointer: coarse)');
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
-    renderer.shadowMap.enabled = false;
+    renderer.toneMappingExposure = 1.1;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.autoUpdate = false;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
@@ -134,23 +155,22 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#111214');
-    scene.fog = new THREE.Fog('#111214', 18, 34);
+
 
     const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 80);
 
     // Studio IBL with overhead softbox lightformers so dark metal & glass products shine clearly
     const environment = buildStudioEnvironment(renderer);
     scene.environment = environment.texture;
-    scene.environmentIntensity = 0.95;
+    scene.environmentIntensity = 0.15;
 
     // Balanced architectural showroom lighting rig + cool back-row key fill
     const ambient = new THREE.AmbientLight('#fff0df', 0.16);
-    const hemi = new THREE.HemisphereLight('#e6d8c8', '#24201c', 0.32);
     const frontSculpt = new THREE.DirectionalLight('#fff6e9', 0.72);
     frontSculpt.position.set(0, 3.6, 11.0);
     const backRowCoolKey = new THREE.DirectionalLight('#e9edf5', 0.36);
     backRowCoolKey.position.set(0, 4.2, 6.0);
-    scene.add(ambient, hemi, frontSculpt, backRowCoolKey);
+    scene.add(ambient, frontSculpt, backRowCoolKey);
 
     // Wide soft warm-white overhead wash across concrete floor & curved amphitheater step risers
     const stageWash = new THREE.SpotLight('#ffe4c5', 69, 26, 0.92, 1.0, 1.35);
@@ -165,10 +185,13 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       tx: number,
       ty: number,
       tz: number,
-      intensity: number,
-      angle = 0.32
+      intensity: number
     ) => {
-      const spot = new THREE.SpotLight('#fff2df', intensity, 22, angle, 0.92, 1.2);
+      const spot = new THREE.SpotLight('#fff2df', intensity, 22, 0.5, 1, 1.2);
+      spot.castShadow = true;
+      spot.shadow.mapSize.set(1024, 1024);
+      spot.shadow.bias = -0.0003;
+      spot.shadow.normalBias = 0.015;
       spot.position.set(x, y, z);
       spot.target.position.set(tx, ty, tz);
       scene.add(spot, spot.target);
@@ -185,37 +208,39 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
     addRearRim(5.9, 5.35);
 
     // Uniform overhead SpotLights across the 3 foreground pedestals (no brightness mismatch)
-    addTierSpot(-3.6, 5.1, 3.8, -3.55, -1.0, 1.45, 76, 0.3);
-    addTierSpot(0, 5.2, 4.4, 0, -1.15, 2.35, 76, 0.28);
-    addTierSpot(3.6, 5.1, 3.8, 3.55, -1.0, 1.45, 76, 0.3);
+    addTierSpot(-3.6, 5.1, 3.8, -3.55, -1.0, 1.45, 76);
+    addTierSpot(0, 5.2, 4.4, 0, -1.15, 2.35, 76);
+    addTierSpot(3.6, 5.1, 3.8, 3.55, -1.0, 1.45, 76);
 
     // Midground product SpotLights (cleanly separate dark housings without specular blowout)
-    addTierSpot(0, 5.2, -0.3, 0, -0.1, -2.9, 118, 0.32);
-    addTierSpot(-2.8, 5.0, -1.2, -2.65, 0.38, -3.55, 96, 0.3);
-    addTierSpot(2.8, 5.0, -1.2, 2.65, 0.38, -3.55, 96, 0.3);
+    addTierSpot(0, 5.2, -0.3, 0, -0.1, -2.9, 118);
+    addTierSpot(-2.8, 5.0, -1.2, -2.65, 0.38, -3.55, 96);
+    addTierSpot(2.8, 5.0, -1.2, 2.65, 0.38, -3.55, 96);
 
     // Background outer tier product SpotLights (Carbon Acoustics & Bi-LED Projector Pod)
-    addTierSpot(-5.5, 5.1, -1.9, -5.35, 1.05, -4.25, 88, 0.3);
-    addTierSpot(5.5, 5.1, -1.9, 5.35, 1.05, -4.25, 98, 0.3);
+    addTierSpot(-5.5, 5.1, -1.9, -5.35, 1.05, -4.25, 88);
+    addTierSpot(5.5, 5.1, -1.9, 5.35, 1.05, -4.25, 98);
 
     // Soft rear slat cove uplights pulled away from individual slats so lower walls fade smoothly
-    const wingLimeL = new THREE.PointLight('#ffd0a0', 2.4, 12, 2);
+    const wingLimeL = new THREE.PointLight('#e8f1ff', 2.4, 12, 2);
     wingLimeL.position.set(-7.6, -0.25, -4.8);
-    const wingLimeR = new THREE.PointLight('#ffd0a0', 2.4, 12, 2);
+    const wingLimeR = new THREE.PointLight('#e8f1ff', 2.4, 12, 2);
     wingLimeR.position.set(7.6, -0.25, -4.8);
     scene.add(wingLimeL, wingLimeR);
 
     // Match the visible ceiling fixtures with warm, feathered architectural light pools.
     for (const x of [-3.9, 0, 3.9]) {
       const z = x === 0 ? -6.9 : -5.45;
-      const light = new THREE.SpotLight('#ffe7cf', 40, 12, 0.68, 1.0, 2);
+      const light = new THREE.SpotLight('#fff9f3', 40, 12, 0.68, 1.0, 2);
       light.position.set(x, 4.38, z);
       light.target.position.set(x * 1.12, -0.1, -7.6);
       scene.add(light, light.target);
     }
-    const rig = createShowroomPodiumRig();
+    const rig = createShowroomPodiumRig(renderer);
+    const finishes = createShowroomFinishes();
+    rig.assemblies.forEach(item => finishes.highlightProduct(item.modelGroup));
     scene.add(rig.root);
-    const backdrop = createPodiumBackdrop(renderer, scene, camera, rig.assemblies);
+    const backdrop = createPodiumBackdrop(renderer, scene, camera, rig);
 
     const maxAnisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
     let disposed = false;
@@ -231,7 +256,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       const height = host.clientHeight || window.innerHeight;
       viewportW = width;
       viewportH = height;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, compactView.matches ? 2 : 1.5));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       renderer.setSize(width, height, false);
       camera.aspect = width / Math.max(height, 1);
       camera.fov = camera.aspect < 0.72 ? 50 : 44;
@@ -244,22 +269,37 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
 
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2(99, 99);
-    const targetParallax = { x: 0, y: 0 };
-    const currentParallax = { x: 0, y: 0 };
+    const targetParallax = new THREE.Vector2();
+    const currentParallax = new THREE.Vector2();
+    let desktopSelection = -1;
+    const down = new THREE.Vector2();
+    const hoverTargets = rig.assemblies.flatMap(item => [item.podiumGroup, item.hitTarget]);
+    const clickTargets = rig.assemblies.flatMap(item => [item.podiumGroup, item.modelGroup, item.haloMesh]);
+    const pick = (targets: THREE.Object3D[]) => {
+      raycaster.setFromCamera(pointerNdc, camera);
+      for (const hit of raycaster.intersectObjects(targets, true)) {
+        const index = resolvePodiumIndex(hit.object);
+        if (index >= 0 && rig.assemblies[index].root.visible) return index;
+      }
+      return -1;
+    };
     let pointerDirty = false;
 
     const tmpTargetPos = new THREE.Vector3();
     const tmpLabelPos = new THREE.Vector3();
 
-    const onPointerMove = (e: PointerEvent) => {
-      if (compactView.matches) return;
+    const readPointer = (e: MouseEvent) => {
       const rect = renderer.domElement.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      targetParallax.x = pointerNdc.x * 0.45;
-      targetParallax.y = pointerNdc.y * 0.22;
-      pointerDirty = true;
+      if (!rect.width || !rect.height) return false;
+      pointerNdc.set(((e.clientX - rect.left) / rect.width) * 2 - 1,
+        1 - ((e.clientY - rect.top) / rect.height) * 2);
+      return true;
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (compactView.matches || e.pointerType === 'touch' || !readPointer(e)) return;
+      if (!reducedMotion.current) targetParallax.copy(pointerNdc);
+      pointerDirty = desktopSelection < 0;
       scheduleLoop();
     };
 
@@ -275,8 +315,38 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       }
     };
 
+    const select = (index: number) => {
+      onPointerLeave();
+      if (compactView.matches) {
+        if (index >= 0) setMobileIndex(index);
+        setOverview(index < 0);
+      } else {
+        desktopSelection = index;
+      }
+      scheduleLoop();
+    };
+    const onDown = (event: PointerEvent) => down.set(event.clientX, event.clientY);
+    const onClick = (event: MouseEvent) => {
+      if (!activePropRef.current || event.button !== 0 ||
+          Math.hypot(event.clientX - down.x, event.clientY - down.y) > 8 || !readPointer(event)) return;
+      // Only do the precise GLB triangle test on a click. Hover uses cheap proxies.
+      const index = pick(clickTargets);
+      if (index >= 0 || lastSelection >= 0) select(index);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && activePropRef.current && isInViewRef.current &&
+          (desktopSelection >= 0 || lastSelection >= 0)) select(-1);
+    };
+
     const dom = renderer.domElement;
-    const restore = () => { backdrop.invalidate(); scheduleLoop(); };
+    dom.addEventListener('pointerdown', onDown);
+    dom.addEventListener('click', onClick);
+    window.addEventListener('keydown', onKey);
+    const restore = () => {
+      rig.assemblies.forEach(item => item.refreshReflection?.());
+      backdrop.invalidate();
+      scheduleLoop();
+    };
     dom.addEventListener('webglcontextrestored', restore);
     dom.addEventListener('pointermove', onPointerMove);
     dom.addEventListener('pointerleave', onPointerLeave);
@@ -290,6 +360,12 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
     const center = new THREE.Vector3();
     const size = new THREE.Vector3();
     const focusPosition = new THREE.Vector3();
+    const destination = new THREE.Vector3();
+    const heroTarget = new THREE.Vector3(0, 0.16, -1.6);
+    const lookTarget = heroTarget.clone();
+    let initialized = false;
+    let wasCompact = compactView.matches;
+    let gliding = false;
 
     const renderFrame = (now: number) => {
       const previousTime = lastNow;
@@ -301,57 +377,38 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
         entryProgress = Math.min(1, entryProgress + dt * 1.65);
       }
 
-      const parallaxAlpha = 1 - Math.exp(-5.2 * dt);
-      currentParallax.x += (targetParallax.x - currentParallax.x) * parallaxAlpha;
-      currentParallax.y += (targetParallax.y - currentParallax.y) * parallaxAlpha;
+      if (compact !== wasCompact) {
+        desktopSelection = -1;
+        wasCompact = compact;
+        onPointerLeave();
+      }
+      if (reducedMotion.current || compact) targetParallax.set(0, 0);
+      currentParallax.lerp(targetParallax, 1 - Math.exp(-4.2 * dt));
+      const parallaxMoving = currentParallax.distanceToSquared(targetParallax) > 1e-6;
+      if (!parallaxMoving) currentParallax.copy(targetParallax);
 
-      // Wide elevated hero framing of the full amphitheater arc + centered STINNZO wall logo
-      const responsivePullback =
-        camera.aspect < 1.55 ? 11.4 * Math.pow(1.55 / Math.max(camera.aspect, 0.42), 0.62) : 10.65;
-
-      camera.position.x = currentParallax.x * 0.68;
-      camera.position.y = (camera.aspect < 0.72 ? 1.28 : 1.54) + currentParallax.y * 0.24;
-      camera.position.z = responsivePullback;
-      camera.lookAt(0, 0.16, -1.6);
-      const focus = compact && !mobileSelection.current.overview;
-      const selected = rig.assemblies[mobileSelection.current.index];
-      const selection = focus ? mobileSelection.current.index : -1;
+      const selection = compact ? (mobileSelection.current.overview ? -1 : mobileSelection.current.index) : desktopSelection;
+      const selected = rig.assemblies[selection];
+      const focus = selection >= 0;
       if (selection !== lastSelection) {
         lastSelection = selection;
+        section.dataset.focusedProduct = selected?.spec.id ?? '';
         backdrop.invalidate();
-        phaseTime = 0;
+        if (compact) phaseTime = 0;
         framedIndex = -1;
       }
       const autoplay = !reducedMotion.current;
       if (autoplay) phaseTime += Math.max(0, (now - previousTime) / 1000);
-      rig.assemblies.forEach((item, i) => { item.root.visible = !focus || i === mobileSelection.current.index; });
-      if (compact && hoveredIdxRef.current >= 0) onPointerLeave();
-      rig.brandLogo.visible = !focus;
-      camera.updateMatrixWorld();
-
-      if (pointerDirty && activePropRef.current) {
+      if (pointerDirty && activePropRef.current && !focus) {
         pointerDirty = false;
-        raycaster.setFromCamera(pointerNdc, camera);
-        const hits = raycaster.intersectObjects(rig.hitTargets, true);
-        // Pick strictly the closest non-ignored hit (prevents triggering background products)
-        let nextIdx = -1;
-        for (const hit of hits) {
-          const resolved = resolvePodiumIndex(hit.object);
-          if (resolved >= 0) {
-            nextIdx = resolved;
-            break;
-          }
-        }
+        const nextIdx = pick(hoverTargets);
         if (nextIdx !== hoveredIdxRef.current) {
           hoveredIdxRef.current = nextIdx;
           setHoveredProductId(nextIdx >= 0 ? PODIUM_SPECS[nextIdx].id : null);
         }
       }
 
-      // Stop at subpixel differences. Pointer, resize and asset events wake the scene.
-      let moving = entryProgress < 1 ||
-        Math.abs(targetParallax.x - currentParallax.x) > 0.0001 ||
-        Math.abs(targetParallax.y - currentParallax.y) > 0.0001;
+      let moving = entryProgress < 1;
       const posAlpha = 1 - Math.exp(-7.2 * dt);
       const hoverAlpha = 1 - Math.exp(-9.2 * dt);
 
@@ -380,39 +437,61 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
             item.root.position.distanceToSquared(tmpTargetPos) > 1e-8 ||
             Math.abs(nextScale - targetScale) > 0.0001) moving = true;
 
-        if (focus && idx !== selection) return;
-        const rest = focus ? 0 : item.spec.homeYaw;
-        const yaw = autoplay ? presentationYaw(phaseTime, idx, focus) : 0;
+        const single = compact && focus && idx === selection;
+        const rest = single ? 0 : item.spec.homeYaw;
+        const yaw = autoplay ? presentationYaw(phaseTime, idx, single) : 0;
         item.modelGroup.rotation.y = rest + yaw;
 
-        const haloMat = item.haloMesh.material as THREE.MeshStandardMaterial;
-        const baseGlow = item.spec.tier === 'fg' ? 0.22 : 0.72;
-        haloMat.emissiveIntensity = baseGlow + item.hoverAmount * (item.spec.tier === 'fg' ? 0.08 : 0.2);
+        item.productShadow.rotation.z = item.modelGroup.rotation.y;
       });
 
-      // Tall columns and floor shadows should never shift the product off centre.
-      if (focus && selected) {
-        // Measure once at neutral yaw. A turning product must not pump the zoom.
-        if (framedIndex !== selection) {
-          const yaw = selected.modelGroup.rotation.y;
-          selected.modelGroup.rotation.y = 0;
-          selected.root.updateWorldMatrix(true, true);
-          neutralBounds.setFromObject(selected.modelGroup);
-          selected.modelGroup.rotation.y = yaw;
-          if (neutralBounds.isEmpty()) selected.modelGroup.getWorldPosition(center);
-          else neutralBounds.getCenter(center);
-          neutralBounds.getSize(size);
-          const halfWidth = Math.max(size.x * 0.68, selected.spec.podiumRadius * 1.08);
-          const halfHeight = Math.max(size.y * 0.8, halfWidth * 0.58);
-          const distance = Math.max(halfHeight, halfWidth / camera.aspect)
-            / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) + size.z / 2;
-          focusPosition.set(center.x, center.y + distance * 0.12, center.z + distance);
-          framedIndex = selection;
-        }
-        camera.position.copy(focusPosition);
-        camera.lookAt(center);
-        camera.updateMatrixWorld();
+      // Measure at neutral yaw in product space. Hover scale and the turntable
+      // must not change the destination while the camera is in flight.
+      if (selected && framedIndex !== selection) {
+        const yaw = selected.modelGroup.rotation.y;
+        selected.modelGroup.rotation.y = 0;
+        selected.root.updateWorldMatrix(true, true);
+        neutralBounds.setFromObject(selected.modelGroup);
+        selected.modelGroup.rotation.y = yaw;
+        selected.modelGroup.updateMatrixWorld(true);
+        neutralBounds.getSize(size).divideScalar(selected.root.scale.x);
+        center.copy(selected.spec.homePos);
+        center.y += 0.025 + size.y / 2;
+        const halfWidth = Math.max(size.x * 0.68, selected.spec.podiumRadius * 1.08);
+        const halfHeight = Math.max(size.y * 0.8, halfWidth * (compact ? 0.58 : 0.68));
+        const distance = Math.max(halfHeight, halfWidth / camera.aspect)
+          / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) + size.z / 2;
+        const angle = compact ? 0 : selected.spec.homeYaw;
+        focusPosition.set(Math.sin(angle), 0.12, Math.cos(angle)).multiplyScalar(distance).add(center);
+        framedIndex = selection;
       }
+      if (focus) {
+        destination.copy(focusPosition);
+      } else {
+        const pullback = camera.aspect < 1.55 ? 11.4 * Math.pow(1.55 / Math.max(camera.aspect, 0.42), 0.62) : 10.65;
+        destination.set(0, camera.aspect < 0.72 ? 1.28 : 1.54, pullback * 1.03);
+      }
+      destination.x += currentParallax.x * (focus ? 0.16 : 0.31);
+      destination.y += currentParallax.y * (focus ? 0.075 : 0.11);
+      const aim = focus ? center : heroTarget;
+      const blend = !initialized || reducedMotion.current ? 1 : 1 - Math.exp(-6.8 * dt);
+      initialized = true;
+      camera.position.lerp(destination, blend);
+      lookTarget.lerp(aim, blend);
+      const previouslyGliding = gliding;
+      gliding = parallaxMoving || camera.position.distanceToSquared(destination) > 1e-6 ||
+        lookTarget.distanceToSquared(aim) > 1e-6;
+      if (!gliding) {
+        camera.position.copy(destination);
+        lookTarget.copy(aim);
+      }
+      camera.lookAt(lookTarget);
+      camera.updateMatrixWorld();
+      // Keep the room visible through the flight, including mobile overview.
+      const isolated = compact && focus && !gliding;
+      rig.assemblies.forEach((item, i) => { item.root.visible = !isolated || i === selection; });
+      rig.brandLogo.visible = !isolated;
+      if (previouslyGliding !== gliding) section.dataset.cameraMoving = String(gliding);
 
       // Position single hover pill directly above whichever product is hovered
       const pillWrap = hoverPillRef.current;
@@ -427,8 +506,8 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
         pillWrap.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%)`;
       }
 
-      backdrop.render(!moving && autoplay);
-      return moving || autoplay;
+      backdrop.render(!moving && !gliding && autoplay, moving);
+      return moving || gliding || autoplay;
     };
 
     function scheduleLoop() {
@@ -492,13 +571,13 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
               const original = Array.isArray(child.material) ? child.material : [child.material];
               const mats = original.map(mat => {
                 if (!(mat instanceof THREE.MeshStandardMaterial)) return mat;
-                const local = mat.clone();
+                const local = id === 'x80' ? showroomX80Material(mat) : mat.clone();
                 correctedMaterials.push(local);
                 local.emissive.setHex(0x000000);
-                local.emissiveIntensity = 0;
+                if (id !== 'x80') local.emissiveIntensity = 0;
                 local.roughness = Math.max(local.roughness, 0.36);
                 local.envMapIntensity = 0.9;
-                if (id === 'x80') configureX80Display(local);
+                if (id === 'x6') softenX6Shell(local);
                 if (id === 'x8') dimX8Panel(local);
                 return local;
               });
@@ -509,6 +588,14 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
           assembly.modelGroup.clear();
           assembly.modelGroup.position.set(0, 0, 0);
           assembly.modelGroup.add(model);
+          assembly.fitShadow(bounds.getSize(size).multiply(assembly.modelGroup.scale));
+          if (id === 'x80') assembly.modelGroup.add(finishes.glare, finishes.speakers);
+          if (id === 'x6' || id === 'x8') {
+            model.traverse(node => {
+              if (node instanceof THREE.Mesh) finishes.finishCamera(node, id);
+            });
+          }
+          finishes.highlightProduct(assembly.modelGroup);
           backdrop.register(podiumIndex);
           framedIndex = -1;
           loadedForeground.add(id);
@@ -542,10 +629,14 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       if (rafId !== 0) cancelAnimationFrame(rafId);
       visibilityObserver.disconnect();
       resizeObserver.disconnect();
+      dom.removeEventListener('pointerdown', onDown);
+      dom.removeEventListener('click', onClick);
+      window.removeEventListener('keydown', onKey);
       dom.removeEventListener('webglcontextrestored', restore);
       dom.removeEventListener('pointermove', onPointerMove);
       dom.removeEventListener('pointerleave', onPointerLeave);
       correctedMaterials.forEach(m => m.dispose());
+      finishes.dispose();
       environment.dispose();
       backdrop.dispose();
       rig.dispose();
