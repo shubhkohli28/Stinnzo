@@ -66,16 +66,6 @@ export default function ProductsHero3D({ activeId }: { activeId: SpotlightProduc
     controls.maxPolarAngle = Math.PI / 2 + 0.18;
     controls.target.set(0, 0.02, 0);
 
-    let isUserDragging = false;
-    const onControlStart = () => {
-      isUserDragging = true;
-    };
-    const onControlEnd = () => {
-      isUserDragging = false;
-    };
-    controls.addEventListener('start', onControlStart);
-    controls.addEventListener('end', onControlEnd);
-
     const resize = () => {
       const w = host.clientWidth || 420;
       const h = host.clientHeight || 360;
@@ -171,7 +161,6 @@ export default function ProductsHero3D({ activeId }: { activeId: SpotlightProduc
       rafId = requestAnimationFrame(animate);
       const dt = Math.min(Math.max((now - lastNow) * 0.001, 0.001), 0.05);
       lastNow = now;
-      const t = (now - start) * 0.001;
 
       if (activeModel) {
         if (entryProgress < 1) {
@@ -180,9 +169,6 @@ export default function ProductsHero3D({ activeId }: { activeId: SpotlightProduc
         const ease = 1 - Math.pow(1 - entryProgress, 3);
         turntable.scale.setScalar(0.88 + 0.12 * ease);
         turntable.position.y = (1 - ease) * -0.18;
-        if (!isUserDragging) {
-          turntable.rotation.y = Math.sin(t * 0.6) * 0.22 + (1 - ease) * -0.35;
-        }
       }
 
       controls.update();
@@ -195,7 +181,6 @@ export default function ProductsHero3D({ activeId }: { activeId: SpotlightProduc
 
       if (activeId === 'x80') {
         const glb = await loadCachedGlbClone('/models/stinnzo-x80.glb', 4);
-        glb.rotation.set(Math.PI / 2, 0, 0);
         const holder = new THREE.Group();
         holder.add(glb);
         model = holder;
@@ -234,8 +219,6 @@ export default function ProductsHero3D({ activeId }: { activeId: SpotlightProduc
       controller.abort();
       cancelAnimationFrame(rafId);
       observer.disconnect();
-      controls.removeEventListener('start', onControlStart);
-      controls.removeEventListener('end', onControlEnd);
       controls.dispose();
 
       if (activeModel && ownsActiveResources) {

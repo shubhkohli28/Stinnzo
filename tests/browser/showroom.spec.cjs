@@ -119,3 +119,26 @@ test('desktop homepage renders all foreground GLBs for final material review', a
   await expect(podium).toHaveAttribute('data-models-ready','true',{timeout:90000});
   await page.screenshot({path:info.outputPath('desktop-material-review.png'),timeout:60000});
 });
+
+test('phone showroom keeps product selection across orientation changes', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile', 'Touch navigation');
+  test.setTimeout(180000);
+  await page.goto('/?home=1', { waitUntil: 'domcontentloaded' });
+  const stage = page.locator('#showroom-3d');
+  await expect(stage).toHaveAttribute('data-models-ready', 'true', { timeout: 90000 });
+  const next = stage.getByRole('button', { name: 'Next product' });
+  await next.click();
+  await expect(stage.getByRole('heading')).toHaveText('Diamond X80');
+  await expect(stage.getByRole('link', { name: /Explore X80/ })).toHaveAttribute('href', '/products/x80');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(next).toBeInViewport();
+  await expect(stage.getByRole('heading')).toHaveText('Diamond X80');
+  await stage.getByRole('button', { name: 'Full showroom' }).click();
+  await expect(stage.getByRole('heading')).toHaveText('Explore STINNZO');
+  await stage.getByRole('button', { name: 'Product view' }).click();
+  await page.setViewportSize({ width: 320, height: 740 });
+  await expect(stage.getByRole('heading')).toHaveText('Diamond X80');
+  await stage.getByRole('button', { name: 'Previous product' }).click();
+  await expect(stage.getByRole('heading')).toHaveText('Stinnzo X6');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});

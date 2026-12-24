@@ -77,6 +77,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
   const [overview, setOverview] = useState(false);
   const mobileSelection = useRef({ index: 0, overview: false });
   mobileSelection.current = { index: mobileIndex, overview };
+  useEffect(() => { scheduleResumeRef.current?.(); }, [mobileIndex, overview]);
   const swipeStart = useRef<{x:number;y:number}|null>(null);
   const moveProduct = (delta:number) => { setOverview(false); setMobileIndex(i => (i + delta + PODIUM_SPECS.length) % PODIUM_SPECS.length); };
   const [hoveredProductId, setHoveredProductId] = useState<string | null>(null);
@@ -115,8 +116,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       return;
     }
 
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, window.matchMedia('(max-width: 720px)').matches ? 2 : 1.5);
-    renderer.setPixelRatio(pixelRatio);
+    const compactView = window.matchMedia('(max-width: 768px), (max-width: 980px) and (max-height: 540px) and (pointer: coarse)');
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
@@ -223,10 +223,12 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       const height = host.clientHeight || window.innerHeight;
       viewportW = width;
       viewportH = height;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, compactView.matches ? 2 : 1.5));
       renderer.setSize(width, height, false);
       camera.aspect = width / Math.max(height, 1);
       camera.fov = camera.aspect < 0.72 ? 50 : 44;
       camera.updateProjectionMatrix();
+      scheduleResumeRef.current?.();
     };
     resize();
     const resizeObserver = new ResizeObserver(resize);
@@ -242,6 +244,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
     const tmpLabelPos = new THREE.Vector3();
 
     const onPointerMove = (e: PointerEvent) => {
+      if (compactView.matches) return;
       const rect = renderer.domElement.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -274,7 +277,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
     const renderFrame = (now: number) => {
       const dt = Math.min(Math.max((now - lastNow) * 0.001, 0.001), 0.05);
       lastNow = now;
-      const elapsed = (now - startTime) * 0.001;
+      const compact = compactView.matches;
 
       if (entryProgress < 1) {
         entryProgress = Math.min(1, entryProgress + dt * 1.65);
@@ -292,10 +295,10 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       camera.position.y = (camera.aspect < 0.72 ? 1.28 : 1.54) + currentParallax.y * 0.24;
       camera.position.z = responsivePullback;
       camera.lookAt(0, 0.16, -1.6);
-      const focus = window.matchMedia('(max-width: 720px)').matches && !mobileSelection.current.overview;
+      const focus = compact && !mobileSelection.current.overview;
       const selected = rig.assemblies[mobileSelection.current.index];
       rig.assemblies.forEach((item, i) => { item.root.visible = !focus || i === mobileSelection.current.index; });
-      const portrait = window.matchMedia('(max-width: 720px) and (orientation: portrait)').matches;
+      if (compact && hoveredIdxRef.current >= 0) onPointerLeave();
       rig.brandLogo.visible = !focus;
       camera.updateMatrixWorld();
 
@@ -319,12 +322,11 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       }
 
       const posAlpha = 1 - Math.exp(-7.2 * dt);
-      const yawAlpha = 1 - Math.exp(-9.0 * dt);
       const hoverAlpha = 1 - Math.exp(-9.2 * dt);
 
       rig.assemblies.forEach((item, idx) => {
-        const isHovered = !portrait && hoveredIdxRef.current === idx;
-        item.hoverAmount += ((isHovered ? 1 : 0) - item.hoverAmount) * hoverAlpha;
+        const isHovered = !compact && hoveredIdxRef.current === idx;
+        item.hoverAmount = compact ? 0 : THREE.MathUtils.lerp(item.hoverAmount, Number(isHovered), hoverAlpha);
 
         const delayFactor = idx * 0.06;
         const localReveal = Math.max(0, Math.min(1, (entryProgress - delayFactor) / (1 - delayFactor)));
@@ -333,45 +335,38 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
 
         tmpTargetPos.set(
           item.spec.homePos.x,
-          item.spec.homePos.y + (portrait ? 0 : riseOffset) + item.hoverAmount * 0.09,
+          item.spec.homePos.y + (compact ? 0 : riseOffset) + item.hoverAmount * 0.09,
           item.spec.homePos.z
         );
 
-        if (portrait) item.root.position.copy(tmpTargetPos); else item.root.position.lerp(tmpTargetPos, posAlpha);
+        if (compact) item.root.position.copy(tmpTargetPos); else item.root.position.lerp(tmpTargetPos, posAlpha);
 
         const targetScale = 1 + item.hoverAmount * 0.04;
         const nextScale = THREE.MathUtils.lerp(item.root.scale.x, targetScale, posAlpha);
-        item.root.scale.setScalar(nextScale);
+        item.root.scale.setScalar(compact ? 1 : nextScale);
 
-        item.modelGroup.rotation.y = portrait ? item.spec.homeYaw : THREE.MathUtils.lerp(item.modelGroup.rotation.y, item.spec.homeYaw, yawAlpha);
-        item.turntable.rotation.x = THREE.MathUtils.lerp(item.turntable.rotation.x, 0, yawAlpha);
-        if (item.spinAngle === undefined) item.spinAngle = 0;
-        if (!portrait && !isHovered) item.spinAngle += dt * 0.16;
-        // Foreground trio uses smooth gimbal sway so their logos stay readable; rear units spin continuously
-        item.turntable.rotation.y =
-          portrait ? 0 : item.spec.tier === 'fg'
-            ? Math.sin(elapsed * 0.6 + item.spinOffset) * 0.22
-            : Math.sin(elapsed * 0.55 + item.spinOffset) * 0.35 + item.spinAngle;
+        item.modelGroup.rotation.y = focus ? 0 : item.spec.homeYaw;
 
         const haloMat = item.haloMesh.material as THREE.MeshStandardMaterial;
         const baseGlow = item.spec.tier === 'fg' ? 0.22 : 0.72;
         haloMat.emissiveIntensity = baseGlow + item.hoverAmount * (item.spec.tier === 'fg' ? 0.08 : 0.2);
       });
 
-      // Frame the actual product and pedestal together, not their nominal stage position.
+      // Tall columns and floor shadows should never shift the product off centre.
       if (focus && selected) {
         selected.root.updateWorldMatrix(true, true);
         const bounds = new THREE.Box3().setFromObject(selected.modelGroup);
-        bounds.union(new THREE.Box3().setFromObject(selected.podiumGroup));
-        if (!bounds.isEmpty()) {
-          const center = bounds.getCenter(new THREE.Vector3());
-          const size = bounds.getSize(new THREE.Vector3());
-          const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
-          const distance = Math.max(size.y / (2 * Math.tan(halfFov)), size.x / (2 * Math.tan(halfFov) * camera.aspect)) * 1.22 + size.z / 2;
-          camera.position.set(center.x, center.y + distance * 0.12, center.z + distance);
-          camera.lookAt(center);
-          camera.updateMatrixWorld();
-        }
+        const center = bounds.isEmpty()
+          ? selected.modelGroup.getWorldPosition(new THREE.Vector3())
+          : bounds.getCenter(new THREE.Vector3());
+        const size = bounds.getSize(new THREE.Vector3());
+        const halfWidth = Math.max(size.x * 0.68, selected.spec.podiumRadius * 1.08);
+        const halfHeight = Math.max(size.y * 0.8, halfWidth * 0.58);
+        const distance = Math.max(halfHeight, halfWidth / camera.aspect)
+          / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) + size.z / 2;
+        camera.position.set(center.x, center.y + distance * 0.12, center.z + distance);
+        camera.lookAt(center);
+        camera.updateMatrixWorld();
       }
 
       // Position single hover pill directly above whichever product is hovered
@@ -401,19 +396,20 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       rafId = 0;
       if (disposed || !isInViewRef.current || !activePropRef.current) return;
       renderFrame(now);
+      if (compactView.matches) return;
       rafId = requestAnimationFrame(tick);
     };
 
     scheduleResumeRef.current = scheduleLoop;
 
     // Scale foreground GLBs (~20% more compact) so units & side pods sit cleanly inside the circular rings.
-    const foregroundGlbs: { id: string; url: string; rx?: number; widthRatio: number }[] = [
+    const foregroundGlbs: { id: string; url: string; widthRatio: number }[] = [
       { id: 'x6', url: '/models/stinnzo-x6.glb', widthRatio: 1.24 },
       { id: 'x80', url: '/models/stinnzo-x80.glb', widthRatio: 1.32 },
       { id: 'x8', url: '/models/stinnzo-x8.glb', widthRatio: 1.22 },
     ];
     const loadedForeground = new Set<string>();
-    foregroundGlbs.forEach(({ id, url, rx, widthRatio }) => {
+    foregroundGlbs.forEach(({ id, url, widthRatio }) => {
       const assembly = rig.assemblies.find((item) => item.spec.id === id);
       const podiumIndex = rig.assemblies.findIndex((item) => item.spec.id === id);
       if (!assembly) return;
@@ -422,7 +418,6 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
         .then((model) => {
           if (disposed) return;
 
-          if (rx) model.rotation.set(rx, 0, 0);
           model.updateMatrixWorld(true);
           const bounds = new THREE.Box3().setFromObject(model);
           const size = bounds.getSize(new THREE.Vector3());
@@ -532,7 +527,11 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       <div className={styles.mobileShowroomControls}>
         <div aria-live="polite"><small>{overview ? 'THE COLLECTION' : PODIUM_SPECS[mobileIndex].category}</small><h2>{overview ? 'Explore STINNZO' : PODIUM_SPECS[mobileIndex].shortLabel}</h2></div>
         <div className={styles.mobileShowroomArrows}><button type="button" aria-label="Previous product" onClick={()=>moveProduct(-1)}>←</button><span>{mobileIndex+1} / {PODIUM_SPECS.length}</span><button type="button" aria-label="Next product" onClick={()=>moveProduct(1)}>→</button></div>
-        <a href={PODIUM_SPECS[mobileIndex].href}>Explore products ↗</a>
+        {!overview && PODIUM_SPECS[mobileIndex].id === 'x80' ? (
+          <a href="/products/x80">Explore X80 ↗</a>
+        ) : (
+          <a href="/products">Explore products ↗</a>
+        )}
       </div>
 
       <div className={styles.podiumLabelsLayer} aria-live="polite">

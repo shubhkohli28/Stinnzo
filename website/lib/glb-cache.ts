@@ -44,6 +44,8 @@ export async function loadCachedGlbClone(url: string, maxAnisotropy = 4): Promis
 
   const template = await promise;
   const clone = template.clone(true);
+  // The X80 ships face-up. Orient the clone before either viewer measures it.
+  if (url === '/models/stinnzo-x80.glb') clone.rotation.x = Math.PI / 2;
   applyTextureQuality(clone, maxAnisotropy);
   return clone;
 }
