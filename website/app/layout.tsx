@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Geist } from 'next/font/google';
 import SideNav from '../components/side-nav';
 import './globals.css';
@@ -9,6 +9,12 @@ const geist = Geist({
   weight: ['400', '600'],
   variable: '--font-geist',
 });
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+};
 
 export const metadata: Metadata = {
   title: 'STINNZO WORLD — Interactive 3D Showroom',
