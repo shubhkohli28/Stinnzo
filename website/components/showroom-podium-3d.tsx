@@ -292,7 +292,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       camera.position.y = (camera.aspect < 0.72 ? 1.28 : 1.54) + currentParallax.y * 0.24;
       camera.position.z = responsivePullback;
       camera.lookAt(0, 0.16, -1.6);
-      const focus = window.matchMedia('(max-width: 720px) and (orientation: portrait)').matches && !mobileSelection.current.overview;
+      const focus = window.matchMedia('(max-width: 720px)').matches && !mobileSelection.current.overview;
       const selected = rig.assemblies[mobileSelection.current.index];
       rig.assemblies.forEach((item, i) => { item.root.visible = !focus || i === mobileSelection.current.index; });
       const portrait = window.matchMedia('(max-width: 720px) and (orientation: portrait)').matches;
