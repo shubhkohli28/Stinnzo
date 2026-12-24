@@ -2,8 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { Maximize2, Pause, Play, X } from 'lucide-react';
-import { configureX80Display, drawX80Display } from '../lib/x80-display';
+import { configureX80Display } from '../lib/x80-display';
 import { createPodiumBackdrop } from './podium-backdrop';
 import { buildStudioEnvironment } from './amphitheater-stage-3d';
 import { createShowroomPodiumRig, PODIUM_SPECS } from './podium-models-3d';
@@ -11,48 +10,24 @@ import { loadCachedGlbClone, preloadShowroomGlbs } from '../lib/glb-cache';
 import styles from '../app/landing.module.css';
 
 
-// Apply localized atlas corrections to showroom-only material clones.
-// Original GLBs and cached textures remain unchanged.
-function correctedAtlas(source: THREE.Texture, id: string, surface = false, maskSource?: THREE.Texture): THREE.Texture | null {
-  const image = source.image as CanvasImageSource & { width: number; height: number };
-  if (!image || image.width !== 2048 || image.height !== 2048) return null;
-  const canvas = document.createElement('canvas');
-  canvas.width = image.width; canvas.height = image.height;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-  ctx.drawImage(image, 0, 0);
-  const rect = id === 'x8' ? [10, 1419, 530, 279] : [443, 701, 116, 1126];
-  const [x,y,w,h] = rect;
-  const data = ctx.getImageData(x,y,w,h);
-  let mask = data.data;
-  if (surface && maskSource) {
-    const maskCanvas = document.createElement('canvas');
-    maskCanvas.width = w; maskCanvas.height = h;
-    const maskCtx = maskCanvas.getContext('2d');
-    if (!maskCtx) return null;
-    maskCtx.drawImage(maskSource.image as CanvasImageSource,x,y,w,h,0,0,w,h);
-    mask = maskCtx.getImageData(0,0,w,h).data;
-  }
-  for (let i=0;i<data.data.length;i+=4) {
-    const r=data.data[i], g=data.data[i+1], b=data.data[i+2];
-    if (id === 'x8') {
-      if (surface) {
-        if (mask[i] > mask[i+1]*1.35 && mask[i] > mask[i+2]*1.35) {
-          data.data[i+1]=214; data.data[i+2]=10;
-        }
+// Preserve the original X8 texture and material maps. Limit the white softbox
+// reflection using the texture's own RGB ratios and a single brightness scale.
+function dimX8Panel(material: THREE.MeshStandardMaterial) {
+  const image = material.map?.image as { width: number; height: number } | undefined;
+  if (image?.width !== 2048 || image.height !== 2048) return;
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <colorspace_fragment>', `
+      #include <colorspace_fragment>
+      vec2 atlasPx = vMapUv * 2048.0;
+      if (atlasPx.x >= 10.0 && atlasPx.x < 540.0 &&
+          atlasPx.y >= 1419.0 && atlasPx.y < 1698.0 &&
+          diffuseColor.r > 1.9 * max(diffuseColor.g, diffuseColor.b)) {
+        vec3 original = linearToOutputTexel(diffuseColor).rgb;
+        float shade = min(1.0, gl_FragColor.r / max(original.r, 0.001));
+        gl_FragColor.rgb = original * (0.85 * shade);
       }
-      else if (r > g*1.35 && r > b*1.35) {
-        data.data[i]=143; data.data[i+1]=29; data.data[i+2]=29;
-      }
-    } else if (!surface && Math.max(r,g,b)<190) {
-      for(let c=0;c<3;c++) data.data[i+c]*=0.86;
-    }
-  }
-  ctx.putImageData(data,x,y);
-  const texture = source.clone();
-  texture.source = new THREE.Source(canvas);
-  texture.needsUpdate=true;
-  return texture;
+    `);
+  };
 }
 
 function resolvePodiumIndex(obj: THREE.Object3D | null): number {
@@ -67,25 +42,17 @@ function resolvePodiumIndex(obj: THREE.Object3D | null): number {
   return -1;
 }
 
-// Each presentation is a gentle turn out and back. Alternate directions each pass.
+// Independent, front-facing sweeps. Start a selected mobile product head-on.
 const turns = [
-  { group: 1, delay: 0, degrees: 19 }, { group: 0, delay: 0, degrees: -12 },
-  { group: 2, delay: 0, degrees: -19 }, { group: 2, delay: 0.6, degrees: 23 },
-  { group: 0, delay: 0.4, degrees: -22 }, { group: 1, delay: 0.8, degrees: 22 },
-  { group: 2, delay: 1, degrees: -24 }, { group: 0, delay: 1, degrees: 24 },
+  { degrees: 32, period: 10, phase: -0.6 }, { degrees: 21, period: 9, phase: 0 },
+  { degrees: -32, period: 11, phase: 0.8 }, { degrees: 34, period: 12, phase: 1.2 },
+  { degrees: -30, period: 10, phase: -1 }, { degrees: 31, period: 11, phase: 0.4 },
+  { degrees: -35, period: 9, phase: 1.4 }, { degrees: 35, period: 12, phase: -0.3 },
 ];
-const turnDuration = 5;
-const slotDuration = 7;
 
 function presentationYaw(seconds: number, index: number, single: boolean) {
-  const turn = turns[index];
-  const slot = Math.floor(seconds / slotDuration);
-  if (!single && turn.group !== slot % 3) return 0;
-  const phase = seconds % slotDuration - (single ? 0 : turn.delay);
-  if (phase <= 0 || phase >= turnDuration) return 0;
-  const direction = Math.floor(slot / (single ? 1 : 3)) % 2 ? -1 : 1;
-  const ease = 0.5 - 0.5 * Math.cos(phase * 2 * Math.PI / turnDuration);
-  return direction * THREE.MathUtils.degToRad(turn.degrees) * ease;
+  const { degrees, period, phase } = turns[index];
+  return THREE.MathUtils.degToRad(degrees) * Math.sin(seconds * 2 * Math.PI / period + (single ? 0 : phase));
 }
 
 export default function ShowroomPodium3D({ active = true }: { active?: boolean }) {
@@ -97,21 +64,13 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
   const hoveredIdxRef = useRef(-1);
   const scheduleResumeRef = useRef<(() => void) | null>(null);
 
-  const [paused, setPaused] = useState(false);
-  const pausedRef = useRef(false);
-  const screenRef = useRef<HTMLCanvasElement>(null);
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const [screenReady, setScreenReady] = useState(false);
-
-  const setMotionPaused = (value: boolean) => {
-    pausedRef.current = value;
-    setPaused(value);
-    scheduleResumeRef.current?.();
-  };
-
+  const reducedMotion = useRef(false);
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const sync = () => setMotionPaused(preference.matches);
+    const sync = () => {
+      reducedMotion.current = preference.matches;
+      scheduleResumeRef.current?.();
+    };
     sync();
     preference.addEventListener('change', sync);
     return () => preference.removeEventListener('change', sync);
@@ -256,11 +215,10 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
     }
     const rig = createShowroomPodiumRig();
     scene.add(rig.root);
-    const backdrop = createPodiumBackdrop(renderer, scene, camera, rig.assemblies, turns.map(t => t.group));
+    const backdrop = createPodiumBackdrop(renderer, scene, camera, rig.assemblies);
 
     const maxAnisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
     let disposed = false;
-    const correctedTextures: THREE.Texture[] = [];
     const correctedMaterials: THREE.Material[] = [];
     let viewportW = host.clientWidth || window.innerWidth;
     let viewportH = host.clientHeight || window.innerHeight;
@@ -328,13 +286,13 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
     let lastNow = performance.now();
     let phaseTime = 0;
     let lastSelection = -1;
-    let wakeTimer = 0;
     const neutralBounds = new THREE.Box3();
     const center = new THREE.Vector3();
     const size = new THREE.Vector3();
     const focusPosition = new THREE.Vector3();
 
     const renderFrame = (now: number) => {
+      const previousTime = lastNow;
       const dt = Math.min(Math.max((now - lastNow) * 0.001, 0.001), 0.05);
       lastNow = now;
       const compact = compactView.matches;
@@ -364,8 +322,8 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
         phaseTime = 0;
         framedIndex = -1;
       }
-      const autoplay = !pausedRef.current && !dialogRef.current?.open && section.dataset.modelsReady === 'true';
-      if (autoplay) phaseTime += dt;
+      const autoplay = !reducedMotion.current;
+      if (autoplay) phaseTime += Math.max(0, (now - previousTime) / 1000);
       rig.assemblies.forEach((item, i) => { item.root.visible = !focus || i === mobileSelection.current.index; });
       if (compact && hoveredIdxRef.current >= 0) onPointerLeave();
       rig.brandLogo.visible = !focus;
@@ -424,8 +382,8 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
 
         if (focus && idx !== selection) return;
         const rest = focus ? 0 : item.spec.homeYaw;
-        const yaw = presentationYaw(phaseTime, idx, focus);
-        item.modelGroup.rotation.y = rest + yaw * (1 - item.hoverAmount);
+        const yaw = autoplay ? presentationYaw(phaseTime, idx, focus) : 0;
+        item.modelGroup.rotation.y = rest + yaw;
 
         const haloMat = item.haloMesh.material as THREE.MeshStandardMaterial;
         const baseGlow = item.spec.tier === 'fg' ? 0.22 : 0.72;
@@ -469,26 +427,12 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
         pillWrap.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%)`;
       }
 
-      const group = focus ? turns[selection].group : Math.floor(phaseTime / slotDuration) % 3;
-      backdrop.render(!moving && autoplay ? group : -1);
-      const phase = phaseTime % slotDuration;
-      // No redraws while every product is resting. Input cancels the timer.
-      if (autoplay && !moving && phase >= turnDuration + (focus ? 0 : 1)) {
-        const remaining = slotDuration - phase;
-        wakeTimer = window.setTimeout(() => {
-          wakeTimer = 0;
-          phaseTime += remaining;
-          scheduleLoop();
-        }, remaining * 1000);
-        return false;
-      }
+      backdrop.render(!moving && autoplay);
       return moving || autoplay;
     };
 
     function scheduleLoop() {
-      window.clearTimeout(wakeTimer);
-      wakeTimer = 0;
-      if (disposed || rafId !== 0 || document.hidden || dialogRef.current?.open) return;
+      if (disposed || rafId !== 0 || document.hidden) return;
       if (!isInViewRef.current || !activePropRef.current) return;
       lastNow = performance.now();
       rafId = requestAnimationFrame(tick);
@@ -496,9 +440,9 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
 
     const tick = (now: number) => {
       rafId = 0;
-      if (disposed || document.hidden || dialogRef.current?.open || !isInViewRef.current || !activePropRef.current) return;
+      if (disposed || document.hidden || !isInViewRef.current || !activePropRef.current) return;
       // Limit automatic motion to 30 fps. Keep pointer feedback at display speed.
-      if (!pointerDirty && !pausedRef.current && entryProgress === 1 && now - lastNow < 1000 / 30 - 1) {
+      if (!pointerDirty && !reducedMotion.current && entryProgress === 1 && now - lastNow < 1000 / 30 - 1) {
         rafId = requestAnimationFrame(tick);
         return;
       }
@@ -554,27 +498,8 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
                 local.emissiveIntensity = 0;
                 local.roughness = Math.max(local.roughness, 0.36);
                 local.envMapIntensity = 0.9;
-                if (id === 'x80') {
-                  const display = configureX80Display(local);
-                  if (display && screenRef.current) {
-                    drawX80Display(screenRef.current, display);
-                    setScreenReady(true);
-                  }
-                }
-                if (id === 'x8' && local.map) {
-                  const corrected = correctedAtlas(local.map,id);
-                  if (corrected) { local.map=corrected; correctedTextures.push(corrected); }
-                }
-                // The red atlas island has full metallic response in the original packed map.
-                // Correct only red pixels in that island; retain the occlusion channel.
-                if (id === 'x8' && mat.map && local.metalnessMap && local.roughnessMap === local.metalnessMap) {
-                  const packed = correctedAtlas(local.metalnessMap,id,true,mat.map);
-                  if (packed) {
-                    local.metalnessMap = packed;
-                    local.roughnessMap = packed;
-                    correctedTextures.push(packed);
-                  }
-                }
+                if (id === 'x80') configureX80Display(local);
+                if (id === 'x8') dimX8Panel(local);
                 return local;
               });
               child.material = Array.isArray(child.material) ? mats : mats[0];
@@ -612,7 +537,6 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
 
     return () => {
       disposed = true;
-      window.clearTimeout(wakeTimer);
       document.removeEventListener('visibilitychange', scheduleLoop);
       scheduleResumeRef.current = null;
       if (rafId !== 0) cancelAnimationFrame(rafId);
@@ -621,7 +545,6 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       dom.removeEventListener('webglcontextrestored', restore);
       dom.removeEventListener('pointermove', onPointerMove);
       dom.removeEventListener('pointerleave', onPointerLeave);
-      correctedTextures.forEach(t => t.dispose());
       correctedMaterials.forEach(m => m.dispose());
       environment.dispose();
       backdrop.dispose();
@@ -642,27 +565,6 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
     >
       <div className={styles.mobileShowroomHeading}><span>INTERACTIVE SHOWROOM</span><button type="button" onClick={() => setOverview(v => !v)}>{overview ? 'Product view' : 'Full showroom'}</button></div>
       <div ref={canvasHostRef} className={styles.podiumCanvasHost} onTouchStart={e => { swipeStart.current = {x:e.touches[0].clientX,y:e.touches[0].clientY}; }} onTouchEnd={e => { const start = swipeStart.current; swipeStart.current = null; if (!start) return; const dx=e.changedTouches[0].clientX-start.x, dy=e.changedTouches[0].clientY-start.y; if(Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)*1.5) moveProduct(dx<0?1:-1); }} />
-      <div className={styles.podiumActions}>
-        {screenReady && (
-          <button
-            className={overview || PODIUM_SPECS[mobileIndex].id === 'x80' ? undefined : styles.desktopDisplay}
-            type="button" aria-haspopup="dialog" aria-label="Enlarge X80 display"
-            onClick={() => dialogRef.current?.showModal()}
-          >
-            <Maximize2 size={15} aria-hidden="true" /> X80 display
-          </button>
-        )}
-        <button type="button" aria-label={paused ? 'Play product rotation' : 'Pause product rotation'}
-          onClick={() => setMotionPaused(!paused)}>
-          {paused ? <Play size={16} /> : <Pause size={16} />}
-        </button>
-      </div>
-      <dialog className={styles.displayDialog} ref={dialogRef} aria-label="Diamond X80 display"
-        onClose={() => scheduleResumeRef.current?.()}
-        onClick={event => { if (event.target === event.currentTarget) dialogRef.current?.close(); }}>
-        <header>DIAMOND X80 <button type="button" aria-label="Close display" onClick={() => dialogRef.current?.close()}><X size={20} /></button></header>
-        <canvas ref={screenRef} width="1410" height="616" aria-label="Full-resolution X80 dashboard" />
-      </dialog>
       <div className={styles.mobileShowroomControls}>
         <div aria-live="polite"><small>{overview ? 'THE COLLECTION' : PODIUM_SPECS[mobileIndex].category}</small><h2>{overview ? 'Explore STINNZO' : PODIUM_SPECS[mobileIndex].shortLabel}</h2></div>
         <div className={styles.mobileShowroomArrows}><button type="button" aria-label="Previous product" onClick={()=>moveProduct(-1)}>←</button><span>{mobileIndex+1} / {PODIUM_SPECS.length}</span><button type="button" aria-label="Next product" onClick={()=>moveProduct(1)}>→</button></div>
