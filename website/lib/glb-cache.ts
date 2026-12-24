@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { configureX80Display } from './x80-display';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -31,6 +32,13 @@ function loadTemplate(url: string) {
     promise = loader
       .loadAsync(url)
       .then(({ scene }) => {
+        if (url === '/models/stinnzo-x80.glb') {
+          scene.traverse(node => {
+            if (node instanceof THREE.Mesh && node.material instanceof THREE.MeshStandardMaterial) {
+              configureX80Display(node.material);
+            }
+          });
+        }
         scene.updateMatrixWorld(true);
         return scene;
       })
