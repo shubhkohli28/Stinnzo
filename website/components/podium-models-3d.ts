@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { opticalGlass, screenGlare } from './showroom-finishes';
 import { SVGLoader } from 'three/addons/loaders/SVGLoader.js';
 import {
@@ -827,6 +828,25 @@ export function createShowroomPodiumRig(renderer: THREE.WebGLRenderer): PodiumSt
       }
     }
 
+    // Merge rigid siblings only within one rotating product. Each shared
+    // finish stays intact and the model group remains the picking target.
+    const parts = new Map<THREE.Material, THREE.Mesh[]>();
+    for (const mesh of g.children) {
+      if (!(mesh instanceof THREE.Mesh) || mesh.children.length || Array.isArray(mesh.material) ||
+          mesh.material.transparent || !mesh.geometry.index) continue;
+      const list = parts.get(mesh.material) ?? [];
+      list.push(mesh);
+      parts.set(mesh.material, list);
+    }
+    for (const [material, meshes] of parts) {
+      if (meshes.length < 2) continue;
+      const copies = meshes.map(mesh => mesh.geometry.clone().applyMatrix4(mesh.matrix));
+      const merged = mergeGeometries(copies);
+      copies.forEach(copy => copy.dispose());
+      if (!merged) continue;
+      g.remove(...meshes);
+      g.add(new THREE.Mesh(trackGeo(merged), material));
+    }
     return g;
   };
 

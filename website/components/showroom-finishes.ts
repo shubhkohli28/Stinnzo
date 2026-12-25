@@ -7,10 +7,68 @@ export function opticalGlass() {
   });
 }
 
-// Each dashcam has one indexed mesh and a 2048 px atlas. Partition its
-// indices once, sharing the immutable attributes with the cached GLB.
+// These product surfaces cast shadows but never sample shadow maps. Three
+// otherwise sends eight unused light-space coordinates for every vertex.
+// Keep the original light equations for every contributing light.
+const productLights = THREE.ShaderChunk.lights_fragment_begin.replaceAll(
+  'RE_Direct( directLight,', 'if (directLight.visible) RE_Direct( directLight,'
+);
+
 const lensIslands = { x6: [1941, 1963, 84], x8: [1861, 760, 63] };
 
+// Group the body indices by how far each face points away from local +Z.
+// No vertices are simplified. Shadow passes and picking use the complete mesh.
+function groupRearFaces(mesh: THREE.Mesh, geometry: THREE.BufferGeometry, indices: Uint32Array, count: number) {
+  const positions = geometry.getAttribute('position');
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const bins = 16;
+  const sizes = new Uint32Array(bins);
+  const tags = new Uint8Array(count / 3);
+  for (let i = 0; i < count; i += 3) {
+    a.fromBufferAttribute(positions, indices[i]);
+    b.fromBufferAttribute(positions, indices[i + 1]).sub(a);
+    c.fromBufferAttribute(positions, indices[i + 2]).sub(a);
+    const normal = b.cross(c).normalize();
+    const bin = Math.min(bins - 1, Math.floor(Math.max(0, -normal.z) * bins));
+    tags[i / 3] = bin;
+    sizes[bin] += 3;
+  }
+  const ends = new Uint32Array(bins);
+  for (let i = 1; i < bins; i++) ends[i] = ends[i - 1] + sizes[i - 1];
+  const body = indices.slice(0, count);
+  for (let i = 0; i < count; i += 3) {
+    const bin = tags[i / 3];
+    const dst = ends[bin];
+    indices[dst] = body[i];
+    indices[dst + 1] = body[i + 1];
+    indices[dst + 2] = body[i + 2];
+    ends[bin] += 3;
+  }
+
+  if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+  const sphere = geometry.boundingSphere!;
+  const eye = new THREE.Vector3();
+  const housing = geometry.groups[0];
+  mesh.onBeforeRender = (_, _scene, camera, geo, material) => {
+    if (!(camera instanceof THREE.PerspectiveCamera) || material.side !== THREE.FrontSide ||
+        geo !== geometry || !Array.isArray(mesh.material) || material !== mesh.material[0]) return;
+    eye.setFromMatrixPosition(camera.matrixWorld);
+    mesh.worldToLocal(eye).sub(sphere.center);
+    const distance = eye.length();
+    if (distance <= sphere.radius || eye.z <= 0) return;
+    // Bound every possible viewing ray by the sphere's angular radius.
+    // Skip only whole bins outside this cone, with a margin for roundoff.
+    const angle = Math.acos(Math.min(1, eye.z / distance)) + Math.asin(sphere.radius / distance);
+    if (angle < Math.PI / 2) {
+      const bin = Math.floor((Math.sin(angle) + 0.001) * bins);
+      housing.count = ends[bin] ?? count;
+    }
+  };
+  mesh.onAfterRender = () => { housing.count = count; };
+}
+
+// Each dashcam has one indexed mesh and a 2048 px atlas. Partition its
+// indices once, sharing the immutable attributes with the cached GLB.
 function isolateLens(mesh: THREE.Mesh, id: keyof typeof lensIslands, glass: THREE.Material) {
   const source = mesh.geometry;
   const index = source.index;
@@ -41,6 +99,7 @@ function isolateLens(mesh: THREE.Mesh, id: keyof typeof lensIslands, glass: THRE
   geometry.boundingSphere = source.boundingSphere?.clone() ?? null;
   mesh.geometry = geometry;
   mesh.material = [mesh.material, glass];
+  groupRearFaces(mesh, geometry, indices, start);
   return geometry;
 }
 
@@ -137,9 +196,17 @@ export function createShowroomFinishes() {
           if (mat.envMap) continue;
           const compile = mat.onBeforeCompile;
           const key = mat.customProgramCacheKey();
-          mat.customProgramCacheKey = () => key + '-product-bevel';
+          mat.customProgramCacheKey = () => key + '-product-bevel-' + node.receiveShadow;
           mat.onBeforeCompile = (shader, renderer) => {
             compile.call(mat, shader, renderer);
+            if (!node.receiveShadow) {
+              shader.vertexShader = shader.vertexShader
+                .replace('#include <shadowmap_pars_vertex>', '')
+                .replace('#include <shadowmap_vertex>', '');
+              shader.fragmentShader = '#undef USE_SHADOWMAP\n' + shader.fragmentShader
+                .replace('#include <shadowmap_pars_fragment>', '')
+                .replace('#include <lights_fragment_begin>', productLights);
+            }
             shader.uniforms.bevelBoost = { value: mat.envMapIntensity - previous };
             shader.fragmentShader = 'uniform float bevelBoost;\n' + shader.fragmentShader.replace(
               '#include <lights_fragment_maps>', `

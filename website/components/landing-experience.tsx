@@ -1,17 +1,32 @@
 'use client';
 
 import { geist } from '../app/landing-font';
-import { useCallback, useLayoutEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import Link from 'next/link';
 import BrandLogo from '../app/brand-logo';
 import Hero3DStage from './hero-3d-stage';
-import ShowroomPodium3D from './showroom-podium-3d';
+import dynamic from 'next/dynamic';
+import { preloadShowroomGlbs } from '../lib/glb-cache';
 import BrandsShowcase from './brands-showcase';
 import styles from '../app/landing.module.css';
+
+const loadShowroom = () => import('./showroom-podium-3d');
+const ShowroomPodium3D = dynamic(loadShowroom);
 
 export default function LandingExperience({ initialEntered = false }: { initialEntered?: boolean }) {
   const [hasEnteredPortal, setHasEnteredPortal] = useState(initialEntered);
   const [portalDiving, setPortalDiving] = useState(false);
+
+  // Fetch assets while the wordmark enters. Leave the second WebGL context,
+  // reflection captures and PMREM setup out of the opening animation.
+  const [warmRoom, setWarmRoom] = useState(false);
+  useEffect(() => {
+    if (initialEntered) return;
+    void loadShowroom();
+    preloadShowroomGlbs();
+    const timer = window.setTimeout(() => setWarmRoom(true), 1650);
+    return () => window.clearTimeout(timer);
+  }, [initialEntered]);
 
   const handleDiveStart = useCallback(() => {
     setPortalDiving(true);
@@ -40,7 +55,9 @@ export default function LandingExperience({ initialEntered = false }: { initialE
 
       <main>
         <div className={hasEnteredPortal ? undefined : styles.podiumPinnedUnderPortal}>
-          <ShowroomPodium3D active={hasEnteredPortal || portalDiving} />
+          {(warmRoom || hasEnteredPortal || portalDiving) && (
+            <ShowroomPodium3D active={hasEnteredPortal || portalDiving} />
+          )}
         </div>
 
         {hasEnteredPortal && <BrandsShowcase overlapStage />}

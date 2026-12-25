@@ -249,14 +249,18 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
     let viewportH = host.clientHeight || window.innerHeight;
 
     let framedIndex = -1;
+    let pixelRatio = 0;
     const resize = () => {
-      framedIndex = -1;
-      backdrop.invalidate();
       const width = host.clientWidth || window.innerWidth;
       const height = host.clientHeight || window.innerHeight;
+      const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+      if (width === viewportW && height === viewportH && pixelRatio === ratio) return;
+      pixelRatio = ratio;
+      framedIndex = -1;
+      backdrop.invalidate();
       viewportW = width;
       viewportH = height;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer.setPixelRatio(pixelRatio);
       renderer.setSize(width, height, false);
       camera.aspect = width / Math.max(height, 1);
       camera.fov = camera.aspect < 0.72 ? 50 : 44;
@@ -369,12 +373,13 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
 
     const renderFrame = (now: number) => {
       const previousTime = lastNow;
-      const dt = Math.min(Math.max((now - lastNow) * 0.001, 0.001), 0.05);
+      const frameSeconds = Math.max((now - lastNow) * 0.001, 0.001);
+      const dt = Math.min(frameSeconds, 0.05);
       lastNow = now;
       const compact = compactView.matches;
 
       if (entryProgress < 1) {
-        entryProgress = Math.min(1, entryProgress + dt * 1.65);
+        entryProgress = Math.min(1, entryProgress + frameSeconds * 1.65);
       }
 
       if (compact !== wasCompact) {
@@ -408,8 +413,10 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
         }
       }
 
-      let moving = entryProgress < 1;
-      const posAlpha = 1 - Math.exp(-7.2 * dt);
+      // Compact layouts have no entrance translation. Cache their stationary
+      // decks immediately, including during the initial animation interval.
+      let moving = !compact && entryProgress < 1;
+      const posAlpha = 1 - Math.exp(-7.2 * frameSeconds);
       const hoverAlpha = 1 - Math.exp(-9.2 * dt);
 
       rig.assemblies.forEach((item, idx) => {
@@ -597,7 +604,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
           }
           finishes.highlightProduct(assembly.modelGroup);
           backdrop.register(podiumIndex);
-          framedIndex = -1;
+          if (framedIndex === podiumIndex) framedIndex = -1;
           loadedForeground.add(id);
           if (loadedForeground.size === foregroundGlbs.length) section.dataset.modelsReady = 'true';
           scheduleLoop();
