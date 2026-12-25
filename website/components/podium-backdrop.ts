@@ -1,13 +1,26 @@
+import { createShowroomLighting } from './showroom-lighting';
 import * as THREE from 'three';
-import type { PodiumAssembly } from './podium-models-3d';
+import type { PodiumStageRig } from './podium-models-3d';
 
 // Cache the fixed room on layer 0 and composite the turning products on layer 1.
 export function createPodiumBackdrop(
   renderer: THREE.WebGLRenderer,
   scene: THREE.Scene,
   camera: THREE.PerspectiveCamera,
-  assemblies: PodiumAssembly[],
+  rig: PodiumStageRig,
 ) {
+  const { assemblies } = rig;
+  // The five rear contact planes share a material and never overlap.
+  // Keep the originals for uncached frames, raycasting and mobile close-ups.
+  const rear = assemblies.filter(a => a.spec.tier !== 'fg');
+  const contact = rear[0].productShadow;
+  const contacts = new THREE.InstancedMesh(contact.geometry, contact.material, rear.length);
+  contacts.layers.set(1);
+  contacts.frustumCulled = false;
+  contacts.matrixAutoUpdate = false;
+  scene.add(contacts);
+  const lighting = createShowroomLighting(renderer, camera, rig);
+  let shadowsDirty = true;
   let saved: THREE.FramebufferTexture | undefined;
   let cached = false;
   const plane = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
@@ -25,21 +38,30 @@ export function createPodiumBackdrop(
   scene.add(plane);
   scene.traverse(node => { if (node instanceof THREE.Light) node.layers.enableAll(); });
   const register = (index: number) => {
-    assemblies[index].modelGroup.traverse(node => node.layers.enable(1));
+    assemblies[index].modelGroup.traverse(node => {
+      node.layers.enable(1);
+      if (node instanceof THREE.Mesh) node.castShadow = !node.userData.glassOverlay;
+    });
+    invalidate();
   };
   assemblies.forEach((_, index) => register(index));
   plane.layers.enable(1);
 
   function invalidate() {
     cached = false;
+    shadowsDirty = true;
   }
 
-  function render(useCache: boolean) {
+  function render(useCache: boolean, moving: boolean) {
+    renderer.shadowMap.needsUpdate = moving || shadowsDirty;
+    shadowsDirty = false;
     const { width, height } = renderer.domElement;
     // Avoid a large extra allocation on very high resolution displays.
     if (!useCache || width * height > 5000000) {
-      invalidate();
+      cached = false;
+      lighting.prepare();
       renderer.render(scene, camera);
+      lighting.composite();
       return;
     }
     if (!cached) {
@@ -48,19 +70,39 @@ export function createPodiumBackdrop(
         saved = new THREE.FramebufferTexture(width, height);
         plane.material.uniforms.frame.value = saved;
       }
-      assemblies.forEach(item => { item.modelGroup.visible = false; });
+      lighting.prepare();
+      assemblies.forEach(item => {
+        item.modelGroup.visible = false;
+        item.productShadow.layers.disable(0);
+      });
       renderer.render(scene, camera);
+      lighting.composite();
       renderer.copyFramebufferToTexture(saved);
-      assemblies.forEach(item => { item.modelGroup.visible = true; });
+      assemblies.forEach(item => {
+        item.modelGroup.visible = true;
+        item.productShadow.layers.enable(0);
+      });
       cached = true;
     }
+    contacts.count = 0;
+    for (const item of rear) {
+      item.productShadow.layers.disable(1);
+      if (!item.root.visible) continue;
+      item.productShadow.updateWorldMatrix(true, false);
+      contacts.setMatrixAt(contacts.count++, item.productShadow.matrixWorld);
+    }
+    contacts.visible = contacts.count > 0;
+    contacts.instanceMatrix.needsUpdate = true;
     camera.layers.set(1);
     renderer.render(scene, camera);
     camera.layers.set(0);
   }
 
   function dispose() {
+    lighting.dispose();
     saved?.dispose();
+    contacts.dispose();
+    scene.remove(contacts);
     plane.geometry.dispose();
     plane.material.dispose();
     scene.remove(plane);

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { opticalGlass, screenGlare } from './showroom-finishes';
 import { SVGLoader } from 'three/addons/loaders/SVGLoader.js';
 import {
   AMPHITHEATER_FLOOR_Y,
@@ -32,6 +34,9 @@ export type PodiumAssembly = {
   haloMesh: THREE.Mesh;
   hitTarget: THREE.Mesh;
   modelGroup: THREE.Group;
+  productShadow: THREE.Mesh;
+  fitShadow: (size: THREE.Vector3) => void;
+  refreshReflection?: () => void;
   hoverAmount: number;
 };
 
@@ -429,7 +434,39 @@ function makeBadgeTexture(text = 'STINNZO'): THREE.CanvasTexture {
   return tex;
 }
 
-export function createShowroomPodiumRig(): PodiumStageRig {
+// A small, blurred view from below projects the base of the actual hardware
+// onto its deck. Only run on model load and WebGL context restoration.
+function bakeDeckReflection(renderer: THREE.WebGLRenderer, model: THREE.Group, radius: number, target: THREE.WebGLRenderTarget) {
+  const capture = new THREE.Scene();
+  capture.background = new THREE.Color(0);
+  const copy = model.clone();
+  const finishes: THREE.MeshBasicMaterial[] = [];
+  const unlit = (material: THREE.MeshStandardMaterial) => {
+    const finish = new THREE.MeshBasicMaterial({ map: material.map, color: material.color });
+    finishes.push(finish);
+    return finish;
+  };
+  copy.traverse(node => {
+    if (node instanceof THREE.Mesh) {
+      node.material = Array.isArray(node.material) ? node.material.map(unlit) : unlit(node.material);
+    }
+  });
+  capture.add(copy);
+  const halfHeight = radius * 0.45;
+  const camera = new THREE.OrthographicCamera(-radius, radius, halfHeight, -halfHeight, 0.01, 12);
+  camera.position.set(0, -2.25, 4.465);
+  camera.lookAt(0, 0.024, 0);
+  const previous = renderer.getRenderTarget();
+  try {
+    renderer.setRenderTarget(target);
+    renderer.render(capture, camera);
+  } finally {
+    renderer.setRenderTarget(previous);
+    finishes.forEach(finish => finish.dispose());
+  }
+}
+
+export function createShowroomPodiumRig(renderer: THREE.WebGLRenderer): PodiumStageRig {
   const root = new THREE.Group();
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
@@ -449,8 +486,7 @@ export function createShowroomPodiumRig(): PodiumStageRig {
   };
 
   // Build architectural tiered amphitheater room
-  const architecture = createAmphitheaterArchitecture();
-  root.add(architecture.group);
+
 
   // Fine vertical brushed-metal roughness: subtle studio reflections, not a noisy texture.
   const brushCanvas = document.createElement('canvas');
@@ -475,11 +511,11 @@ export function createShowroomPodiumRig(): PodiumStageRig {
   // Shared materials matching brushed dark gunmetal, anodized aluminum, optical glass, and LED accents
   const obsidianPodiumMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: '#343638',
-      metalness: 0.58,
-      roughness: 0.38,
+      color: '#15181e',
+      metalness: 0.34,
+      roughness: 0.86,
       roughnessMap: brushedRoughness,
-      envMapIntensity: 1.18,
+      envMapIntensity: 0.52,
     })
   );
   const podiumRecessMat = trackMat(
@@ -490,30 +526,41 @@ export function createShowroomPodiumRig(): PodiumStageRig {
       envMapIntensity: 0.45,
     })
   );
-  const podiumDeckMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: '#22252a',
-      metalness: 0.64,
-      roughness: 0.38,
-      envMapIntensity: 0.92,
-    })
-  );
-  const foregroundDeckMat = trackMat(
-    new THREE.MeshPhysicalMaterial({
-      color: '#1b1d21',
-      metalness: 0.65,
-      roughness: 0.38,
-      clearcoat: 0.32,
-      clearcoatRoughness: 0.36,
-      envMapIntensity: 1.1,
-    })
-  );
+  const podiumDeckMat = trackMat(new THREE.MeshPhysicalMaterial({
+    color: '#161616', roughness: 0.18, metalness: 0.36,
+    clearcoat: 0.18, clearcoatRoughness: 0.22, envMapIntensity: 0.36,
+  }));
+  const sideMat = trackMat(new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: 0.4, metalness: 0.34, envMapIntensity: 0.52,
+  }));
+  // One continuous gradient across the cap and column, even at the LED gap.
+  const topShade = new THREE.Color('#1e1e1e');
+  const baseShade = new THREE.Color('#050505');
+  function pedestalSide(top: number, bottom: number, height: number, y: number, total: number) {
+    const geo = trackGeo(new THREE.CylinderGeometry(top, bottom, height, 56));
+    const positions = geo.getAttribute('position');
+    const colors = new Float32Array(positions.count * 3);
+    const shade = new THREE.Color();
+    for (let i = 0; i < positions.count; i++) {
+      const t = THREE.MathUtils.clamp(-(y + positions.getY(i)) / total, 0, 1);
+      shade.lerpColors(topShade, baseShade, t).toArray(colors, i * 3);
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const side = new THREE.Mesh(geo, sideMat);
+    side.position.y = y;
+    return side;
+  }
+  // Retain the original front bevel's finish on all eight edges.
+  const rimMat = trackMat(new THREE.MeshPhysicalMaterial({
+    color: '#070809', roughness: 0.25, metalness: 0.58,
+    clearcoat: 0.34, clearcoatRoughness: 0.27, envMapIntensity: 0.36,
+  }));
   const darkMetalMat = trackMat(
     new THREE.MeshPhysicalMaterial({
-      color: '#282c36',
-      metalness: 0.78,
-      roughness: 0.26,
-      clearcoat: 0.55,
+      color: '#393c42',
+      metalness: 0.72,
+      roughness: 0.32,
+      clearcoat: 0.6,
       envMapIntensity: 1.28,
     })
   );
@@ -535,6 +582,25 @@ export function createShowroomPodiumRig(): PodiumStageRig {
       envMapIntensity: 0.9,
     })
   );
+  // One shared, material-local directional rim. It cannot illuminate the wall
+  // or enter the renderer's frozen shadow maps.
+  const rimDirection = new THREE.Vector3(-0.72, 1, -0.36).normalize();
+  const rimRadiance = new THREE.Color('#e0eeff').multiplyScalar(0.54);
+  const rearRim: THREE.Material['onBeforeCompile'] = shader => {
+    shader.uniforms.rimDirection = { value: rimDirection };
+    shader.uniforms.rimRadiance = { value: rimRadiance };
+    shader.fragmentShader = `
+      uniform vec3 rimDirection;
+      uniform vec3 rimRadiance;
+    ` + shader.fragmentShader.replace('#include <opaque_fragment>', `
+      vec3 rimL = mat3(viewMatrix) * rimDirection;
+      float grazing = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+      float bevel = smoothstep(0.25, 0.94, grazing);
+      outgoingLight += rimRadiance * bevel * max(dot(normal, rimL), 0.0);
+      #include <opaque_fragment>
+    `);
+  };
+  darkMetalMat.onBeforeCompile = gunmetalMat.onBeforeCompile = rearRim;
   const redStripMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: '#b82525',
@@ -544,20 +610,21 @@ export function createShowroomPodiumRig(): PodiumStageRig {
       emissiveIntensity: 0,
     })
   );
-  const lensGlassMat = trackMat(
-    new THREE.MeshPhysicalMaterial({
-      color: '#0b1624',
-      metalness: 0.1,
-      roughness: 0.06,
-      clearcoat: 1,
-      reflectivity: 1,
-    })
-  );
+  const lensGlassMat = trackMat(opticalGlass());
 
   const roadTex = trackTex(makeRoadScreenTexture('#B7D800'));
   const badgeTex = trackTex(makeBadgeTexture('STINNZO'));
   const badgeMat = trackMat(new THREE.MeshBasicMaterial({ map: badgeTex, transparent: true }));
   const roadScreenMat = trackMat(new THREE.MeshBasicMaterial({ map: roadTex, color: 0xbfbfbf, toneMapped: true }));
+
+  function addScreenGlare(screen: THREE.Mesh<THREE.PlaneGeometry>) {
+    const { width, height } = screen.geometry.parameters;
+    const glare = screenGlare(width, height);
+    trackGeo(glare.geometry);
+    trackMat(glare.material);
+    trackTex(glare.material.map!);
+    screen.add(glare);
+  }
 
   const addBadge = (group: THREE.Group, x: number, y: number, z: number, width: number) => {
     const plane = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(width, width * 0.25)), badgeMat);
@@ -591,7 +658,29 @@ export function createShowroomPodiumRig(): PodiumStageRig {
       );
       bodyGeo.center();
       bodyGeo.rotateY(Math.PI / 2);
-      const body = new THREE.Mesh(bodyGeo, darkMetalMat);
+      // Local normals keep the two brushed highlights on the same edges
+      // as the box turns. The badge and bright circular insert stay separate.
+      const anodized = trackMat(darkMetalMat.clone());
+      anodized.onBeforeCompile = shader => {
+        shader.uniforms.faceColor = { value: new THREE.Color('#111111') };
+        shader.vertexShader = 'varying vec3 boxNormal;\n' + shader.vertexShader.replace(
+          '#include <beginnormal_vertex>', `
+            #include <beginnormal_vertex>
+            boxNormal = normal;
+          `);
+        shader.fragmentShader = 'varying vec3 boxNormal; uniform vec3 faceColor;\n' + shader.fragmentShader
+          .replace('#include <color_fragment>', `
+            #include <color_fragment>
+            vec3 localN = normalize(boxNormal);
+            diffuseColor.rgb = mix(diffuseColor.rgb, faceColor, smoothstep(0.6, 0.99, localN.z));
+          `)
+          .replace('#include <opaque_fragment>', `
+            float rim = max(localN.y, -localN.x);
+            outgoingLight += vec3(0.15, 0.17, 0.19) * smoothstep(0.15, 0.7, rim) * smoothstep(0.0, 0.38, localN.z);
+            #include <opaque_fragment>
+          `);
+      };
+      const body = new THREE.Mesh(bodyGeo, anodized);
       const redMount = new THREE.Mesh(
         trackGeo(new THREE.BoxGeometry(1.12, 0.06, 0.58)),
         redStripMat
@@ -614,31 +703,39 @@ export function createShowroomPodiumRig(): PodiumStageRig {
       addBadge(g, -0.12, -0.16, 0.61, 0.44);
       g.position.y = 0.42;
     } else if (id === 'component-audio') {
+      const sculptureFinish = (source: THREE.MeshStandardMaterial) => {
+        const finish = trackMat(source.clone());
+        finish.onBeforeCompile = rearRim;
+        finish.metalness = 0.9;
+        finish.roughness = 0.25;
+        finish.roughnessMap = finish.metalnessMap = null;
+        return finish;
+      };
       const wooferRing = new THREE.Mesh(
         trackGeo(new THREE.TorusGeometry(0.68, 0.1, 20, 40)),
-        darkMetalMat
+        sculptureFinish(darkMetalMat)
       );
       const cone = new THREE.Mesh(
         trackGeo(new THREE.ConeGeometry(0.62, 0.32, 32, 1, true)),
-        gunmetalMat
+        sculptureFinish(gunmetalMat)
       );
       cone.rotation.x = -Math.PI / 2;
       cone.position.z = -0.06;
       const dustCap = new THREE.Mesh(
         trackGeo(new THREE.SphereGeometry(0.22, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.48)),
-        obsidianPodiumMat
+        sculptureFinish(obsidianPodiumMat)
       );
       dustCap.rotation.x = Math.PI / 2;
       dustCap.position.z = -0.05;
       const tweeter = new THREE.Mesh(
         trackGeo(new THREE.CylinderGeometry(0.24, 0.27, 0.24, 24)),
-        darkMetalMat
+        sculptureFinish(darkMetalMat)
       );
       tweeter.rotation.x = Math.PI / 2;
       tweeter.position.set(-0.56, -0.44, 0.26);
       const dome = new THREE.Mesh(
         trackGeo(new THREE.SphereGeometry(0.14, 16, 12)),
-        chromeMat
+        sculptureFinish(chromeMat)
       );
       dome.position.set(-0.56, -0.44, 0.35);
       g.add(wooferRing, cone, dustCap, tweeter, dome);
@@ -670,6 +767,7 @@ export function createShowroomPodiumRig(): PodiumStageRig {
       );
       preview.position.set(0, 0.48, 0.055);
       preview.rotation.x = -0.18;
+      addScreenGlare(preview);
       g.add(bar, leftPod, rightPod, screenMount, preview);
       addBadge(g, 0, 0, 0.24, 0.42);
       g.position.y = 0.26;
@@ -694,6 +792,7 @@ export function createShowroomPodiumRig(): PodiumStageRig {
         roadScreenMat
       );
       display.position.set(0, 0.66, 0.156);
+      addScreenGlare(display);
       g.add(arm, clamp, screenBody, display);
       g.position.y = 0.06;
     } else {
@@ -729,6 +828,25 @@ export function createShowroomPodiumRig(): PodiumStageRig {
       }
     }
 
+    // Merge rigid siblings only within one rotating product. Each shared
+    // finish stays intact and the model group remains the picking target.
+    const parts = new Map<THREE.Material, THREE.Mesh[]>();
+    for (const mesh of g.children) {
+      if (!(mesh instanceof THREE.Mesh) || mesh.children.length || Array.isArray(mesh.material) ||
+          mesh.material.transparent || !mesh.geometry.index) continue;
+      const list = parts.get(mesh.material) ?? [];
+      list.push(mesh);
+      parts.set(mesh.material, list);
+    }
+    for (const [material, meshes] of parts) {
+      if (meshes.length < 2) continue;
+      const copies = meshes.map(mesh => mesh.geometry.clone().applyMatrix4(mesh.matrix));
+      const merged = mergeGeometries(copies);
+      copies.forEach(copy => copy.dispose());
+      if (!merged) continue;
+      g.remove(...meshes);
+      g.add(new THREE.Mesh(trackGeo(merged), material));
+    }
     return g;
   };
 
@@ -738,31 +856,79 @@ export function createShowroomPodiumRig(): PodiumStageRig {
     new THREE.MeshBasicMaterial({
       map: contactShadowTex,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.55,
       depthWrite: false,
       polygonOffset: true,
       polygonOffsetFactor: -1,
     })
   );
-  const foregroundContactShadowMat = trackMat(
-    new THREE.MeshBasicMaterial({
-      map: contactShadowTex,
-      transparent: true,
-      opacity: 0.94,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-    })
-  );
+  // Match the wide hardware bases instead of losing contact at the ends
+  // of an ellipse. The feather stays inside the existing rotating footprint.
+  const reflectionTargets: THREE.WebGLRenderTarget[] = [];
+  function frontContactMaterial() {
+    const target = new THREE.WebGLRenderTarget(128, 64, {
+      generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter,
+    });
+    reflectionTargets.push(target);
+    const footprint = new THREE.Vector2(1, 1);
+    const material = trackMat(new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, premultipliedAlpha: true,
+      polygonOffset: true, polygonOffsetFactor: -1,
+      uniforms: {
+        opacity: { value: 0.72 }, footprint: { value: footprint }, hardware: { value: target.texture },
+      },
+      vertexShader: `
+        varying vec2 deck;
+        void main() {
+          deck = uv * 2.0 - 1.0;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        varying vec2 deck;
+        uniform vec2 footprint;
+        uniform float opacity;
+        uniform sampler2D hardware;
+        void main() {
+          float fade = 1.0 - smoothstep(0.67, 0.86, length(deck));
+          vec2 p = deck / footprint;
+          float contact = opacity * (1.0 - smoothstep(0.50, 0.93, length(p * p)));
+          vec3 reflected = textureLod(hardware, vec2(deck.x, -deck.y) * 0.5 + 0.5, 2.35).rgb;
+          gl_FragColor = vec4(0.085 * sqrt(reflected) * (1.0 - contact), contact) * fade;
+        }
+      `,
+    }));
+    return { target, footprint, material };
+  }
   const floorShadowMat = trackMat(
     new THREE.MeshBasicMaterial({
-      map: contactShadowTex,
+      map: trackTex(makeContactShadowTexture(true)),
       transparent: true,
-      opacity: 0.68,
+      opacity: 0.6,
       depthWrite: false,
     })
   );
 
+  const silverTopMat = trackMat(new THREE.MeshStandardMaterial({
+    color: '#b8bec6', emissive: '#b8bec6', emissiveIntensity: 0.08,
+    metalness: 0.72, roughness: 0.48, roughnessMap: brushedRoughness,
+  }));
+  const limeSkirtMat = trackMat(new THREE.MeshStandardMaterial({
+    color: 0x000000, emissive: '#B7D800', emissiveIntensity: 1,
+    metalness: 1, roughness: 1, envMapIntensity: 0, toneMapped: false,
+  }));
+  const haloMaterial = trackMat(new THREE.MeshStandardMaterial({
+    color: 0x000000, emissive: 0xc6ff00, emissiveIntensity: 2,
+    metalness: 1, roughness: 1, envMapIntensity: 0, toneMapped: false,
+  }));
+  haloMaterial.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      outgoingLight = totalEmissiveRadiance / max(1.0, totalEmissiveRadiance.g);
+      #include <opaque_fragment>
+    `);
+  };
+  const tubeRadius = 0.028;
+  const shadowPlane = trackGeo(new THREE.PlaneGeometry(1, 1));
   // Build all 8 architectural cylindrical pedestals + hardware assemblies
   const assemblies: PodiumAssembly[] = [];
   const hitTargets: THREE.Mesh[] = [];
@@ -781,19 +947,16 @@ export function createShowroomPodiumRig(): PodiumStageRig {
     // Subtle matte recessed pedestal top deck (surface top sits at y = 0.022)
     const topDeck = new THREE.Mesh(
       trackGeo(new THREE.CylinderGeometry(r * 0.96, r, 0.044, 56)),
-      spec.tier === 'fg' ? foregroundDeckMat : podiumDeckMat
+      [rimMat, podiumDeckMat, podiumDeckMat]
     );
     topDeck.position.y = 0;
+    topDeck.receiveShadow = true;
 
     let haloMesh: THREE.Mesh;
 
     if (spec.tier === 'fg') {
       // Wide low cylindrical body + recessed lime base ring + subtle warm-white top rim ring
-      const lowerBody = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(r * 0.985, r * 1.01, h - 0.03, 56)),
-        obsidianPodiumMat
-      );
-      lowerBody.position.y = -(h - 0.03) / 2 - 0.02;
+      const lowerBody = pedestalSide(r * 0.985, r * 1.01, h - 0.03, -(h - 0.03) / 2 - 0.02, h);
 
       const baseSkirt = new THREE.Mesh(
         trackGeo(new THREE.CylinderGeometry(r * 1.01, r * 1.03, 0.05, 56)),
@@ -801,16 +964,6 @@ export function createShowroomPodiumRig(): PodiumStageRig {
       );
       baseSkirt.position.y = -h + 0.02;
 
-      const limeSkirtMat = trackMat(
-        new THREE.MeshStandardMaterial({
-          color: '#b7d800',
-          emissive: new THREE.Color('#9be02e'),
-          emissiveIntensity: 0.46,
-          roughness: 0.26,
-          metalness: 0,
-          toneMapped: true,
-        })
-      );
       const limeSkirtRing = new THREE.Mesh(
         trackGeo(new THREE.TorusGeometry(r * 1.012, 0.015, 12, 72)),
         limeSkirtMat
@@ -818,27 +971,15 @@ export function createShowroomPodiumRig(): PodiumStageRig {
       limeSkirtRing.rotation.x = Math.PI / 2;
       limeSkirtRing.position.y = -h + 0.03;
 
-      const warmTopMat = trackMat(
-        new THREE.MeshStandardMaterial({
-          color: '#f1dfc8',
-          emissive: new THREE.Color('#ffe0b8'),
-          emissiveIntensity: 0.22,
-          roughness: 0.42,
-          metalness: 0.55,
-          transparent: true,
-          opacity: 0.92,
-          toneMapped: true,
-        })
-      );
       haloMesh = new THREE.Mesh(
-        trackGeo(new THREE.TorusGeometry(r * 0.89, 0.028, 10, 72)),
-        warmTopMat
+        trackGeo(new THREE.TorusGeometry(r * 0.89, tubeRadius, 10, 72)),
+        silverTopMat
       );
       haloMesh.rotation.x = Math.PI / 2;
       haloMesh.scale.set(1, 1, 0.28);
       haloMesh.position.y = 0.022;
 
-      const floorShadow = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(r * 1.38, 44)), floorShadowMat);
+      const floorShadow = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(r * 1.3, 44)), floorShadowMat);
       floorShadow.rotation.x = -Math.PI / 2;
       floorShadow.position.y = -h + 0.004;
       floorShadow.userData.ignoreHover = true;
@@ -847,11 +988,7 @@ export function createShowroomPodiumRig(): PodiumStageRig {
     } else {
       // Mid/back cylindrical riser with top cap slab + deeply recessed #a3e635 mid-ring slot + stepped plinth
       const capHeight = 0.14;
-      const upperCap = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(r * 0.995, r * 1.005, capHeight, 56)),
-        obsidianPodiumMat
-      );
-      upperCap.position.y = -capHeight / 2 + 0.02;
+      const upperCap = pedestalSide(r * 0.985, r * 1.005, capHeight - 0.04, -capHeight / 2, h);
 
       const grooveCore = new THREE.Mesh(
         trackGeo(new THREE.CylinderGeometry(r * 0.935, r * 0.935, 0.068, 48)),
@@ -860,33 +997,18 @@ export function createShowroomPodiumRig(): PodiumStageRig {
       grooveCore.position.y = -capHeight - 0.012;
 
       const mainColumnH = h - capHeight - 0.02;
-      const mainColumn = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(r * 0.998, r * 1.01, mainColumnH, 56)),
-        obsidianPodiumMat
-      );
-      mainColumn.position.y = -capHeight - 0.036 - mainColumnH / 2;
+      const mainColumn = pedestalSide(r * 0.998, r * 1.01, mainColumnH, -capHeight - 0.036 - mainColumnH / 2, h);
 
       const plinth = new THREE.Mesh(
         trackGeo(new THREE.CylinderGeometry(r * 1.02, r * 1.045, 0.07, 48)),
         podiumRecessMat
       );
       plinth.position.y = -h - 0.025;
+      mainColumn.castShadow = plinth.castShadow = true;
 
-      const limeMidMat = trackMat(
-        new THREE.MeshStandardMaterial({
-          color: '#b7d800',
-          emissive: new THREE.Color('#9be02e'),
-          emissiveIntensity: 0.55,
-          roughness: 0.26,
-          metalness: 0,
-          transparent: true,
-          opacity: 0.92,
-          toneMapped: false,
-        })
-      );
       haloMesh = new THREE.Mesh(
-        trackGeo(new THREE.TorusGeometry(r * 0.958, 0.015, 12, 64)),
-        limeMidMat
+        trackGeo(new THREE.TorusGeometry(r * 0.958, tubeRadius, 10, 72)),
+        haloMaterial
       );
       haloMesh.rotation.x = Math.PI / 2;
       haloMesh.position.y = -capHeight - 0.008;
@@ -895,33 +1017,30 @@ export function createShowroomPodiumRig(): PodiumStageRig {
     }
 
     // Soft contact shadow directly under each product on top of the pedestal
-    const productShadow = new THREE.Mesh(
-      trackGeo(new THREE.CircleGeometry(r * (spec.tier === 'fg' ? 0.76 : 0.78), 40)),
-      spec.tier === 'fg' ? foregroundContactShadowMat : contactShadowMat
-    );
+    const front = spec.tier === 'fg' ? frontContactMaterial() : null;
+    const productShadow = new THREE.Mesh(shadowPlane, front?.material ?? contactShadowMat);
     productShadow.rotation.x = -Math.PI / 2;
     productShadow.position.y = 0.0235;
-    productShadow.scale.set(1.12, 0.82, 1);
-    const tightContact = new THREE.Mesh(
-      trackGeo(new THREE.CircleGeometry(r * 0.34, 40)),
-      trackMat(new THREE.MeshBasicMaterial({
-        map: contactShadowTex,
-        transparent: true,
-        opacity: 0.68,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-      }))
-    );
-    tightContact.rotation.x = -Math.PI / 2;
-    tightContact.position.y = 0.024;
-    tightContact.userData.ignoreHover = true;
-    podiumGroup.add(tightContact);
     productShadow.userData.ignoreHover = true;
+    productShadow.layers.enable(1);
     podiumGroup.add(productShadow);
 
     const modelGroup = buildModelById(spec.id);
     modelGroup.scale.setScalar(spec.homeScale);
+    const refreshReflection = front ? () => {
+      const model = modelGroup.children[0];
+      if (model instanceof THREE.Group) bakeDeckReflection(renderer, model, r, front.target);
+    } : undefined;
+    const fitShadow = (size: THREE.Vector3) => {
+      if (front) {
+        front.footprint.set(size.x, size.z).multiplyScalar(1.3 / (2 * r));
+        productShadow.scale.set(2 * r, 2 * r, 1);
+        refreshReflection?.();
+      } else {
+        productShadow.scale.set(size.x * 1.3, size.z * 1.3, 1);
+      }
+    };
+    if (!front) fitShadow(new THREE.Box3().setFromObject(modelGroup).getSize(new THREE.Vector3()));
     modelGroup.rotation.y = spec.homeYaw;
 
     // Tag all product & pedestal meshes with podiumIndex for exact front-most raycast hover
@@ -957,9 +1076,15 @@ export function createShowroomPodiumRig(): PodiumStageRig {
       haloMesh,
       hitTarget,
       modelGroup,
+      productShadow,
+      fitShadow,
+      refreshReflection,
       hoverAmount: 0,
     });
   });
+
+  const architecture = createAmphitheaterArchitecture(assemblies.filter(item => item.spec.tier !== 'fg'));
+  root.add(architecture.group);
 
   // Prominent centered 3D STINNZO wall logo clearly in front of the curved back wall (zero clipping)
   const brandLogo = new THREE.Group();
@@ -981,7 +1106,7 @@ export function createShowroomPodiumRig(): PodiumStageRig {
       metalness: 0.06,
       roughness: 0.36,
       emissive: new THREE.Color('#9be02e'),
-      emissiveIntensity: 0.55,
+      emissiveIntensity: 1.65 * 1.25,
       envMapIntensity: 0.15,
       toneMapped: true,
     })
@@ -1018,6 +1143,7 @@ export function createShowroomPodiumRig(): PodiumStageRig {
 
   const dispose = () => {
     architecture.dispose();
+    reflectionTargets.forEach(target => target.dispose());
     for (const g of geometries) g.dispose();
     for (const m of materials) m.dispose();
     for (const t of textures) t.dispose();

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SVGLoader } from 'three/addons/loaders/SVGLoader.js';
 
 export type LetterPiece = {
@@ -250,6 +251,55 @@ export function createStinnzoWordmarkRig(): WordmarkRig {
       clickPulse: 0,
     });
   });
+
+  // Render the two metal words in two draws. Keep the individual meshes for
+  // exact ray hits and animate each glyph with its existing local matrix.
+  function batchLetters(parent: THREE.Group, material: THREE.MeshPhysicalMaterial) {
+    const glyphs = letters.filter(l => l.mesh.parent === parent && !l.isAccent);
+    const transforms = glyphs.map(l => l.mesh.matrix);
+    const glow = glyphs.map(() => new THREE.Color());
+    const parts = glyphs.map(({ mesh }, i) => {
+      const geometry = mesh.geometry;
+      // No letter material samples a UV texture.
+      geometry.deleteAttribute('uv');
+      const ids = new Uint8Array(geometry.getAttribute('position').count).fill(i);
+      geometry.setAttribute('glyph', new THREE.BufferAttribute(ids, 1));
+      return geometry;
+    });
+    const merged = mergeGeometries(parts);
+    if (!merged) return;
+    geometries.push(merged);
+    for (const { mesh } of glyphs) mesh.visible = false;
+    material.customProgramCacheKey = () => 'wordmark-' + glyphs.length;
+    material.onBeforeCompile = shader => {
+      shader.uniforms.glyphMatrices = { value: transforms };
+      shader.uniforms.glyphColors = { value: glow };
+      shader.vertexShader = `
+        attribute float glyph;
+        uniform mat4 glyphMatrices[${glyphs.length}];
+        uniform vec3 glyphColors[${glyphs.length}];
+        varying vec3 letterGlow;
+      ` + shader.vertexShader.replace('#include <beginnormal_vertex>', `
+        #include <beginnormal_vertex>
+        mat4 letter = glyphMatrices[int(glyph)];
+        letterGlow = glyphColors[int(glyph)];
+        objectNormal = mat3(letter) * objectNormal;
+      `).replace('#include <begin_vertex>', 'vec3 transformed = (letter * vec4(position, 1.0)).xyz;');
+      shader.fragmentShader = 'varying vec3 letterGlow;\n' + shader.fragmentShader
+        .replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = letterGlow;');
+    };
+    const batch = new THREE.Mesh(merged, material);
+    batch.frustumCulled = false; // Vertex transforms include the dive and drag.
+    batch.onBeforeRender = () => {
+      for (let i = 0; i < glyphs.length; i++) {
+        const m = glyphs[i].mesh.material as THREE.MeshStandardMaterial;
+        glow[i].copy(m.emissive).multiplyScalar(m.emissiveIntensity);
+      }
+    };
+    parent.add(batch);
+  }
+  batchLetters(stinnzoGroup, primaryMetal);
+  batchLetters(worldGroup, worldMetal);
 
   // Ambient depth dust field for futuristic spatial scale during scroll.
   const particleCount = 260;

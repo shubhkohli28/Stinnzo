@@ -89,143 +89,6 @@ export function buildStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Web
   return target;
 }
 
-function makeConcreteFloorTextures() {
-  const size = 1024;
-  const albedoCanvas = document.createElement('canvas');
-  albedoCanvas.width = size;
-  albedoCanvas.height = size;
-  const actx = albedoCanvas.getContext('2d')!;
-
-  const roughCanvas = document.createElement('canvas');
-  roughCanvas.width = size;
-  roughCanvas.height = size;
-  const rctx = roughCanvas.getContext('2d')!;
-
-  const bumpCanvas = document.createElement('canvas');
-  bumpCanvas.width = size;
-  bumpCanvas.height = size;
-  const bctx = bumpCanvas.getContext('2d')!;
-
-  // Dark slate / polished concrete base (#1c1e21) so reflections and steps read clearly
-  actx.fillStyle = '#24282d';
-  actx.fillRect(0, 0, size, size);
-
-  rctx.fillStyle = '#737373';
-  rctx.fillRect(0, 0, size, size);
-
-  bctx.fillStyle = '#808080';
-  bctx.fillRect(0, 0, size, size);
-
-  let seed = 1337;
-  const rand = () => {
-    seed = (seed * 16807) % 2147483647;
-    return (seed - 1) / 2147483646;
-  };
-
-  for (let i = 0; i < 650; i++) {
-    const x = rand() * size;
-    const y = rand() * size;
-    const r = 14 + rand() * 82;
-    const light = rand() > 0.45;
-
-    const gradA = actx.createRadialGradient(x, y, 0, x, y, r);
-    gradA.addColorStop(0, light ? 'rgba(45, 50, 57, 0.20)' : 'rgba(16, 19, 23, 0.18)');
-    gradA.addColorStop(1, 'rgba(36, 40, 45, 0)');
-    actx.fillStyle = gradA;
-    actx.beginPath();
-    actx.arc(x, y, r, 0, Math.PI * 2);
-    actx.fill();
-
-    const gradR = rctx.createRadialGradient(x, y, 0, x, y, r);
-    const roughVal = light ? 155 : 78;
-    gradR.addColorStop(0, `rgba(${roughVal}, ${roughVal}, ${roughVal}, 0.28)`);
-    gradR.addColorStop(1, 'rgba(115, 115, 115, 0)');
-    rctx.fillStyle = gradR;
-    rctx.beginPath();
-    rctx.arc(x, y, r, 0, Math.PI * 2);
-    rctx.fill();
-
-    const bumpVal = light ? 156 : 100;
-    const gradB = bctx.createRadialGradient(x, y, 0, x, y, r);
-    gradB.addColorStop(0, `rgba(${bumpVal}, ${bumpVal}, ${bumpVal}, 0.2)`);
-    gradB.addColorStop(1, 'rgba(128, 128, 128, 0)');
-    bctx.fillStyle = gradB;
-    bctx.beginPath();
-    bctx.arc(x, y, r, 0, Math.PI * 2);
-    bctx.fill();
-  }
-
-  // Architectural concentric & radial concrete slab scoring lines around the pit center
-  const cx = size * 0.5;
-  const cy = size * 0.5;
-  actx.strokeStyle = 'rgba(66, 60, 54, 0.22)';
-  actx.lineWidth = 1.6;
-  rctx.strokeStyle = 'rgba(170, 170, 170, 0.42)';
-  rctx.lineWidth = 2;
-  bctx.strokeStyle = 'rgba(72, 72, 72, 0.55)';
-  bctx.lineWidth = 2;
-
-  for (const radius of [size * 0.085, size * 0.138, size * 0.21, size * 0.285]) {
-    actx.beginPath();
-    actx.arc(cx, cy, radius, 0, Math.PI * 2);
-    actx.stroke();
-
-    rctx.beginPath();
-    rctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    rctx.stroke();
-
-    bctx.beginPath();
-    bctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    bctx.stroke();
-  }
-
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-    const x1 = cx + Math.cos(a) * (size * 0.085);
-    const y1 = cy + Math.sin(a) * (size * 0.085);
-    const x2 = cx + Math.cos(a) * (size * 0.42);
-    const y2 = cy + Math.sin(a) * (size * 0.42);
-
-    actx.beginPath();
-    actx.moveTo(x1, y1);
-    actx.lineTo(x2, y2);
-    actx.stroke();
-
-    bctx.beginPath();
-    bctx.moveTo(x1, y1);
-    bctx.lineTo(x2, y2);
-    bctx.stroke();
-  }
-
-  // Fine mineral grain baked once into existing maps, not a per-frame effect.
-  const pixels = actx.getImageData(0, 0, size, size);
-  const roughPixels = rctx.getImageData(0, 0, size, size);
-  const bumpPixels = bctx.getImageData(0, 0, size, size);
-  for (let i = 0; i < pixels.data.length; i += 4) {
-    const grain = (rand() - 0.5) * 7;
-    for (let c = 0; c < 3; c++) {
-      pixels.data[i + c] += grain;
-      roughPixels.data[i + c] += grain * 0.75;
-      bumpPixels.data[i + c] += grain * 0.55;
-    }
-  }
-  actx.putImageData(pixels, 0, 0);
-  rctx.putImageData(roughPixels, 0, 0);
-  bctx.putImageData(bumpPixels, 0, 0);
-
-  const albedoMap = new THREE.CanvasTexture(albedoCanvas);
-  albedoMap.colorSpace = THREE.SRGBColorSpace;
-  albedoMap.anisotropy = 4;
-
-  const roughnessMap = new THREE.CanvasTexture(roughCanvas);
-  roughnessMap.anisotropy = 4;
-
-  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
-  bumpMap.anisotropy = 4;
-
-  return { albedoMap, roughnessMap, bumpMap };
-}
-
 function makeWingSlatBacklightTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
@@ -246,17 +109,23 @@ function makeWingSlatBacklightTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-export function makeContactShadowTexture(): THREE.CanvasTexture {
+export function makeContactShadowTexture(baseRing = false): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
 
-  const grad = ctx.createRadialGradient(128, 128, 10, 128, 128, 124);
-  grad.addColorStop(0.0, 'rgba(4, 5, 8, 0.86)');
-  grad.addColorStop(0.45, 'rgba(4, 5, 8, 0.55)');
-  grad.addColorStop(0.78, 'rgba(4, 5, 8, 0.12)');
-  grad.addColorStop(1.0, 'rgba(4, 5, 8, 0)');
+  const grad = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+  grad.addColorStop(0, 'black');
+  if (baseRing) {
+    grad.addColorStop(1.06 / 1.3, 'black');
+    grad.addColorStop(1.18 / 1.3, 'rgba(0, 0, 0, 0.5)');
+  } else {
+    grad.addColorStop(0.64, 'black');
+    grad.addColorStop(0.8, 'rgba(0, 0, 0, 0.78)');
+    grad.addColorStop(0.94, 'rgba(0, 0, 0, 0.12)');
+  }
+  grad.addColorStop(1, 'transparent');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 256, 256);
 
@@ -270,7 +139,7 @@ export type AmphitheaterArchitectureRig = {
   dispose: () => void;
 };
 
-export function createAmphitheaterArchitecture(): AmphitheaterArchitectureRig {
+export function createAmphitheaterArchitecture(plinths: { root: THREE.Group; spec: { podiumRadius: number } }[]): AmphitheaterArchitectureRig {
   const group = new THREE.Group();
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
@@ -289,21 +158,14 @@ export function createAmphitheaterArchitecture(): AmphitheaterArchitectureRig {
     return t;
   };
 
-  // 1. Dark slate / polished concrete floor with procedural roughness & bump variability
-  const { albedoMap, roughnessMap, bumpMap } = makeConcreteFloorTextures();
-  trackTex(albedoMap);
-  trackTex(roughnessMap);
-  trackTex(bumpMap);
-
+  // Smooth black floor. Only studio lighting and the environment drive the sheen.
   const floorMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      map: albedoMap,
-      roughnessMap,
-      bumpMap,
-      bumpScale: 0.012,
-      color: '#ffffff',
-      roughness: 0.49,
-      metalness: 0.16,
+    new THREE.MeshPhysicalMaterial({
+      color: '#050505',
+      roughness: 0.25,
+      metalness: 0.1,
+      clearcoat: 0.8,
+      clearcoatRoughness: 0.2,
       envMapIntensity: 1.15,
     })
   );
@@ -311,6 +173,7 @@ export function createAmphitheaterArchitecture(): AmphitheaterArchitectureRig {
   const floor = new THREE.Mesh(floorGeo, floorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(0, AMPHITHEATER_FLOOR_Y, AMPHITHEATER_CENTER_Z);
+  floor.receiveShadow = true;
   group.add(floor);
 
   // Architectural dark charcoal & gunmetal materials
@@ -326,7 +189,7 @@ export function createAmphitheaterArchitecture(): AmphitheaterArchitectureRig {
 
   const centerPanelMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: '#292622',
+      color: '#171a21',
       roughness: 0.72,
       metalness: 0.18,
       envMapIntensity: 0.45,
@@ -334,36 +197,39 @@ export function createAmphitheaterArchitecture(): AmphitheaterArchitectureRig {
     })
   );
 
-  const stepRiserMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: '#25282e',
-      roughness: 0.46,
-      metalness: 0.52,
-      envMapIntensity: 0.95,
-      side: THREE.DoubleSide,
-    })
-  );
+  // Keep the faces near black beneath the spotlights. The separate edge
+  // strips define the tiers, and the treads still carry the plinth shadows.
+  const stepRiserMat = trackMat(new THREE.MeshBasicMaterial({
+    color: '#060708', side: THREE.DoubleSide, toneMapped: false,
+  }));
+  const stepTreadMat = trackMat(new THREE.MeshBasicMaterial({
+    color: '#0d0e10', side: THREE.DoubleSide, toneMapped: false,
+  }));
 
-  const stepTreadMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: '#202328',
-      roughness: 0.42,
-      metalness: 0.32,
-      envMapIntensity: 0.9,
-      side: THREE.DoubleSide,
-    })
-  );
-
-  const stairLedMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: '#f5ebd6',
-      emissive: new THREE.Color('#f5ebd6'),
-      emissiveIntensity: 0.76,
-      roughness: 0.28,
-      metalness: 0,
-      toneMapped: false,
-    })
-  );
+  const footprints = plinths.map(() => new THREE.Vector3());
+  stepTreadMat.onBeforeRender = () => {
+    plinths.forEach(({root, spec}, i) => {
+      footprints[i].set(root.position.x, root.position.z, root.visible ? spec.podiumRadius * root.scale.x : -1);
+    });
+  };
+  stepTreadMat.onBeforeCompile = shader => {
+    shader.uniforms.footprints = { value: footprints };
+    shader.vertexShader = 'varying vec2 treadXZ;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', `
+        #include <begin_vertex>
+        treadXZ = (modelMatrix * vec4(position, 1.0)).xz;
+      `);
+    shader.fragmentShader = `varying vec2 treadXZ;
+      uniform vec3 footprints[${footprints.length}];\n` +
+      shader.fragmentShader.replace('#include <opaque_fragment>', `
+        for (int i = 0; i < ${footprints.length}; ++i) {
+          if (footprints[i].z <= 0.0) continue;
+          float distanceToBase = distance(treadXZ, footprints[i].xy) - footprints[i].z;
+          outgoingLight *= mix(0.4, 1.0, smoothstep(0.06, 0.3, distanceToBase / footprints[i].z));
+        }
+        #include <opaque_fragment>
+      `);
+  };
 
   // 2. Three sweeping curved amphitheater step tiers
   const arcHalfAngle = 0.64 * Math.PI;
@@ -378,6 +244,10 @@ export function createAmphitheaterArchitecture(): AmphitheaterArchitectureRig {
     { innerR: 8.2, outerR: 11.25, topY: AMPHITHEATER_FLOOR_Y + 1.02, height: 0.34 },
   ];
 
+  const edgeMat = trackMat(new THREE.MeshBasicMaterial({
+    color: '#2a2a2a', transparent: true, opacity: 0.4, depthWrite: false,
+    vertexColors: true, toneMapped: false,
+  }));
   steps.forEach((step) => {
     // Riser cylinder facing inward toward the pit
     const riser = new THREE.Mesh(
@@ -394,6 +264,7 @@ export function createAmphitheaterArchitecture(): AmphitheaterArchitectureRig {
     );
     tread.rotation.x = -Math.PI / 2;
     tread.position.set(0, step.topY, AMPHITHEATER_CENTER_Z);
+    tread.receiveShadow = true;
     group.add(tread);
 
     // Overhanging bullnose edge lip
@@ -406,15 +277,23 @@ export function createAmphitheaterArchitecture(): AmphitheaterArchitectureRig {
     bullnose.position.set(0, step.topY - 0.012, AMPHITHEATER_CENTER_Z);
     group.add(bullnose);
 
-    // Recessed sleek LED strip tucked directly under each bullnose overhang
-    const ledStrip = new THREE.Mesh(
-      trackGeo(new THREE.TorusGeometry(step.innerR - 0.025, 0.011, 10, 96, arcLength)),
-      stairLedMat
-    );
-    ledStrip.rotation.x = Math.PI / 2;
-    ledStrip.rotation.z = Math.PI / 2 - arcHalfAngle;
-    ledStrip.position.set(0, step.topY - 0.045, AMPHITHEATER_CENTER_Z);
-    group.add(ledStrip);
+    // Fade each guide into the dark tread toward the back of the room.
+    const arc = arcHalfAngle - 0.68;
+    for (const start of [ringThetaStart, Math.PI / 2 + 0.68]) {
+      const edgeGeo = trackGeo(new THREE.TorusGeometry(step.innerR - 0.044, 0.009, 6, 40, arc));
+      const uv = edgeGeo.getAttribute('uv');
+      const rgba = new THREE.BufferAttribute(new Float32Array(uv.count * 4), 4);
+      for (let i = 0; i < uv.count; i++) {
+        const u = uv.getX(i);
+        const distanceFromBack = start === ringThetaStart ? 1 - u : u;
+        rgba.setXYZW(i, 1, 1, 1, THREE.MathUtils.smoothstep(distanceFromBack, 0, 0.55));
+      }
+      edgeGeo.setAttribute('color', rgba);
+      const edge = new THREE.Mesh(edgeGeo, edgeMat);
+      edge.rotation.set(-Math.PI / 2, 0, start);
+      edge.position.set(0, step.topY + 0.006, AMPHITHEATER_CENTER_Z);
+      group.add(edge);
+    }
   });
 
   // 3. Curved matte-charcoal outer rear wall enclosing the amphitheater (set deep so logo sits far clear)
@@ -465,7 +344,7 @@ export function createAmphitheaterArchitecture(): AmphitheaterArchitectureRig {
   const slatGeo = trackGeo(new THREE.BoxGeometry(0.14, 5.8, 0.62));
   const slatMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: '#302c28',
+      color: '#23282f',
       roughness: 0.65,
       metalness: 0.25,
       envMapIntensity: 0.85,
@@ -494,6 +373,31 @@ export function createAmphitheaterArchitecture(): AmphitheaterArchitectureRig {
   });
   slatMesh.instanceMatrix.needsUpdate = true;
   group.add(slatMesh);
+
+  // Follow the slats' curvature. The upper tread conceals the bottom of each fin.
+  const trimMat = trackMat(new THREE.MeshStandardMaterial({
+    color: '#08090a', metalness: 0.68, roughness: 0.44,
+  }));
+  const trimHeight = 0.105;
+  const slatTop = AMPHITHEATER_FLOOR_Y + 3.65 + slatGeo.parameters.height / 2;
+  const slatFoot = steps[steps.length - 1].topY;
+  const margin = 0.014;
+  for (const start of [-Math.PI / 2 - angleMax, -Math.PI / 2 + angleMin]) {
+    const end = start + angleMax - angleMin;
+    const profile = new THREE.Shape();
+    profile.absarc(0, 0, slatR + 0.33, start - margin, end + margin, false);
+    profile.absarc(0, 0, slatR - 0.34, end + margin, start - margin, true);
+    profile.closePath();
+    const trimGeo = trackGeo(new THREE.ExtrudeGeometry(profile, {
+      depth: trimHeight, bevelEnabled: false, curveSegments: 32,
+    }));
+    trimGeo.rotateX(Math.PI / 2);
+    for (const y of [slatTop + 0.012, slatFoot + trimHeight]) {
+      const bar = new THREE.Mesh(trimGeo, trimMat);
+      bar.position.set(0, y, AMPHITHEATER_CENTER_Z);
+      group.add(bar);
+    }
+  }
 
   // 5. Sweeping curved ceiling soffit cove & circular overhead LED ring
   const soffitMat = trackMat(
@@ -527,13 +431,19 @@ export function createAmphitheaterArchitecture(): AmphitheaterArchitectureRig {
     new THREE.MeshStandardMaterial({
       color: '#f5ebd6',
       emissive: new THREE.Color('#f5ebd6'),
-      emissiveIntensity: 0.84,
+      emissiveIntensity: 1.4,
       roughness: 0.24,
       metalness: 0,
       toneMapped: false,
     })
   );
 
+  overheadLedMat.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      outgoingLight = totalEmissiveRadiance;
+      #include <opaque_fragment>
+    `);
+  };
   const overheadRing = new THREE.Mesh(
     trackGeo(new THREE.TorusGeometry(6.18, 0.055, 14, 120)),
     overheadLedMat

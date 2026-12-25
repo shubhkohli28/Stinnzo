@@ -89,9 +89,13 @@ export default function Hero3DStage({ onDiveStart, onPortalComplete }: Hero3DSta
     rig.root.position.y = 0;
     scene.add(rig.root);
 
+    let lastWidth = 0, lastHeight = 0;
     const resize = () => {
       const width = host.clientWidth || window.innerWidth;
       const height = host.clientHeight || window.innerHeight;
+      if (width === lastWidth && height === lastHeight) return;
+      lastWidth = width;
+      lastHeight = height;
       renderer.setSize(width, height, false);
       camera.aspect = width / Math.max(height, 1);
       camera.fov = camera.aspect < 0.72 ? 45 : 38;
@@ -190,10 +194,7 @@ export default function Hero3DStage({ onDiveStart, onPortalComplete }: Hero3DSta
         baseY: dragOffset.y,
       };
       raycaster.setFromCamera(pointerNdc, camera);
-      const hits = raycaster.intersectObjects(
-        rig.letters.map((l) => l.mesh),
-        false
-      );
+      const hits = raycaster.intersectObjects(letterMeshes, false);
       if (hits.length > 0) {
         const idx = hits[0].object.userData.letterIndex as number;
         triggerPulseAt(idx);
@@ -230,6 +231,8 @@ export default function Hero3DStage({ onDiveStart, onPortalComplete }: Hero3DSta
     window.addEventListener('pointerup', onPointerUp);
     dom.addEventListener('pointerleave', onPointerLeave);
 
+    const highlight = new THREE.Color('#B7D800');
+    const idle = new THREE.Color('#14141C');
     const startTime = performance.now();
     let lastNow = startTime;
     let rafId = 0;
@@ -258,7 +261,8 @@ export default function Hero3DStage({ onDiveStart, onPortalComplete }: Hero3DSta
       currentTilt.x += (targetTilt.x - currentTilt.x) * tiltAlpha;
       currentTilt.y += (targetTilt.y - currentTilt.y) * tiltAlpha;
 
-      const baseCamZ = camera.aspect < 1 ? 17.4 / Math.max(camera.aspect, 0.28) : 10.2;
+      // Keep the full lettering in frame across the portrait-to-landscape breakpoint.
+      const baseCamZ = Math.max(10.2, 17.4 / Math.max(camera.aspect, 0.28));
       const splitPhase = easeInOutSine(clamp01(s / 0.48));
       const warpPhase = easeInOutSine(clamp01((s - 0.22) / 0.78));
 
@@ -278,10 +282,10 @@ export default function Hero3DStage({ onDiveStart, onPortalComplete }: Hero3DSta
       // Smoothly dissolve the dark backdrop into the 3D podium showcase inside the O portal.
       const backdropOpacity = 1 - easeInOutSine(clamp01((s - 0.28) / 0.46));
       const overlayOpacity = 1 - easeInOutSine(clamp01((s - 0.66) / 0.34));
-      if (backdropRef.current) {
+      if (diveStartTime !== null && backdropRef.current) {
         backdropRef.current.style.opacity = String(backdropOpacity);
       }
-      if (portalOverlayRef.current) {
+      if (diveStartTime !== null && portalOverlayRef.current) {
         portalOverlayRef.current.style.opacity = String(overlayOpacity);
       }
 
@@ -308,14 +312,16 @@ export default function Hero3DStage({ onDiveStart, onPortalComplete }: Hero3DSta
       rig.worldGroup.position.z = -splitPhase * 1.35 - warpPhase * 2.2;
       rig.worldGroup.position.x = warpPhase * 2.1;
 
+      const hoverAlpha = 1 - Math.pow(0.84, dt * 60);
+      const pulseDecay = Math.pow(0.9, dt * 60);
       for (const letter of rig.letters) {
         const delay = letter.index * 0.045;
         const entryRaw = clamp01((elapsed - delay) / 1.05);
         const entryProgress = easeOutCubic(entryRaw);
         const remaining = 1 - entryProgress;
 
-        letter.hoverBoost += ((hoveredIndex === letter.index ? 1 : 0) - letter.hoverBoost) * 0.16;
-        letter.clickPulse *= 0.9;
+        letter.hoverBoost += ((hoveredIndex === letter.index ? 1 : 0) - letter.hoverBoost) * hoverAlpha;
+        letter.clickPulse *= pulseDecay;
 
         const floatY = Math.sin(elapsed * 1.55 + letter.index * 0.52) * 0.055 * (1 - warpPhase);
         const floatRot = Math.cos(elapsed * 1.15 + letter.index * 0.4) * 0.025 * (1 - warpPhase);
@@ -348,7 +354,7 @@ export default function Hero3DStage({ onDiveStart, onPortalComplete }: Hero3DSta
         if (letter.isAccent) {
           mat.emissiveIntensity = 0.88 + Math.sin(elapsed * 2.2) * 0.06 + letter.hoverBoost * 0.14;
         } else {
-          mat.emissive.set(letter.hoverBoost > 0.05 || letter.clickPulse > 0.05 ? '#B7D800' : '#14141C');
+          mat.emissive.copy(letter.hoverBoost > 0.05 || letter.clickPulse > 0.05 ? highlight : idle);
           mat.emissiveIntensity = 0.32 + letter.hoverBoost * 0.55 + letter.clickPulse * 0.8;
         }
       }
