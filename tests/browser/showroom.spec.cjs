@@ -134,6 +134,10 @@ test('phone showroom keeps product selection across orientation changes', async 
   await expect(stage.getByRole('heading')).toHaveText('Diamond X80');
   await expect(stage.getByRole('link', { name: /Explore X80/ })).toHaveAttribute('href', '/products/x80');
   await expect(stage.getByRole('button', { name: /product rotation|X80 display/ })).toHaveCount(0);
+  // Some phone browsers expose a 980px layout viewport on first load.
+  await page.setViewportSize({ width: 980, height: 720 });
+  await expect(next).toBeInViewport();
+  await expect(stage).toHaveAttribute('data-focused-product', 'x80');
   await page.setViewportSize({ width: 844, height: 390 });
   await expect(next).toBeInViewport();
   await expect(stage.getByRole('heading')).toHaveText('Diamond X80');
