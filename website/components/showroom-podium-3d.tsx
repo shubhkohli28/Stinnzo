@@ -61,19 +61,6 @@ function resolvePodiumIndex(obj: THREE.Object3D | null): number {
   return -1;
 }
 
-// Independent, front-facing sweeps. Start a selected mobile product head-on.
-const turns = [
-  { degrees: 32, period: 10, phase: -0.6 }, { degrees: 21, period: 9, phase: 0 },
-  { degrees: -32, period: 11, phase: 0.8 }, { degrees: 34, period: 12, phase: 1.2 },
-  { degrees: -30, period: 10, phase: -1 }, { degrees: 31, period: 11, phase: 0.4 },
-  { degrees: -35, period: 9, phase: 1.4 }, { degrees: 35, period: 12, phase: -0.3 },
-];
-
-function presentationYaw(seconds: number, index: number, single: boolean) {
-  const { degrees, period, phase } = turns[index];
-  return THREE.MathUtils.degToRad(degrees) * Math.sin(seconds * 2 * Math.PI / period + (single ? 0 : phase));
-}
-
 export default function ShowroomPodium3D({ active = true }: { active?: boolean }) {
   const sectionRef = useRef<HTMLElement>(null);
   const canvasHostRef = useRef<HTMLDivElement>(null);
@@ -140,7 +127,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
 
     // Overlap downloads with environment lighting and procedural texture setup.
     preloadShowroomGlbs();
-    const compactView = window.matchMedia('(max-width: 768px), (max-width: 980px) and (max-height: 540px) and (pointer: coarse)');
+    const compactView = window.matchMedia('(max-width: 768px), (max-width: 1024px) and (pointer: coarse) and (hover: none)');
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.1;
@@ -358,7 +345,6 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
     let entryProgress = 0;
     let rafId = 0;
     let lastNow = performance.now();
-    let phaseTime = 0;
     let lastSelection = -1;
     const neutralBounds = new THREE.Box3();
     const center = new THREE.Vector3();
@@ -372,7 +358,6 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
     let gliding = false;
 
     const renderFrame = (now: number) => {
-      const previousTime = lastNow;
       const frameSeconds = Math.max((now - lastNow) * 0.001, 0.001);
       const dt = Math.min(frameSeconds, 0.05);
       lastNow = now;
@@ -383,6 +368,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       }
 
       if (compact !== wasCompact) {
+        framedIndex = -1;
         desktopSelection = -1;
         wasCompact = compact;
         onPointerLeave();
@@ -399,11 +385,8 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
         lastSelection = selection;
         section.dataset.focusedProduct = selected?.spec.id ?? '';
         backdrop.invalidate();
-        if (compact) phaseTime = 0;
         framedIndex = -1;
       }
-      const autoplay = !reducedMotion.current;
-      if (autoplay) phaseTime += Math.max(0, (now - previousTime) / 1000);
       if (pointerDirty && activePropRef.current && !focus) {
         pointerDirty = false;
         const nextIdx = pick(hoverTargets);
@@ -446,8 +429,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
 
         const single = compact && focus && idx === selection;
         const rest = single ? 0 : item.spec.homeYaw;
-        const yaw = autoplay ? presentationYaw(phaseTime, idx, single) : 0;
-        item.modelGroup.rotation.y = rest + yaw;
+        item.modelGroup.rotation.y = rest;
 
         item.productShadow.rotation.z = item.modelGroup.rotation.y;
       });
@@ -462,8 +444,10 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
         selected.modelGroup.rotation.y = yaw;
         selected.modelGroup.updateMatrixWorld(true);
         neutralBounds.getSize(size).divideScalar(selected.root.scale.x);
-        center.copy(selected.spec.homePos);
-        center.y += 0.025 + size.y / 2;
+        // Aim at the actual geometry, including off-center pivots on rear products.
+        neutralBounds.getCenter(center).sub(selected.root.position)
+          .divideScalar(selected.root.scale.x).applyAxisAngle(selected.root.up, yaw)
+          .add(selected.spec.homePos);
         const halfWidth = Math.max(size.x * 0.68, selected.spec.podiumRadius * 1.08);
         const halfHeight = Math.max(size.y * 0.8, halfWidth * (compact ? 0.58 : 0.68));
         const distance = Math.max(halfHeight, halfWidth / camera.aspect)
@@ -513,8 +497,8 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
         pillWrap.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%)`;
       }
 
-      backdrop.render(!moving && !gliding && autoplay, moving);
-      return moving || gliding || autoplay;
+      backdrop.render(false, moving);
+      return moving || gliding;
     };
 
     function scheduleLoop() {
@@ -527,7 +511,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
     const tick = (now: number) => {
       rafId = 0;
       if (disposed || document.hidden || !isInViewRef.current || !activePropRef.current) return;
-      // Limit automatic motion to 30 fps. Keep pointer feedback at display speed.
+      // Cap camera transitions while keeping pointer feedback at display speed.
       if (!pointerDirty && !reducedMotion.current && entryProgress === 1 && now - lastNow < 1000 / 30 - 1) {
         rafId = requestAnimationFrame(tick);
         return;
@@ -536,6 +520,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
     };
 
     scheduleResumeRef.current = scheduleLoop;
+    compactView.addEventListener('change', scheduleLoop);
     document.addEventListener('visibilitychange', scheduleLoop);
 
     // Keep the display legible while leaving clearance for both X80 dials.
@@ -631,6 +616,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
 
     return () => {
       disposed = true;
+      compactView.removeEventListener('change', scheduleLoop);
       document.removeEventListener('visibilitychange', scheduleLoop);
       scheduleResumeRef.current = null;
       if (rafId !== 0) cancelAnimationFrame(rafId);

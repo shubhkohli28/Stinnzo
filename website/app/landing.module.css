@@ -2174,7 +2174,7 @@
 
 /* Phone showroom: one readable product at a time. */
 .mobileShowroomHeading,.mobileShowroomControls,.mobilePortalAction { display:none; }
-@media (max-width: 768px), (max-width: 980px) and (max-height: 540px) and (pointer: coarse) {
+@media (max-width: 768px), (max-width: 1024px) and (pointer: coarse) and (hover: none) {
   .podiumSection { height:auto; min-height:0; max-height:none; padding:76px 16px 24px; display:flex; flex-direction:column; gap:12px; background:#101114; }
   .podiumSection::after { display:none; }
   .podiumCanvasHost { position:relative; inset:auto; width:100%; height:clamp(260px,92vw,440px); overflow:hidden; border:1px solid rgba(255,255,255,.12); border-radius:18px; }
@@ -2197,7 +2197,7 @@
 .mobileShowroomControls a{justify-content:center;background:#b7d800;color:#10110a;border-radius:999px;font-weight:700}.mobileShowroomControls h2{overflow-wrap:anywhere}.mobileShowroomArrows{gap:4px}.sectionBlock{padding:40px 20px}.brandsSection{padding:40px 20px 48px}.brandsMainHeading{font-size:clamp(38px,11vw,58px)}.brandStageGrid{gap:24px}.brandTab{min-height:48px}.catalogArchLink{padding:16px}.catalogSearchInput{font-size:16px}.enquirySplit{gap:24px}.enquiryDeskRight{padding-top:24px}.footer{flex-wrap:wrap;gap:12px}
 }
 
-@media (min-width: 600px) and (max-width: 980px) and (max-height: 540px) and (pointer: coarse) {
+@media (min-width: 600px) and (max-width: 1024px) and (max-height: 540px) and (pointer: coarse) {
   .podiumSection {
     display: grid;
     grid-template-columns: minmax(0, 1.4fr) minmax(220px, 1fr);
