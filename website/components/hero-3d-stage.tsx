@@ -261,7 +261,8 @@ export default function Hero3DStage({ onDiveStart, onPortalComplete }: Hero3DSta
       currentTilt.x += (targetTilt.x - currentTilt.x) * tiltAlpha;
       currentTilt.y += (targetTilt.y - currentTilt.y) * tiltAlpha;
 
-      const baseCamZ = camera.aspect < 1 ? 17.4 / Math.max(camera.aspect, 0.28) : 10.2;
+      // Keep the full lettering in frame across the portrait-to-landscape breakpoint.
+      const baseCamZ = Math.max(10.2, 17.4 / Math.max(camera.aspect, 0.28));
       const splitPhase = easeInOutSine(clamp01(s / 0.48));
       const warpPhase = easeInOutSine(clamp01((s - 0.22) / 0.78));
 
