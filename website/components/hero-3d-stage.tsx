@@ -249,8 +249,12 @@ export default function Hero3DStage({ preview, onIntent, onDiveStart, onPortalCo
       const dt = Math.min(Math.max((now - previousFrame) * 0.001, 0.001), 0.05);
       lastNow = now;
       const elapsed = (now - startTime) * 0.001;
-      const rawDive = diveStartTime !== null ? clamp01((now - diveStartTime) * 0.001 / DIVE_DURATION) : 0;
+      // The RAF timestamp can predate synchronous scene setup. If a driver
+      // blocked past the deadline, don't submit a stale intro frame.
+      const expired = diveStartTime !== null && preview.current && performance.now() - diveStartTime >= DIVE_DURATION * 1000;
+      const rawDive = expired ? 1 : diveStartTime !== null ? clamp01((now - diveStartTime) * 0.001 / DIVE_DURATION) : 0;
       const s = easeInOutCubic(rawDive);
+      let diveFinished = rawDive >= 1;
 
       // The backdrop first becomes transparent at s=0.28. Give that frame
       // exclusively to the podium, then continue the original dive timeline.
@@ -262,12 +266,17 @@ export default function Hero3DStage({ preview, onIntent, onDiveStart, onPortalCo
           return;
         }
         previewDrawn = true;
-        preview.current(diveStartTime, now);
-        rafId = requestAnimationFrame(animate);
-        return;
+        preview.current(diveStartTime, expired ? performance.now() : now);
+        // A slow first draw can take us past the original dive deadline.
+        // Avoid waiting for a redundant frame when the handoff is already due.
+        diveFinished = performance.now() - diveStartTime >= DIVE_DURATION * 1000;
+        if (!diveFinished) {
+          rafId = requestAnimationFrame(animate);
+          return;
+        }
       }
 
-      if (rawDive >= 1 && !completedRef.current) {
+      if (diveFinished && !completedRef.current) {
         completedRef.current = true;
         onCompleteRef.current();
         return;

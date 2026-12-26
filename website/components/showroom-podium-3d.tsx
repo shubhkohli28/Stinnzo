@@ -151,6 +151,10 @@ export default function ShowroomPodium3D({ active = true, preview }: {
 
     const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 80);
 
+    // Query the device before queuing the environment bake. A late WebGL
+    // capability query can block the main thread until the GPU catches up.
+    const maxAnisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
+
     // Studio IBL with overhead softbox lightformers so dark metal & glass products shine clearly
     const environment = buildStudioEnvironment(renderer);
     scene.environment = environment.texture;
@@ -234,7 +238,6 @@ export default function ShowroomPodium3D({ active = true, preview }: {
     scene.add(rig.root);
     const backdrop = createPodiumBackdrop(renderer, scene, camera, rig);
 
-    const maxAnisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
     let disposed = false;
     const correctedMaterials: THREE.Material[] = [];
     let viewportW = host.clientWidth || window.innerWidth;
@@ -362,6 +365,9 @@ export default function ShowroomPodium3D({ active = true, preview }: {
     let wasCompact = compactView.matches;
     let gliding = false;
 
+    // During a phone reveal only the selected deck is visible. Defer
+    // the other models' setup (including GPU reflections) until handoff.
+    const pendingModels = new Map<number, () => void>();
     const renderFrame = (now: number) => {
       const frameSeconds = Math.max((now - lastNow) * 0.001, 0.001);
       const dt = Math.min(frameSeconds, 0.05);
@@ -384,6 +390,11 @@ export default function ShowroomPodium3D({ active = true, preview }: {
       if (!parallaxMoving) currentParallax.copy(targetParallax);
 
       const selection = compact ? (mobileSelection.current.overview ? -1 : mobileSelection.current.index) : desktopSelection;
+      for (const [index, attach] of pendingModels) {
+        if (!activePropRef.current && compact && selection >= 0 && index !== selection) continue;
+        pendingModels.delete(index);
+        attach();
+      }
       const selected = rig.assemblies[selection];
       const focus = selection >= 0;
       if (selection !== lastSelection) {
@@ -524,6 +535,24 @@ export default function ShowroomPodium3D({ active = true, preview }: {
       if (renderFrame(now)) rafId = requestAnimationFrame(tick);
     };
 
+    // Queue uploads before the first shadow and bloom passes, rather than
+    // interrupting the reveal to transfer the same textures mid-draw.
+    const preparePortalTextures = (root: THREE.Object3D) => {
+      if (activePropRef.current) return;
+      const textures = new Set<THREE.Texture>();
+      root.traverseVisible(node => {
+        if (!(node instanceof THREE.Mesh)) return;
+        for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
+          for (const texture of [material.map, material.normalMap, material.roughnessMap,
+            material.metalnessMap, material.aoMap, material.emissiveMap]) {
+            if (texture && !texture.isRenderTargetTexture) textures.add(texture);
+          }
+        }
+      });
+      textures.forEach(texture => renderer.initTexture(texture));
+    };
+    if (!compactView.matches) preparePortalTextures(rig.root);
+
     // The desktop rise normally finishes behind the opaque intro before
     // the reveal. Sample that pose once, without starting the podium loop.
     // Direct /?home=1 visits still run the original entrance from frame zero.
@@ -548,10 +577,11 @@ export default function ShowroomPodium3D({ active = true, preview }: {
       const podiumIndex = rig.assemblies.findIndex((item) => item.spec.id === id);
       if (!assembly) return;
 
-      loadCachedGlbClone(url, maxAnisotropy)
-        .then((model) => {
-          if (disposed) return;
-
+      const reportFailure = (error: unknown) => {
+        if (!disposed) console.error(`Could not load ${url} for the showroom podium.`, error);
+      };
+      const attach = (model: THREE.Group) => {
+        try {
           model.updateMatrixWorld(true);
           const bounds = new THREE.Box3().setFromObject(model);
           const size = bounds.getSize(new THREE.Vector3());
@@ -602,16 +632,25 @@ export default function ShowroomPodium3D({ active = true, preview }: {
           }
           finishes.highlightProduct(assembly.modelGroup);
           backdrop.register(podiumIndex);
+          if (!compactView.matches) preparePortalTextures(assembly.modelGroup);
           if (framedIndex === podiumIndex) framedIndex = -1;
           loadedForeground.add(id);
           if (loadedForeground.size === foregroundGlbs.length) section.dataset.modelsReady = 'true';
-          scheduleLoop();
-        })
-        .catch((error: unknown) => {
-          if (!disposed) {
-            console.error(`Could not load ${url} for the showroom podium.`, error);
+        } catch (error) {
+          reportFailure(error);
+        }
+      };
+      loadCachedGlbClone(url, maxAnisotropy)
+        .then(model => {
+          if (disposed) return;
+          if (!activePropRef.current && compactView.matches && podiumIndex !== mobileSelection.current.index) {
+            pendingModels.set(podiumIndex, () => attach(model));
+          } else {
+            attach(model);
+            scheduleLoop();
           }
-        });
+        })
+        .catch(reportFailure);
     });
 
     const visibilityObserver = new IntersectionObserver(
