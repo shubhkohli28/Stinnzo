@@ -69,7 +69,7 @@ export default function ShowroomGate({ onAuthorized }: { onAuthorized: () => voi
   return (
     <div className="fixed inset-0 z-50 overflow-hidden bg-[#07080a]">
       <div aria-hidden="true" className="absolute inset-0 -z-10">
-        <img src="/image.png" alt="" className="h-full w-full object-cover opacity-30 blur-[2px]" />
+        <img src="/image.webp" alt="" className="h-full w-full object-cover opacity-30 blur-[2px]" />
         <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(120,92,64,0.10),transparent_45%)]" />
         <div className="absolute inset-0 bg-[repeating-linear-gradient(90deg,rgba(255,255,255,0.035)_0_1px,transparent_1px_16px)]" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_18%,rgba(214,184,146,0.16),transparent_48%)]" />
