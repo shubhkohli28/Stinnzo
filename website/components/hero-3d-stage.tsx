@@ -23,11 +23,13 @@ function clamp01(value: number): number {
 }
 
 type Hero3DStageProps = {
+  preview: React.RefObject<((start: number, now: number) => void) | null>;
+  onIntent: () => void;
   onDiveStart?: () => void;
   onPortalComplete: () => void;
 };
 
-export default function Hero3DStage({ onDiveStart, onPortalComplete }: Hero3DStageProps) {
+export default function Hero3DStage({ preview, onIntent, onDiveStart, onPortalComplete }: Hero3DStageProps) {
   const portalOverlayRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   const canvasHostRef = useRef<HTMLDivElement>(null);
@@ -110,8 +112,13 @@ export default function Hero3DStage({ onDiveStart, onPortalComplete }: Hero3DSta
     const DIVE_DURATION = 2.35;
     let touchStartY: number | null = null;
 
+    let cancelIdle: (() => void) | undefined;
+    let entranceFinished = false;
+    let previewDrawn = false;
     const triggerDive = () => {
       if (diveStartTime !== null || completedRef.current) return;
+      cancelIdle?.();
+      onIntent();
       diveStartTime = performance.now();
       onDiveStartRef.current?.();
     };
@@ -238,11 +245,27 @@ export default function Hero3DStage({ onDiveStart, onPortalComplete }: Hero3DSta
     let rafId = 0;
 
     const animate = (now: number) => {
-      const dt = Math.min(Math.max((now - lastNow) * 0.001, 0.001), 0.05);
+      const previousFrame = lastNow;
+      const dt = Math.min(Math.max((now - previousFrame) * 0.001, 0.001), 0.05);
       lastNow = now;
       const elapsed = (now - startTime) * 0.001;
       const rawDive = diveStartTime !== null ? clamp01((now - diveStartTime) * 0.001 / DIVE_DURATION) : 0;
       const s = easeInOutCubic(rawDive);
+
+      // The backdrop first becomes transparent at s=0.28. Give that frame
+      // exclusively to the podium, then continue the original dive timeline.
+      if (!previewDrawn && s >= 0.28 && diveStartTime !== null) {
+        if (!preview.current) {
+          // On a cold connection keep the last opaque frame until the room mounts.
+          diveStartTime += now - previousFrame;
+          rafId = requestAnimationFrame(animate);
+          return;
+        }
+        previewDrawn = true;
+        preview.current(diveStartTime, now);
+        rafId = requestAnimationFrame(animate);
+        return;
+      }
 
       if (rawDive >= 1 && !completedRef.current) {
         completedRef.current = true;
@@ -314,9 +337,11 @@ export default function Hero3DStage({ onDiveStart, onPortalComplete }: Hero3DSta
 
       const hoverAlpha = 1 - Math.pow(0.84, dt * 60);
       const pulseDecay = Math.pow(0.9, dt * 60);
+      let allEntered = true;
       for (const letter of rig.letters) {
         const delay = letter.index * 0.045;
         const entryRaw = clamp01((elapsed - delay) / 1.05);
+        if (entryRaw < 1) allEntered = false;
         const entryProgress = easeOutCubic(entryRaw);
         const remaining = 1 - entryProgress;
 
@@ -363,11 +388,22 @@ export default function Hero3DStage({ onDiveStart, onPortalComplete }: Hero3DSta
       rig.particles.position.z = warpPhase * 4.5;
 
       renderer.render(scene, camera);
+      if (allEntered && !entranceFinished && diveStartTime === null) {
+        entranceFinished = true;
+        if (typeof window.requestIdleCallback === 'function') {
+          const id = window.requestIdleCallback(onIntent);
+          cancelIdle = () => window.cancelIdleCallback(id);
+        } else {
+          const id = window.setTimeout(onIntent, 0);
+          cancelIdle = () => window.clearTimeout(id);
+        }
+      }
     };
 
     rafId = requestAnimationFrame(animate);
 
     return () => {
+      cancelIdle?.();
       enterRef.current = null;
       cancelAnimationFrame(rafId);
       observer.disconnect();
@@ -385,7 +421,7 @@ export default function Hero3DStage({ onDiveStart, onPortalComplete }: Hero3DSta
       renderer.dispose();
       dom.remove();
     };
-  }, []);
+  }, [onIntent, preview]);
 
   return (
     <div className={styles.heroPortalTrack} aria-label="Stinnzo World 3D portal">
@@ -399,7 +435,13 @@ export default function Hero3DStage({ onDiveStart, onPortalComplete }: Hero3DSta
             </div>
           )}
         </div>
-        <div className={styles.mobilePortalAction}><p>INTERACTIVE AUTOMOTIVE SHOWROOM</p><button type="button" onClick={() => { if (enterRef.current) enterRef.current(); else onCompleteRef.current(); }}>Enter showroom ↓</button></div>
+        <div className={styles.mobilePortalAction}>
+          <p>INTERACTIVE AUTOMOTIVE SHOWROOM</p>
+          <button type="button" onPointerEnter={onIntent} onPointerDown={onIntent}
+            onClick={() => { if (enterRef.current) enterRef.current(); else onCompleteRef.current(); }}>
+            Enter showroom ↓
+          </button>
+        </div>
       </div>
     </div>
   );

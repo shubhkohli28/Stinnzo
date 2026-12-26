@@ -61,7 +61,10 @@ function resolvePodiumIndex(obj: THREE.Object3D | null): number {
   return -1;
 }
 
-export default function ShowroomPodium3D({ active = true }: { active?: boolean }) {
+export default function ShowroomPodium3D({ active = true, preview }: {
+  active?: boolean;
+  preview: React.RefObject<((start: number, now: number) => void) | null>;
+}) {
   const sectionRef = useRef<HTMLElement>(null);
   const canvasHostRef = useRef<HTMLDivElement>(null);
   const hoverPillRef = useRef<HTMLDivElement>(null);
@@ -122,7 +125,9 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
         powerPreference: 'high-performance',
       });
     } catch {
-      return;
+      // A failed WebGL context must not trap the visitor in the portal.
+      preview.current = () => {};
+      return () => { preview.current = null; };
     }
 
     // Overlap downloads with environment lighting and procedural texture setup.
@@ -519,6 +524,14 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       if (renderFrame(now)) rafId = requestAnimationFrame(tick);
     };
 
+    // The desktop rise normally finishes behind the opaque intro before
+    // the reveal. Sample that pose once, without starting the podium loop.
+    // Direct /?home=1 visits still run the original entrance from frame zero.
+    preview.current = (start, now) => {
+      if (disposed || activePropRef.current) return;
+      lastNow = start;
+      renderFrame(now);
+    };
     scheduleResumeRef.current = scheduleLoop;
     compactView.addEventListener('change', scheduleLoop);
     document.addEventListener('visibilitychange', scheduleLoop);
@@ -618,6 +631,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       disposed = true;
       compactView.removeEventListener('change', scheduleLoop);
       document.removeEventListener('visibilitychange', scheduleLoop);
+      preview.current = null;
       scheduleResumeRef.current = null;
       if (rafId !== 0) cancelAnimationFrame(rafId);
       visibilityObserver.disconnect();
@@ -636,7 +650,7 @@ export default function ShowroomPodium3D({ active = true }: { active?: boolean }
       renderer.dispose();
       dom.remove();
     };
-  }, []);
+  }, [preview]);
 
   const hoveredSpec = hoveredProductId ? PODIUM_SPECS.find((item) => item.id === hoveredProductId) ?? null : null;
 

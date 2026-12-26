@@ -1,12 +1,11 @@
 'use client';
 
 import { geist } from '../app/landing-font';
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import BrandLogo from '../app/brand-logo';
 import Hero3DStage from './hero-3d-stage';
 import dynamic from 'next/dynamic';
-import { preloadShowroomGlbs } from '../lib/glb-cache';
 import BrandsShowcase from './brands-showcase';
 import styles from '../app/landing.module.css';
 
@@ -17,16 +16,17 @@ export default function LandingExperience({ initialEntered = false }: { initialE
   const [hasEnteredPortal, setHasEnteredPortal] = useState(initialEntered);
   const [portalDiving, setPortalDiving] = useState(false);
 
-  // Fetch assets while the wordmark enters. Leave the second WebGL context,
-  // reflection captures and PMREM setup out of the opening animation.
-  const [warmRoom, setWarmRoom] = useState(false);
-  useEffect(() => {
-    if (initialEntered) return;
-    void loadShowroom();
-    preloadShowroomGlbs();
-    const timer = window.setTimeout(() => setWarmRoom(true), 1650);
-    return () => window.clearTimeout(timer);
-  }, [initialEntered]);
+  // Only the intro owns the animation loop until the portal has dissolved.
+  const preview = useRef<((start: number, now: number) => void) | null>(null);
+  const warming = useRef(false);
+  const warmAssets = useCallback(() => {
+    if (warming.current) return;
+    warming.current = true;
+    void Promise.all([
+      loadShowroom(),
+      import('../lib/glb-cache').then(cache => cache.preloadShowroomGlbs()),
+    ]).catch(() => { warming.current = false; });
+  }, []);
 
   const handleDiveStart = useCallback(() => {
     setPortalDiving(true);
@@ -50,13 +50,13 @@ export default function LandingExperience({ initialEntered = false }: { initialE
   return (
     <div id="top" className={`${geist.variable} ${styles.landingRoot}`}>
       {!hasEnteredPortal && (
-        <Hero3DStage onDiveStart={handleDiveStart} onPortalComplete={handlePortalComplete} />
+        <Hero3DStage preview={preview} onIntent={warmAssets} onDiveStart={handleDiveStart} onPortalComplete={handlePortalComplete} />
       )}
 
       <main>
         <div className={hasEnteredPortal ? undefined : styles.podiumPinnedUnderPortal}>
-          {(warmRoom || hasEnteredPortal || portalDiving) && (
-            <ShowroomPodium3D active={hasEnteredPortal || portalDiving} />
+          {(hasEnteredPortal || portalDiving) && (
+            <ShowroomPodium3D preview={preview} active={hasEnteredPortal} />
           )}
         </div>
 
