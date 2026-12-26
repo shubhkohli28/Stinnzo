@@ -535,24 +535,6 @@ export default function ShowroomPodium3D({ active = true, preview }: {
       if (renderFrame(now)) rafId = requestAnimationFrame(tick);
     };
 
-    // Queue uploads before the first shadow and bloom passes, rather than
-    // interrupting the reveal to transfer the same textures mid-draw.
-    const preparePortalTextures = (root: THREE.Object3D) => {
-      if (activePropRef.current) return;
-      const textures = new Set<THREE.Texture>();
-      root.traverseVisible(node => {
-        if (!(node instanceof THREE.Mesh)) return;
-        for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
-          for (const texture of [material.map, material.normalMap, material.roughnessMap,
-            material.metalnessMap, material.aoMap, material.emissiveMap]) {
-            if (texture && !texture.isRenderTargetTexture) textures.add(texture);
-          }
-        }
-      });
-      textures.forEach(texture => renderer.initTexture(texture));
-    };
-    if (!compactView.matches) preparePortalTextures(rig.root);
-
     // The desktop rise normally finishes behind the opaque intro before
     // the reveal. Sample that pose once, without starting the podium loop.
     // Direct /?home=1 visits still run the original entrance from frame zero.
@@ -632,7 +614,6 @@ export default function ShowroomPodium3D({ active = true, preview }: {
           }
           finishes.highlightProduct(assembly.modelGroup);
           backdrop.register(podiumIndex);
-          if (!compactView.matches) preparePortalTextures(assembly.modelGroup);
           if (framedIndex === podiumIndex) framedIndex = -1;
           loadedForeground.add(id);
           if (loadedForeground.size === foregroundGlbs.length) section.dataset.modelsReady = 'true';
