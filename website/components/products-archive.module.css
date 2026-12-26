@@ -22,7 +22,7 @@
   grid-template-columns: minmax(340px, 1fr) minmax(420px, 1.1fr);
   gap: clamp(28px, 5vw, 72px);
   align-items: center;
-  background-image: url('/image.png');
+  background-image: url('/image.webp');
   background-size: cover;
   background-position: center top;
   background-repeat: no-repeat;
