@@ -86,8 +86,8 @@ export default function ShowroomPodium3D({ active = true, preview }: {
   }, []);
 
   const [mobileIndex, setMobileIndex] = useState(0);
-  const [overview, setOverview] = useState(false);
-  const mobileSelection = useRef({ index: 0, overview: false });
+  const [overview, setOverview] = useState(true);
+  const mobileSelection = useRef({ index: 0, overview: true });
   mobileSelection.current = { index: mobileIndex, overview };
   useEffect(() => { scheduleResumeRef.current?.(); }, [mobileIndex, overview]);
   const swipeStart = useRef<{x:number;y:number}|null>(null);
@@ -146,7 +146,7 @@ export default function ShowroomPodium3D({ active = true, preview }: {
     host.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#111214');
+    scene.background = new THREE.Color('#101010');
 
 
     const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 80);
@@ -168,54 +168,25 @@ export default function ShowroomPodium3D({ active = true, preview }: {
     backRowCoolKey.position.set(0, 4.2, 6.0);
     scene.add(ambient, frontSculpt, backRowCoolKey);
 
-    // Wide soft warm-white overhead wash across concrete floor & curved amphitheater step risers
-    const stageWash = new THREE.SpotLight('#ffe4c5', 69, 26, 0.92, 1.0, 1.35);
+    // Wide soft warm-white overhead wash across concrete floor & curved amphitheater deck
+    const stageWash = new THREE.SpotLight('#fcfaf6', 69, 26, 0.92, 1.0, 1.35);
     stageWash.position.set(0, 6.8, 6.6);
     stageWash.target.position.set(0, -1.5, -1.6);
     scene.add(stageWash, stageWash.target);
 
-    const addTierSpot = (
-      x: number,
-      y: number,
-      z: number,
-      tx: number,
-      ty: number,
-      tz: number,
-      intensity: number
-    ) => {
-      const spot = new THREE.SpotLight('#fff2df', intensity, 22, 0.5, 1, 1.2);
-      spot.castShadow = true;
-      spot.shadow.mapSize.set(1024, 1024);
-      spot.shadow.bias = -0.0003;
-      spot.shadow.normalBias = 0.015;
-      spot.position.set(x, y, z);
-      spot.target.position.set(tx, ty, tz);
-      scene.add(spot, spot.target);
-    };
-
-    // Narrow cool-white edge lights separate the rear products from the dark slatted wall.
-    const addRearRim = (x: number, targetX: number) => {
-      const rim = new THREE.SpotLight('#e8f1ff', 13, 10, 0.24, 0.92, 1.6);
-      rim.position.set(x, 3.15, 0.8);
-      rim.target.position.set(targetX, 0.95, -4.1);
-      scene.add(rim, rim.target);
-    };
-    addRearRim(-5.9, -5.35);
-    addRearRim(5.9, 5.35);
-
-    // Uniform overhead SpotLights across the 3 foreground pedestals (no brightness mismatch)
-    addTierSpot(-3.6, 5.1, 3.8, -3.55, -1.0, 1.45, 76);
-    addTierSpot(0, 5.2, 4.4, 0, -1.15, 2.35, 76);
-    addTierSpot(3.6, 5.1, 3.8, 3.55, -1.0, 1.45, 76);
-
-    // Midground product SpotLights (cleanly separate dark housings without specular blowout)
-    addTierSpot(0, 5.2, -0.3, 0, -0.1, -2.9, 118);
-    addTierSpot(-2.8, 5.0, -1.2, -2.65, 0.38, -3.55, 96);
-    addTierSpot(2.8, 5.0, -1.2, 2.65, 0.38, -3.55, 96);
-
-    // Background outer tier product SpotLights (Carbon Acoustics & Bi-LED Projector Pod)
-    addTierSpot(-5.5, 5.1, -1.9, -5.35, 1.05, -4.25, 88);
-    addTierSpot(5.5, 5.1, -1.9, 5.35, 1.05, -4.25, 98);
+    // One broad softbox covers the full swept path, including the rear arc.
+    const key = new THREE.SpotLight('#fafafa', 185, 24, 0.98, 0.55, 1.45);
+    key.position.set(0, 6.3, 2.2);
+    key.target.position.set(0, -1.3, 0);
+    key.castShadow = true;
+    key.shadow.radius = 4;
+    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.bias = -0.0003;
+    key.shadow.normalBias = 0.012;
+    scene.add(key, key.target);
+    const kicker = new THREE.DirectionalLight('#fffdf7', 0.36);
+    kicker.position.set(-4, 3, -5);
+    scene.add(kicker);
 
     // Soft rear slat cove uplights pulled away from individual slats so lower walls fade smoothly
     const wingLimeL = new THREE.PointLight('#e8f1ff', 2.4, 12, 2);
@@ -273,7 +244,7 @@ export default function ShowroomPodium3D({ active = true, preview }: {
     let desktopSelection = -1;
     const down = new THREE.Vector2();
     const hoverTargets = rig.assemblies.flatMap(item => [item.podiumGroup, item.hitTarget]);
-    const clickTargets = rig.assemblies.flatMap(item => [item.podiumGroup, item.modelGroup, item.haloMesh]);
+    const clickTargets = rig.assemblies.flatMap(item => [item.modelGroup, item.hitTarget]);
     const pick = (targets: THREE.Object3D[]) => {
       raycaster.setFromCamera(pointerNdc, camera);
       for (const hit of raycaster.intersectObjects(targets, true)) {
@@ -350,7 +321,7 @@ export default function ShowroomPodium3D({ active = true, preview }: {
     dom.addEventListener('pointermove', onPointerMove);
     dom.addEventListener('pointerleave', onPointerLeave);
 
-    let entryProgress = 0;
+    let entryProgress = reducedMotion.current ? 1 : 0;
     let rafId = 0;
     let lastNow = performance.now();
     let lastSelection = -1;
@@ -359,7 +330,7 @@ export default function ShowroomPodium3D({ active = true, preview }: {
     const size = new THREE.Vector3();
     const focusPosition = new THREE.Vector3();
     const destination = new THREE.Vector3();
-    const heroTarget = new THREE.Vector3(0, 0.16, -1.6);
+    const heroTarget = new THREE.Vector3(0, -0.24, -1.6);
     const lookTarget = heroTarget.clone();
     let initialized = false;
     let wasCompact = compactView.matches;
@@ -412,9 +383,14 @@ export default function ShowroomPodium3D({ active = true, preview }: {
         }
       }
 
-      // Compact layouts have no entrance translation. Cache their stationary
-      // decks immediately, including during the initial animation interval.
-      let moving = !compact && entryProgress < 1;
+      // Integrate only visible time. Inspection freezes the whole platter
+      // so the pointer and camera keep targeting the same product.
+      const turning = activePropRef.current && !focus && !reducedMotion.current &&
+        hoveredIdxRef.current < 0 && entryProgress === 1 && section.dataset.modelsReady === 'true';
+      if (turning) {
+        rig.deck.rotation.y = (rig.deck.rotation.y + Math.min(frameSeconds, 0.25) * Math.PI / 30) % (2 * Math.PI);
+      }
+      let moving = turning || (!compact && entryProgress < 1);
       const posAlpha = 1 - Math.exp(-7.2 * frameSeconds);
       const hoverAlpha = 1 - Math.exp(-9.2 * dt);
 
@@ -427,26 +403,20 @@ export default function ShowroomPodium3D({ active = true, preview }: {
         const easeReveal = 1 - Math.pow(1 - localReveal, 3);
         const riseOffset = (1 - easeReveal) * -2.6;
 
-        tmpTargetPos.set(
-          item.spec.homePos.x,
-          item.spec.homePos.y + (compact ? 0 : riseOffset) + item.hoverAmount * 0.09,
-          item.spec.homePos.z
-        );
-
-        if (compact) item.root.position.copy(tmpTargetPos); else item.root.position.lerp(tmpTargetPos, posAlpha);
+        tmpTargetPos.copy(item.spec.homePos).applyAxisAngle(rig.root.up, rig.deck.rotation.y);
+        tmpTargetPos.y += compact ? 0 : riseOffset;
+        item.root.position.copy(tmpTargetPos);
 
         const targetScale = 1 + item.hoverAmount * 0.04;
         const nextScale = THREE.MathUtils.lerp(item.root.scale.x, targetScale, posAlpha);
         item.root.scale.setScalar(compact ? 1 : nextScale);
 
         if (Math.abs(item.hoverAmount - Number(isHovered)) > 0.0001 ||
-            item.root.position.distanceToSquared(tmpTargetPos) > 1e-8 ||
             Math.abs(nextScale - targetScale) > 0.0001) moving = true;
 
-        const single = compact && focus && idx === selection;
-        const rest = single ? 0 : item.spec.homeYaw;
-        item.modelGroup.rotation.y = rest;
-
+        // Counter-turn the hardware on its mount to keep screens readable.
+        item.modelGroup.rotation.y = compact && focus ? 0 :
+          Math.atan2(-item.root.position.x, 12.58 - item.root.position.z);
         item.productShadow.rotation.z = item.modelGroup.rotation.y;
       });
 
@@ -463,20 +433,20 @@ export default function ShowroomPodium3D({ active = true, preview }: {
         // Aim at the actual geometry, including off-center pivots on rear products.
         neutralBounds.getCenter(center).sub(selected.root.position)
           .divideScalar(selected.root.scale.x).applyAxisAngle(selected.root.up, yaw)
-          .add(selected.spec.homePos);
+          .add(selected.root.position);
         const halfWidth = Math.max(size.x * 0.68, selected.spec.podiumRadius * 1.08);
         const halfHeight = Math.max(size.y * 0.8, halfWidth * (compact ? 0.58 : 0.68));
         const distance = Math.max(halfHeight, halfWidth / camera.aspect)
           / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) + size.z / 2;
-        const angle = compact ? 0 : selected.spec.homeYaw;
+        const angle = yaw;
         focusPosition.set(Math.sin(angle), 0.12, Math.cos(angle)).multiplyScalar(distance).add(center);
         framedIndex = selection;
       }
       if (focus) {
         destination.copy(focusPosition);
       } else {
-        const pullback = camera.aspect < 1.55 ? 11.4 * Math.pow(1.55 / Math.max(camera.aspect, 0.42), 0.62) : 10.65;
-        destination.set(0, camera.aspect < 0.72 ? 1.28 : 1.54, pullback * 1.03);
+        const pullback = Math.max(12.58, Math.hypot(5.55, 16 / camera.aspect));
+        destination.set(0, 1.79 + (pullback - 12.58) * 0.19, pullback);
       }
       destination.x += currentParallax.x * (focus ? 0.16 : 0.31);
       destination.y += currentParallax.y * (focus ? 0.075 : 0.11);
@@ -495,10 +465,13 @@ export default function ShowroomPodium3D({ active = true, preview }: {
       camera.lookAt(lookTarget);
       camera.updateMatrixWorld();
       // Keep the room visible through the flight, including mobile overview.
-      const isolated = compact && focus && !gliding;
+      const isolated = focus && !gliding;
       rig.assemblies.forEach((item, i) => { item.root.visible = !isolated || i === selection; });
-      rig.brandLogo.visible = !isolated;
-      if (previouslyGliding !== gliding) section.dataset.cameraMoving = String(gliding);
+      rig.brandLogo.visible = !isolated || !compact;
+      if (previouslyGliding !== gliding) {
+        section.dataset.cameraMoving = String(gliding);
+        backdrop.invalidate();
+      }
 
       // Position single hover pill directly above whichever product is hovered
       const pillWrap = hoverPillRef.current;
@@ -624,7 +597,7 @@ export default function ShowroomPodium3D({ active = true, preview }: {
       loadCachedGlbClone(url, maxAnisotropy)
         .then(model => {
           if (disposed) return;
-          if (!activePropRef.current && compactView.matches && podiumIndex !== mobileSelection.current.index) {
+          if (!activePropRef.current && compactView.matches && !mobileSelection.current.overview && podiumIndex !== mobileSelection.current.index) {
             pendingModels.set(podiumIndex, () => attach(model));
           } else {
             attach(model);
@@ -666,6 +639,7 @@ export default function ShowroomPodium3D({ active = true, preview }: {
       finishes.dispose();
       environment.dispose();
       backdrop.dispose();
+      key.shadow.dispose();
       rig.dispose();
       renderer.dispose();
       dom.remove();
