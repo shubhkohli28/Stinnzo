@@ -74,10 +74,20 @@ export default function ShowroomPodium3D({ active = true, preview }: {
   const scheduleResumeRef = useRef<(() => void) | null>(null);
 
   const reducedMotion = useRef(false);
+  const [prefersStill, setPrefersStill] = useState(false);
+  const [inspecting, setInspecting] = useState(false);
+  const [manualPlay, setManualPlay] = useState(false);
+  const allowRotation = useRef(false);
+  useEffect(() => {
+    allowRotation.current = manualPlay;
+    scheduleResumeRef.current?.();
+  }, [manualPlay]);
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
     const sync = () => {
       reducedMotion.current = preference.matches;
+      setPrefersStill(preference.matches);
+      setManualPlay(false);
       scheduleResumeRef.current?.();
     };
     sync();
@@ -370,25 +380,18 @@ export default function ShowroomPodium3D({ active = true, preview }: {
       const focus = selection >= 0;
       if (selection !== lastSelection) {
         lastSelection = selection;
+        setInspecting(focus);
         section.dataset.focusedProduct = selected?.spec.id ?? '';
         backdrop.invalidate();
         framedIndex = -1;
       }
-      if (pointerDirty && activePropRef.current && !focus) {
-        pointerDirty = false;
-        const nextIdx = pick(hoverTargets);
-        if (nextIdx !== hoveredIdxRef.current) {
-          hoveredIdxRef.current = nextIdx;
-          setHoveredProductId(nextIdx >= 0 ? PODIUM_SPECS[nextIdx].id : null);
-        }
-      }
-
-      // Integrate only visible time. Inspection freezes the whole platter
-      // so the pointer and camera keep targeting the same product.
-      const turning = activePropRef.current && !focus && !reducedMotion.current &&
-        hoveredIdxRef.current < 0 && entryProgress === 1 && section.dataset.modelsReady === 'true';
+      // A parked pointer and pending GLBs must never stall the orbit.
+      // Compact layouts have no rise animation, so they can turn immediately.
+      const turning = activePropRef.current && !focus && (compact || entryProgress === 1) &&
+        (!reducedMotion.current || allowRotation.current);
       if (turning) {
-        rig.deck.rotation.y = (rig.deck.rotation.y + Math.min(frameSeconds, 0.25) * Math.PI / 30) % (2 * Math.PI);
+        const revolution = 2 * Math.PI;
+        rig.deck.rotation.y = (rig.deck.rotation.y + Math.min(frameSeconds, 0.25) * revolution / 36) % revolution;
       }
       let moving = turning || (!compact && entryProgress < 1);
       const posAlpha = 1 - Math.exp(-7.2 * frameSeconds);
@@ -472,6 +475,19 @@ export default function ShowroomPodium3D({ active = true, preview }: {
         section.dataset.cameraMoving = String(gliding);
         backdrop.invalidate();
       }
+
+      // Pick against the current transforms even when the mouse stays still.
+      if (!compact && !focus && activePropRef.current && pointerNdc.x !== 99 &&
+          (pointerDirty || turning || gliding)) {
+        rig.root.updateMatrixWorld();
+        const nextIdx = pick(hoverTargets);
+        if (nextIdx !== hoveredIdxRef.current) {
+          hoveredIdxRef.current = nextIdx;
+          setHoveredProductId(nextIdx >= 0 ? PODIUM_SPECS[nextIdx].id : null);
+          moving = true;
+        }
+      }
+      pointerDirty = false;
 
       // Position single hover pill directly above whichever product is hovered
       const pillWrap = hoverPillRef.current;
@@ -656,7 +672,14 @@ export default function ShowroomPodium3D({ active = true, preview }: {
       aria-label="Interactive 3D Stinnzo hardware podium showcase"
     >
       <div className={styles.mobileShowroomHeading}><span>INTERACTIVE SHOWROOM</span><button type="button" onClick={() => setOverview(v => !v)}>{overview ? 'Product view' : 'Full showroom'}</button></div>
-      <div ref={canvasHostRef} className={styles.podiumCanvasHost} onTouchStart={e => { swipeStart.current = {x:e.touches[0].clientX,y:e.touches[0].clientY}; }} onTouchEnd={e => { const start = swipeStart.current; swipeStart.current = null; if (!start) return; const dx=e.changedTouches[0].clientX-start.x, dy=e.changedTouches[0].clientY-start.y; if(Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)*1.5) moveProduct(dx<0?1:-1); }} />
+      <div ref={canvasHostRef} className={styles.podiumCanvasHost} onTouchStart={e => { swipeStart.current = {x:e.touches[0].clientX,y:e.touches[0].clientY}; }} onTouchEnd={e => { const start = swipeStart.current; swipeStart.current = null; if (!start) return; const dx=e.changedTouches[0].clientX-start.x, dy=e.changedTouches[0].clientY-start.y; if(Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)*1.5) moveProduct(dx<0?1:-1); }}>
+        {prefersStill && !inspecting && (
+          <button type="button" className="absolute top-2 right-2 z-10 rounded-full bg-black/80 px-4 py-2 text-sm text-white"
+            onClick={() => setManualPlay(value => !value)}>
+            {manualPlay ? 'Pause showroom' : 'Rotate showroom'}
+          </button>
+        )}
+      </div>
       <div className={styles.mobileShowroomControls}>
         <div aria-live="polite"><small>{overview ? 'THE COLLECTION' : PODIUM_SPECS[mobileIndex].category}</small><h2>{overview ? 'Explore STINNZO' : PODIUM_SPECS[mobileIndex].shortLabel}</h2></div>
         <div className={styles.mobileShowroomArrows}><button type="button" aria-label="Previous product" onClick={()=>moveProduct(-1)}>←</button><span>{mobileIndex+1} / {PODIUM_SPECS.length}</span><button type="button" aria-label="Next product" onClick={()=>moveProduct(1)}>→</button></div>
