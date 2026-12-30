@@ -74,19 +74,10 @@ export default function ShowroomPodium3D({ active = true, preview }: {
   const scheduleResumeRef = useRef<(() => void) | null>(null);
 
   const reducedMotion = useRef(false);
-  const [paused, setPaused] = useState(false);
-  const [inspecting, setInspecting] = useState(false);
-  const pauseRef = useRef(false);
-  useEffect(() => {
-    pauseRef.current = paused;
-    scheduleResumeRef.current?.();
-  }, [paused]);
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
     const sync = () => {
       reducedMotion.current = preference.matches;
-      pauseRef.current = preference.matches;
-      setPaused(preference.matches);
       scheduleResumeRef.current?.();
     };
     sync();
@@ -333,6 +324,7 @@ export default function ShowroomPodium3D({ active = true, preview }: {
     let entryProgress = reducedMotion.current ? 1 : 0;
     let rafId = 0;
     let lastNow = performance.now();
+    let lastPoseReport = -Infinity;
     let lastSelection = -1;
     const neutralBounds = new THREE.Box3();
     const center = new THREE.Vector3();
@@ -349,7 +341,7 @@ export default function ShowroomPodium3D({ active = true, preview }: {
     // the other models' setup (including GPU reflections) until handoff.
     const pendingModels = new Map<number, () => void>();
     const renderFrame = (now: number) => {
-      const frameSeconds = Math.max((now - lastNow) * 0.001, 0.001);
+      const frameSeconds = Math.max((now - lastNow) * 0.001, 0);
       const dt = Math.min(frameSeconds, 0.05);
       lastNow = now;
       const compact = compactView.matches;
@@ -379,7 +371,6 @@ export default function ShowroomPodium3D({ active = true, preview }: {
       const focus = selection >= 0;
       if (selection !== lastSelection) {
         lastSelection = selection;
-        setInspecting(focus);
         section.dataset.focusedProduct = selected?.spec.id ?? '';
         backdrop.invalidate();
         framedIndex = -1;
@@ -387,10 +378,10 @@ export default function ShowroomPodium3D({ active = true, preview }: {
       // A parked pointer and pending GLBs must never stall the orbit.
       // Compact layouts have no rise animation, so they can turn immediately.
       const turning = activePropRef.current && !focus && (compact || entryProgress === 1) &&
-        !pauseRef.current;
+        !reducedMotion.current;
       if (turning) {
         const revolution = 2 * Math.PI;
-        rig.deck.rotation.y = (rig.deck.rotation.y + Math.min(frameSeconds, 1) * revolution / 36) % revolution;
+        rig.deck.rotation.y = (rig.deck.rotation.y + frameSeconds * revolution / 36) % revolution;
       }
       let moving = turning || (!compact && entryProgress < 1);
       const posAlpha = 1 - Math.exp(-7.2 * frameSeconds);
@@ -478,7 +469,7 @@ export default function ShowroomPodium3D({ active = true, preview }: {
       // Pick against the current transforms even when the mouse stays still.
       if (!compact && !focus && activePropRef.current && pointerNdc.x !== 99 &&
           (pointerDirty || turning || gliding)) {
-        rig.root.updateMatrixWorld();
+        for (const target of hoverTargets) target.updateWorldMatrix(true, true);
         const nextIdx = pick(hoverTargets);
         if (nextIdx !== hoveredIdxRef.current) {
           hoveredIdxRef.current = nextIdx;
@@ -501,11 +492,13 @@ export default function ShowroomPodium3D({ active = true, preview }: {
         pillWrap.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%)`;
       }
 
-      backdrop.render(false, moving);
-      // Report the actual X80 mount position after drawing, including on slow devices.
-      const mount = rig.assemblies[1].root.position;
-      const pose = mount.x.toFixed(2) + ',' + mount.z.toFixed(2);
-      if (section.dataset.mountPosition !== pose) section.dataset.mountPosition = pose;
+      backdrop.render(false, moving, gliding);
+      // Sample the mount for browser checks without mutating the DOM every frame.
+      if (now - lastPoseReport >= 250) {
+        lastPoseReport = now;
+        const mount = rig.assemblies[1].root.position;
+        section.dataset.mountPosition = mount.x.toFixed(2) + ',' + mount.z.toFixed(2);
+      }
       return moving || gliding;
     };
 
@@ -519,11 +512,6 @@ export default function ShowroomPodium3D({ active = true, preview }: {
     const tick = (now: number) => {
       rafId = 0;
       if (disposed || document.hidden || !isInViewRef.current || !activePropRef.current) return;
-      // Cap camera transitions while keeping pointer feedback at display speed.
-      if (!pointerDirty && !reducedMotion.current && entryProgress === 1 && now - lastNow < 1000 / 30 - 1) {
-        rafId = requestAnimationFrame(tick);
-        return;
-      }
       if (renderFrame(now)) rafId = requestAnimationFrame(tick);
     };
 
@@ -537,7 +525,12 @@ export default function ShowroomPodium3D({ active = true, preview }: {
     };
     scheduleResumeRef.current = scheduleLoop;
     compactView.addEventListener('change', scheduleLoop);
-    document.addEventListener('visibilitychange', scheduleLoop);
+    const onVisibilityChange = () => {
+      // A suspended tab may still have an outstanding animation callback.
+      lastNow = performance.now();
+      scheduleLoop();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     // Keep the display legible while leaving clearance for both X80 dials.
     const foregroundGlbs: { id: string; url: string; widthRatio: number }[] = [
@@ -642,7 +635,7 @@ export default function ShowroomPodium3D({ active = true, preview }: {
     return () => {
       disposed = true;
       compactView.removeEventListener('change', scheduleLoop);
-      document.removeEventListener('visibilitychange', scheduleLoop);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       preview.current = null;
       scheduleResumeRef.current = null;
       if (rafId !== 0) cancelAnimationFrame(rafId);
@@ -676,12 +669,6 @@ export default function ShowroomPodium3D({ active = true, preview }: {
     >
       <div className={styles.mobileShowroomHeading}><span>INTERACTIVE SHOWROOM</span><button type="button" onClick={() => setOverview(v => !v)}>{overview ? 'Product view' : 'Full showroom'}</button></div>
       <div ref={canvasHostRef} className={styles.podiumCanvasHost} onTouchStart={e => { swipeStart.current = {x:e.touches[0].clientX,y:e.touches[0].clientY}; }} onTouchEnd={e => { const start = swipeStart.current; swipeStart.current = null; if (!start) return; const dx=e.changedTouches[0].clientX-start.x, dy=e.changedTouches[0].clientY-start.y; if(Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)*1.5) moveProduct(dx<0?1:-1); }}>
-        {!inspecting && (
-          <button type="button" className="absolute top-2 right-2 z-10 rounded-full bg-black/80 px-4 py-2 text-sm text-white"
-            onClick={() => setPaused(value => !value)}>
-            {paused ? 'Rotate showroom' : 'Pause showroom'}
-          </button>
-        )}
       </div>
       <div className={styles.mobileShowroomControls}>
         <div aria-live="polite"><small>{overview ? 'THE COLLECTION' : PODIUM_SPECS[mobileIndex].category}</small><h2>{overview ? 'Explore STINNZO' : PODIUM_SPECS[mobileIndex].shortLabel}</h2></div>

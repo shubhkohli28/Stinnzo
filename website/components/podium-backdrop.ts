@@ -23,6 +23,7 @@ export function createPodiumBackdrop(
   let shadowsDirty = true;
   let saved: THREE.FramebufferTexture | undefined;
   let cached = false;
+  let glowReady = false;
   const plane = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms: { frame: { value: null } },
     depthTest: false,
@@ -48,18 +49,24 @@ export function createPodiumBackdrop(
   plane.layers.enable(1);
 
   function invalidate() {
+    glowReady = false;
     cached = false;
     shadowsDirty = true;
   }
 
-  function render(useCache: boolean, moving: boolean) {
+  function render(useCache: boolean, moving: boolean, cameraMoving = false) {
     renderer.shadowMap.needsUpdate = moving || shadowsDirty;
     shadowsDirty = false;
     const { width, height } = renderer.domElement;
     // Avoid a large extra allocation on very high resolution displays.
     if (!useCache || width * height > 5000000) {
       cached = false;
-      lighting.prepare();
+      // Only fixed emitters and concentric deck cylinders contribute to bloom.
+      // Keep the moving seams, models and cast shadows in the live scene.
+      if (!glowReady || cameraMoving) {
+        lighting.prepare();
+        glowReady = !cameraMoving;
+      }
       renderer.render(scene, camera);
       lighting.composite();
       return;

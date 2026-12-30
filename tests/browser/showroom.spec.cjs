@@ -192,7 +192,7 @@ test('product selector switches models and clears the phone menu', async ({ page
   expect(errors).toEqual([]);
 });
 
-test('homepage orbit moves under a parked pointer, pauses and resumes', async ({ page }) => {
+test('homepage orbit keeps moving under a parked pointer without controls', async ({ page }) => {
   test.setTimeout(180000);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/?home=1', { waitUntil: 'domcontentloaded' });
@@ -209,13 +209,6 @@ test('homepage orbit moves under a parked pointer, pauses and resumes', async ({
     }, { timeout: 20000 }).toBeGreaterThan(0.3);
   };
   await expectTravel();
-  await stage.getByRole('button', { name: 'Pause showroom' }).click();
-  const resume = stage.getByRole('button', { name: 'Rotate showroom' });
-  await expect(resume).toBeVisible();
-  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  const paused = await position();
-  await page.waitForTimeout(1000);
-  expect(await position()).toEqual(paused);
-  await resume.click();
+  await expect(stage.getByRole('button', { name: /pause showroom|rotate showroom/i })).toHaveCount(0);
   await expectTravel();
 });
