@@ -199,6 +199,56 @@ export function createAmphitheaterArchitecture(steelWings = false): Amphitheater
     })
   );
 
+  if (steelWings) {
+    // Broad mill-scale mottling, directional abrasion and recessed joints
+    // share the same UV coordinates across the curved rear bay.
+    const w = 1024, h = 768;
+    const pigment = new Uint8Array(w * h * 4);
+    const surface = new Uint8Array(w * h * 4);
+    let state = 2731;
+    const rand = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296 - 0.5;
+    const field = (sx: number, sy: number) => {
+      const columns = Math.ceil(w / sx) + 1;
+      const values = Float32Array.from({ length: columns * (Math.ceil(h / sy) + 1) }, rand);
+      return (x: number, y: number) => {
+        const i = Math.floor(x / sx) + columns * Math.floor(y / sy);
+        const u = (x % sx) / sx, v = (y % sy) / sy;
+        return (values[i] * (1-u) + values[i+1] * u) * (1-v) +
+          (values[i+columns] * (1-u) + values[i+columns+1] * u) * v;
+      };
+    };
+    const cloud = field(81, 97), oxide = field(13, 18), brush = field(2, 75);
+    const byte = (n: number) => Math.min(255, Math.max(0, n));
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = 4 * (y * w + x);
+        const u = (x + 128) % 256, v = (y + 192) % 384;
+        const edge = Math.min(u, 255-u, v, 383-v);
+        const grain = brush(x,y), fleck = rand();
+        const wear = cloud(x,y) * 32 + oxide(x,y) * 23 + grain * 24 + fleck * 28;
+        const shade = edge < 2 ? 68 : edge < 4 ? 235 : 177 + wear + 7 * Math.cos(Math.floor((x+128)/256)*4);
+        pigment[i] = pigment[i+1] = pigment[i+2] = byte(shade);
+        surface[i] = byte(edge < 2 ? 15 : 148 + grain * 26 + fleck * 22);
+        surface[i+1] = byte(162 - wear * 1.4);
+        surface[i+3] = pigment[i+3] = 255;
+      }
+    }
+    const map = (pixels: Uint8Array) => {
+      const texture = trackTex(new THREE.DataTexture(pixels, w, h));
+      texture.generateMipmaps = true;
+      texture.minFilter = THREE.LinearMipmapLinearFilter;
+      texture.magFilter = THREE.LinearFilter;
+      texture.needsUpdate = true;
+      return texture;
+    };
+    centerPanelMat.color.set('#222325');
+    centerPanelMat.map = map(pigment);
+    centerPanelMat.roughnessMap = centerPanelMat.bumpMap = map(surface);
+    centerPanelMat.roughness = 1;
+    centerPanelMat.metalness = 0.49;
+    centerPanelMat.bumpScale = 0.022;
+  }
+
   // 3. Curved matte-charcoal outer rear wall enclosing the amphitheater (set deep so logo sits far clear)
   const wallR = 11.4;
   const wallH = 7.8;
@@ -259,7 +309,8 @@ export function createAmphitheaterArchitecture(steelWings = false): Amphitheater
   if (steelWings) {
     // Long vertical brush marks with fine pits. Pack roughness in green
     // and bump height in red so both maps share a single GPU texture.
-    const width = 256, height = 512;
+    const width = 64, height = 512;
+    const streaks = new Uint8Array(width * height * 4);
     const data = new Uint8Array(width * height * 4);
     let seed = 418;
     const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296;
@@ -268,6 +319,9 @@ export function createAmphitheaterArchitecture(steelWings = false): Amphitheater
       for (let y = 0; y < height; y++) {
         const i = (y * width + x) * 4;
         const pit = random() - 0.5;
+        const shade = 185 + 88 * grain + 36 * pit;
+        streaks[i] = streaks[i+1] = streaks[i+2] = shade;
+        streaks[i+3] = 255;
         data[i] = 128 + grain * 32 + pit * 18;
         data[i + 1] = 151 + grain * 48 + pit * 26;
         data[i + 3] = 255;
@@ -278,7 +332,13 @@ export function createAmphitheaterArchitecture(steelWings = false): Amphitheater
     finish.minFilter = THREE.LinearMipmapLinearFilter;
     finish.magFilter = THREE.LinearFilter;
     finish.needsUpdate = true;
-    slatMat.color.set('#393b3d');
+    const brushed = trackTex(new THREE.DataTexture(streaks, width, height));
+    brushed.generateMipmaps = true;
+    brushed.minFilter = THREE.LinearMipmapLinearFilter;
+    brushed.magFilter = THREE.LinearFilter;
+    brushed.needsUpdate = true;
+    slatMat.map = brushed;
+    slatMat.color.set('#484b4e');
     slatMat.metalness = 0.72;
     slatMat.roughness = 1;
     slatMat.roughnessMap = finish;

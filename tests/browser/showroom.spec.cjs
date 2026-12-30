@@ -200,15 +200,28 @@ test('homepage orbit keeps moving under a parked pointer without controls', asyn
   await expect(stage).toHaveAttribute('data-models-ready', 'true', { timeout: 90000 });
   const canvas = await stage.locator('canvas:visible').boundingBox();
   await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height * 0.65);
-  const position = async () => (await stage.getAttribute('data-mount-position')).split(',').map(Number);
+  const position = () => stage.evaluate(el => {
+    const [x, z] = el.dataset.mountPosition.split(',').map(Number);
+    return { x, z, time: Number(el.dataset.mountTime) };
+  });
   const expectTravel = async () => {
-    const [x, z] = await position();
+    const { x, z, time } = await position();
     await expect.poll(async () => {
-      const [nextX, nextZ] = await position();
-      return Math.hypot(nextX - x, nextZ - z);
+      const next = await position();
+      return Math.hypot(next.x - x, next.z - z);
     }, { timeout: 20000 }).toBeGreaterThan(0.3);
   };
+  // Compare two moving frames. A frame delta cap can pass a movement-only
+  // check while making a full orbit take minutes on a slower renderer.
   await expectTravel();
+  const start = await position();
+  await expect.poll(async () => (await position()).time - start.time,
+    { timeout: 20000 }).toBeGreaterThan(2000);
+  const end = await position();
+  const angle = (end.time - start.time) * 2 * Math.PI / 44000;
+  const expectedX = start.x * Math.cos(angle) + start.z * Math.sin(angle);
+  const expectedZ = start.z * Math.cos(angle) - start.x * Math.sin(angle);
+  expect(Math.hypot(end.x - expectedX, end.z - expectedZ)).toBeLessThan(0.03);
   await expect(stage.getByRole('button', { name: /pause showroom|rotate showroom/i })).toHaveCount(0);
   await expectTravel();
   // Return to the overview after a close-up. The camera must release the orbit.

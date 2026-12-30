@@ -183,6 +183,8 @@ export default function ShowroomPodium3D({ active = true, preview }: {
     key.position.set(0, 6.3, 2.2);
     key.target.position.set(0, -1.3, 0);
     key.castShadow = true;
+    // Include the shadow-only meshes without exposing them to the display camera.
+    key.shadow.camera.layers.enable(2);
     key.shadow.radius = 4;
     key.shadow.mapSize.set(1024, 1024);
     key.shadow.bias = -0.0003;
@@ -272,7 +274,7 @@ export default function ShowroomPodium3D({ active = true, preview }: {
 
     const onPointerMove = (e: PointerEvent) => {
       if (compactView.matches || e.pointerType === 'touch' || !readPointer(e)) return;
-      if (!reducedMotion.current) targetParallax.copy(pointerNdc);
+      if (!reducedMotion.current && desktopSelection >= 0) targetParallax.copy(pointerNdc);
       pointerDirty = desktopSelection < 0;
       scheduleLoop();
     };
@@ -385,14 +387,15 @@ export default function ShowroomPodium3D({ active = true, preview }: {
         !reducedMotion.current;
       if (turning) {
         const revolution = 2 * Math.PI;
-        rig.deck.rotation.y = (rig.deck.rotation.y + frameSeconds * revolution / 36) % revolution;
+        // Use elapsed visible time so dropped frames never change the orbit speed.
+        rig.deck.rotation.y = (rig.deck.rotation.y + frameSeconds * revolution / 44) % revolution;
       }
       let moving = turning || (!compact && entryProgress < 1);
       const posAlpha = 1 - Math.exp(-7.2 * frameSeconds);
       const hoverAlpha = 1 - Math.exp(-9.2 * dt);
 
       rig.assemblies.forEach((item, idx) => {
-        const isHovered = !compact && hoveredIdxRef.current === idx;
+        const isHovered = !turning && !compact && hoveredIdxRef.current === idx;
         item.hoverAmount = compact ? 0 : THREE.MathUtils.lerp(item.hoverAmount, Number(isHovered), hoverAlpha);
 
         const delayFactor = idx * 0.06;
@@ -501,6 +504,7 @@ export default function ShowroomPodium3D({ active = true, preview }: {
       if (now - lastPoseReport >= 250) {
         lastPoseReport = now;
         const mount = rig.assemblies[1].root.position;
+        section.dataset.mountTime = String(now);
         section.dataset.mountPosition = mount.x.toFixed(2) + ',' + mount.z.toFixed(2);
       }
       return moving || gliding;

@@ -39,10 +39,59 @@ export function createPodiumBackdrop(
   plane.renderOrder = -1000;
   scene.add(plane);
   scene.traverse(node => { if (node instanceof THREE.Light) node.layers.enableAll(); });
+  // The depth pass only needs the silhouette at shadow-map resolution.
+  // Keep the original index for color, picking and close-up rendering.
+  const casters: THREE.Mesh[] = [];
+  const depthSurface = new THREE.MeshBasicMaterial();
+  let worker: Worker | undefined;
+  const pending = new Map<number, THREE.Mesh>();
+  const simplifyShadow = (mesh: THREE.Mesh) => {
+    const geometry = mesh.geometry;
+    const full = geometry.index;
+    const position = geometry.getAttribute('position');
+    if (!full || full.count < 90000 || mesh instanceof THREE.SkinnedMesh ||
+        !(position instanceof THREE.BufferAttribute) || !(position.array instanceof Float32Array) ||
+        position.itemSize !== 3 || typeof Worker === 'undefined') return;
+    try {
+      if (!worker) {
+        worker = new Worker(new URL('./showroom-shadow.worker.ts', import.meta.url), { type: 'module' });
+        worker.onmessage = ({ data }: MessageEvent<{
+          id: number; indices: Uint32Array; positions: Float32Array;
+        }>) => {
+          const target = pending.get(data.id);
+          pending.delete(data.id);
+          if (!target || !data.indices.length || data.indices.length >= target.geometry.index!.count) return;
+          // Both lens and housing cast one opaque silhouette. Keep the original
+          // draw groups and cached GLB buffers untouched, even during picking.
+          const shape = new THREE.BufferGeometry();
+          shape.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
+          shape.setIndex(new THREE.BufferAttribute(data.indices, 1));
+          const caster = new THREE.Mesh(shape, depthSurface);
+          caster.layers.set(2);
+          caster.castShadow = true;
+          target.add(caster);
+          target.castShadow = false;
+          casters.push(caster);
+          shadowsDirty = true;
+        };
+        worker.onerror = () => pending.clear();
+      }
+      pending.set(mesh.id, mesh);
+      const indices = new Uint32Array(full.array);
+      const positions = position.array.slice();
+      worker.postMessage({ id: mesh.id, indices, positions }, [indices.buffer, positions.buffer]);
+    } catch {
+      // The full mesh still casts a shadow when workers are restricted.
+      pending.delete(mesh.id);
+    }
+  };
   const register = (index: number) => {
     assemblies[index].modelGroup.traverse(node => {
       node.layers.enable(1);
-      if (node instanceof THREE.Mesh) node.castShadow = !node.userData.glassOverlay;
+      if (node instanceof THREE.Mesh) {
+        node.castShadow = !node.userData.glassOverlay;
+        if (node.castShadow) simplifyShadow(node);
+      }
     });
     invalidate();
   };
@@ -111,6 +160,13 @@ export function createPodiumBackdrop(
   }
 
   function dispose() {
+    worker?.terminate();
+    pending.clear();
+    for (const caster of casters) {
+      caster.removeFromParent();
+      caster.geometry.dispose();
+    }
+    depthSurface.dispose();
     lighting.dispose();
     saved?.dispose();
     contacts.dispose();
