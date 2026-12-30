@@ -991,7 +991,7 @@ export function createShowroomPodiumRig(renderer: THREE.WebGLRenderer): PodiumSt
     });
   });
 
-  const architecture = createAmphitheaterArchitecture();
+  const architecture = createAmphitheaterArchitecture(true);
   root.add(architecture.group);
 
   // Prominent centered 3D STINNZO wall logo clearly in front of the curved back wall (zero clipping)

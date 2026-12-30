@@ -1,3 +1,4 @@
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as THREE from 'three';
 
 export const AMPHITHEATER_CENTER_Z = 3.2;
@@ -139,7 +140,7 @@ export type AmphitheaterArchitectureRig = {
   dispose: () => void;
 };
 
-export function createAmphitheaterArchitecture(): AmphitheaterArchitectureRig {
+export function createAmphitheaterArchitecture(steelWings = false): AmphitheaterArchitectureRig {
   const group = new THREE.Group();
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
@@ -242,7 +243,9 @@ export function createAmphitheaterArchitecture(): AmphitheaterArchitectureRig {
   }
 
   // 4. Vertical 3D ribbed dark charcoal acoustic fins along both curved wings (1 InstancedMesh draw call)
-  const slatGeo = trackGeo(new THREE.BoxGeometry(0.16, 6.5, 0.62));
+  const slatGeo = trackGeo(steelWings
+    ? new RoundedBoxGeometry(0.32, 6.5, 0.62, 2, 0.022)
+    : new THREE.BoxGeometry(0.16, 6.5, 0.62));
   const slatMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: '#222222',
@@ -251,6 +254,36 @@ export function createAmphitheaterArchitecture(): AmphitheaterArchitectureRig {
       envMapIntensity: 0.85,
     })
   );
+
+  if (steelWings) {
+    // Long vertical brush marks with fine pits. Pack roughness in green
+    // and bump height in red so both maps share a single GPU texture.
+    const width = 256, height = 512;
+    const data = new Uint8Array(width * height * 4);
+    let seed = 418;
+    const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296;
+    for (let x = 0; x < width; x++) {
+      const grain = random() - 0.5;
+      for (let y = 0; y < height; y++) {
+        const i = (y * width + x) * 4;
+        const pit = random() - 0.5;
+        data[i] = 128 + grain * 32 + pit * 18;
+        data[i + 1] = 151 + grain * 48 + pit * 26;
+        data[i + 3] = 255;
+      }
+    }
+    const finish = trackTex(new THREE.DataTexture(data, width, height));
+    finish.generateMipmaps = true;
+    finish.minFilter = THREE.LinearMipmapLinearFilter;
+    finish.magFilter = THREE.LinearFilter;
+    finish.needsUpdate = true;
+    slatMat.color.set('#393b3d');
+    slatMat.metalness = 0.72;
+    slatMat.roughness = 1;
+    slatMat.roughnessMap = finish;
+    slatMat.bumpMap = finish;
+    slatMat.bumpScale = 0.012;
+  }
 
   const angles: number[] = [];
   const slatsPerWing = 28;
@@ -270,6 +303,10 @@ export function createAmphitheaterArchitecture(): AmphitheaterArchitectureRig {
     dummy.position.set(sx, AMPHITHEATER_FLOOR_Y + 3.28, sz);
     dummy.rotation.set(0, -a + Math.sign(a) * 0.22, 0);
     dummy.updateMatrix();
+    if (steelWings) {
+      const shade = 0.91 + 0.09 * Math.sin(idx * 7.31);
+      slatMesh.setColorAt(idx, new THREE.Color(shade, shade, shade));
+    }
     slatMesh.setMatrixAt(idx, dummy.matrix);
   });
   slatMesh.instanceMatrix.needsUpdate = true;
@@ -384,6 +421,7 @@ export function createAmphitheaterArchitecture(): AmphitheaterArchitectureRig {
   }
 
   const dispose = () => {
+    slatMesh.dispose();
     for (const g of geometries) g.dispose();
     for (const m of materials) m.dispose();
     for (const t of textures) t.dispose();

@@ -74,20 +74,19 @@ export default function ShowroomPodium3D({ active = true, preview }: {
   const scheduleResumeRef = useRef<(() => void) | null>(null);
 
   const reducedMotion = useRef(false);
-  const [prefersStill, setPrefersStill] = useState(false);
+  const [paused, setPaused] = useState(false);
   const [inspecting, setInspecting] = useState(false);
-  const [manualPlay, setManualPlay] = useState(false);
-  const allowRotation = useRef(false);
+  const pauseRef = useRef(false);
   useEffect(() => {
-    allowRotation.current = manualPlay;
+    pauseRef.current = paused;
     scheduleResumeRef.current?.();
-  }, [manualPlay]);
+  }, [paused]);
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
     const sync = () => {
       reducedMotion.current = preference.matches;
-      setPrefersStill(preference.matches);
-      setManualPlay(false);
+      pauseRef.current = preference.matches;
+      setPaused(preference.matches);
       scheduleResumeRef.current?.();
     };
     sync();
@@ -388,10 +387,10 @@ export default function ShowroomPodium3D({ active = true, preview }: {
       // A parked pointer and pending GLBs must never stall the orbit.
       // Compact layouts have no rise animation, so they can turn immediately.
       const turning = activePropRef.current && !focus && (compact || entryProgress === 1) &&
-        (!reducedMotion.current || allowRotation.current);
+        !pauseRef.current;
       if (turning) {
         const revolution = 2 * Math.PI;
-        rig.deck.rotation.y = (rig.deck.rotation.y + Math.min(frameSeconds, 0.25) * revolution / 36) % revolution;
+        rig.deck.rotation.y = (rig.deck.rotation.y + Math.min(frameSeconds, 1) * revolution / 36) % revolution;
       }
       let moving = turning || (!compact && entryProgress < 1);
       const posAlpha = 1 - Math.exp(-7.2 * frameSeconds);
@@ -503,6 +502,10 @@ export default function ShowroomPodium3D({ active = true, preview }: {
       }
 
       backdrop.render(false, moving);
+      // Report the actual X80 mount position after drawing, including on slow devices.
+      const mount = rig.assemblies[1].root.position;
+      const pose = mount.x.toFixed(2) + ',' + mount.z.toFixed(2);
+      if (section.dataset.mountPosition !== pose) section.dataset.mountPosition = pose;
       return moving || gliding;
     };
 
@@ -673,10 +676,10 @@ export default function ShowroomPodium3D({ active = true, preview }: {
     >
       <div className={styles.mobileShowroomHeading}><span>INTERACTIVE SHOWROOM</span><button type="button" onClick={() => setOverview(v => !v)}>{overview ? 'Product view' : 'Full showroom'}</button></div>
       <div ref={canvasHostRef} className={styles.podiumCanvasHost} onTouchStart={e => { swipeStart.current = {x:e.touches[0].clientX,y:e.touches[0].clientY}; }} onTouchEnd={e => { const start = swipeStart.current; swipeStart.current = null; if (!start) return; const dx=e.changedTouches[0].clientX-start.x, dy=e.changedTouches[0].clientY-start.y; if(Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)*1.5) moveProduct(dx<0?1:-1); }}>
-        {prefersStill && !inspecting && (
+        {!inspecting && (
           <button type="button" className="absolute top-2 right-2 z-10 rounded-full bg-black/80 px-4 py-2 text-sm text-white"
-            onClick={() => setManualPlay(value => !value)}>
-            {manualPlay ? 'Pause showroom' : 'Rotate showroom'}
+            onClick={() => setPaused(value => !value)}>
+            {paused ? 'Rotate showroom' : 'Pause showroom'}
           </button>
         )}
       </div>

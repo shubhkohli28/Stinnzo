@@ -191,3 +191,31 @@ test('product selector switches models and clears the phone menu', async ({ page
   }
   expect(errors).toEqual([]);
 });
+
+test('homepage orbit moves under a parked pointer, pauses and resumes', async ({ page }) => {
+  test.setTimeout(180000);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/?home=1', { waitUntil: 'domcontentloaded' });
+  const stage = page.locator('#showroom-3d');
+  await expect(stage).toHaveAttribute('data-models-ready', 'true', { timeout: 90000 });
+  const canvas = await stage.locator('canvas:visible').boundingBox();
+  await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height * 0.65);
+  const position = async () => (await stage.getAttribute('data-mount-position')).split(',').map(Number);
+  const expectTravel = async () => {
+    const [x, z] = await position();
+    await expect.poll(async () => {
+      const [nextX, nextZ] = await position();
+      return Math.hypot(nextX - x, nextZ - z);
+    }, { timeout: 20000 }).toBeGreaterThan(0.3);
+  };
+  await expectTravel();
+  await stage.getByRole('button', { name: 'Pause showroom' }).click();
+  const resume = stage.getByRole('button', { name: 'Rotate showroom' });
+  await expect(resume).toBeVisible();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const paused = await position();
+  await page.waitForTimeout(1000);
+  expect(await position()).toEqual(paused);
+  await resume.click();
+  await expectTravel();
+});
