@@ -10,6 +10,7 @@ export function createPodiumBackdrop(
   rig: PodiumStageRig,
 ) {
   const { assemblies } = rig;
+  rig.deck.traverse(node => node.layers.enable(1));
   // The five rear contact planes share a material and never overlap.
   // Keep the originals for uncached frames, raycasting and mobile close-ups.
   const rear = assemblies.filter(a => a.spec.tier !== 'fg');
@@ -77,14 +78,17 @@ export function createPodiumBackdrop(
         saved = new THREE.FramebufferTexture(width, height);
         plane.material.uniforms.frame.value = saved;
       }
-      lighting.prepare();
+      if (!glowReady) lighting.prepare();
+      glowReady = true;
+      rig.deck.visible = false;
       assemblies.forEach(item => {
         item.modelGroup.visible = false;
         item.productShadow.layers.disable(0);
       });
       renderer.render(scene, camera);
-      lighting.composite();
       renderer.copyFramebufferToTexture(saved);
+      rig.deck.visible = true;
+      renderer.shadowMap.needsUpdate = true;
       assemblies.forEach(item => {
         item.modelGroup.visible = true;
         item.productShadow.layers.enable(0);
@@ -103,6 +107,7 @@ export function createPodiumBackdrop(
     camera.layers.set(1);
     renderer.render(scene, camera);
     camera.layers.set(0);
+    lighting.composite();
   }
 
   function dispose() {

@@ -136,6 +136,7 @@ export function makeContactShadowTexture(baseRing = false): THREE.CanvasTexture 
 }
 
 export type AmphitheaterArchitectureRig = {
+  floor: THREE.Mesh<THREE.CircleGeometry, THREE.MeshPhysicalMaterial>;
   group: THREE.Group;
   dispose: () => void;
 };
@@ -427,5 +428,5 @@ export function createAmphitheaterArchitecture(steelWings = false): Amphitheater
     for (const t of textures) t.dispose();
   };
 
-  return { group, dispose };
+  return { group, floor, dispose };
 }

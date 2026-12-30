@@ -993,6 +993,18 @@ export function createShowroomPodiumRig(renderer: THREE.WebGLRenderer): PodiumSt
 
   const architecture = createAmphitheaterArchitecture(true);
   root.add(architecture.group);
+  // Keep the floor within reach of the moving cast shadows live when the
+  // distant room is cached. The solid floor material has no UV-dependent maps.
+  const apron = new THREE.Mesh(
+    trackGeo(new THREE.RingGeometry(radius - 0.15, 8.2, 160)), architecture.floor.material
+  );
+  apron.rotation.x = -Math.PI / 2;
+  apron.position.y = architecture.floor.position.y;
+  apron.receiveShadow = true;
+  apron.layers.set(1);
+  root.add(apron);
+  led.layers.enable(1);
+  spill.layers.enable(1);
 
   // Prominent centered 3D STINNZO wall logo clearly in front of the curved back wall (zero clipping)
   const brandLogo = new THREE.Group();

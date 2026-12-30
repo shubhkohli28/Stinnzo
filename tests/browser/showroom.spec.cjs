@@ -211,4 +211,13 @@ test('homepage orbit keeps moving under a parked pointer without controls', asyn
   await expectTravel();
   await expect(stage.getByRole('button', { name: /pause showroom|rotate showroom/i })).toHaveCount(0);
   await expectTravel();
+  // Return to the overview after a close-up. The camera must release the orbit.
+  const next = stage.getByRole('button', { name: 'Next product' });
+  if (await next.isVisible()) {
+    await next.click();
+    await expect(stage).toHaveAttribute('data-focused-product', 'x80');
+    await stage.getByRole('button', { name: 'Full showroom' }).click();
+    await expect(stage).toHaveAttribute('data-focused-product', '');
+    await expectTravel();
+  }
 });

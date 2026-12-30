@@ -73,11 +73,13 @@ export default function ShowroomPodium3D({ active = true, preview }: {
   const hoveredIdxRef = useRef(-1);
   const scheduleResumeRef = useRef<(() => void) | null>(null);
 
+  const [noGraphics, setNoGraphics] = useState(false);
   const reducedMotion = useRef(false);
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
     const sync = () => {
-      reducedMotion.current = preference.matches;
+      // A shared motion preview can explicitly opt in without changing OS settings.
+      reducedMotion.current = preference.matches && new URLSearchParams(location.search).get('motion') !== 'on';
       scheduleResumeRef.current?.();
     };
     sync();
@@ -126,10 +128,12 @@ export default function ShowroomPodium3D({ active = true, preview }: {
       });
     } catch {
       // A failed WebGL context must not trap the visitor in the portal.
+      setNoGraphics(true);
       preview.current = () => {};
       return () => { preview.current = null; };
     }
 
+    setNoGraphics(false);
     // Overlap downloads with environment lighting and procedural texture setup.
     preloadShowroomGlbs();
     const compactView = window.matchMedia('(max-width: 768px), (max-width: 1024px) and (pointer: coarse) and (hover: none)');
@@ -492,7 +496,7 @@ export default function ShowroomPodium3D({ active = true, preview }: {
         pillWrap.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%)`;
       }
 
-      backdrop.render(false, moving, gliding);
+      backdrop.render(!gliding && !focus && entryProgress === 1, moving, gliding);
       // Sample the mount for browser checks without mutating the DOM every frame.
       if (now - lastPoseReport >= 250) {
         lastPoseReport = now;
@@ -669,6 +673,12 @@ export default function ShowroomPodium3D({ active = true, preview }: {
     >
       <div className={styles.mobileShowroomHeading}><span>INTERACTIVE SHOWROOM</span><button type="button" onClick={() => setOverview(v => !v)}>{overview ? 'Product view' : 'Full showroom'}</button></div>
       <div ref={canvasHostRef} className={styles.podiumCanvasHost} onTouchStart={e => { swipeStart.current = {x:e.touches[0].clientX,y:e.touches[0].clientY}; }} onTouchEnd={e => { const start = swipeStart.current; swipeStart.current = null; if (!start) return; const dx=e.changedTouches[0].clientX-start.x, dy=e.changedTouches[0].clientY-start.y; if(Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)*1.5) moveProduct(dx<0?1:-1); }}>
+        {noGraphics && (
+          <p role="status" style={{position:'absolute',top:'42%',width:'100%',textAlign:'center',color:'white'}}>
+            The 3D showroom requires WebGL 2. Open this page with graphics acceleration enabled.
+            <br /><a href="/products">Browse products ↗</a>
+          </p>
+        )}
       </div>
       <div className={styles.mobileShowroomControls}>
         <div aria-live="polite"><small>{overview ? 'THE COLLECTION' : PODIUM_SPECS[mobileIndex].category}</small><h2>{overview ? 'Explore STINNZO' : PODIUM_SPECS[mobileIndex].shortLabel}</h2></div>
