@@ -1,3 +1,4 @@
+import { brushedWall } from './brushed-wall';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as THREE from 'three';
 
@@ -181,7 +182,7 @@ export function createAmphitheaterArchitecture(steelWings = false): Amphitheater
   // Architectural dark charcoal & gunmetal materials
   const matteWallMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: '#131313',
+      color: steelWings ? '#000000' : '#131313',
       roughness: 0.84,
       metalness: 0.12,
       envMapIntensity: 0.35,
@@ -293,58 +294,14 @@ export function createAmphitheaterArchitecture(steelWings = false): Amphitheater
     group.add(wash);
   }
 
-  // 4. Vertical 3D ribbed dark charcoal acoustic fins along both curved wings (1 InstancedMesh draw call)
+  // Preserve the full floor-to-trim span and the existing instanced draw.
+  const slatHeight = 6.5;
   const slatGeo = trackGeo(steelWings
-    ? new RoundedBoxGeometry(0.32, 6.5, 0.62, 2, 0.022)
-    : new THREE.BoxGeometry(0.16, 6.5, 0.62));
-  const slatMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: '#222222',
-      roughness: 0.65,
-      metalness: 0.25,
-      envMapIntensity: 0.85,
-    })
-  );
-
-  if (steelWings) {
-    // Long vertical brush marks with fine pits. Pack roughness in green
-    // and bump height in red so both maps share a single GPU texture.
-    const width = 64, height = 512;
-    const streaks = new Uint8Array(width * height * 4);
-    const data = new Uint8Array(width * height * 4);
-    let seed = 418;
-    const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296;
-    for (let x = 0; x < width; x++) {
-      const grain = random() - 0.5;
-      for (let y = 0; y < height; y++) {
-        const i = (y * width + x) * 4;
-        const pit = random() - 0.5;
-        const shade = 185 + 88 * grain + 36 * pit;
-        streaks[i] = streaks[i+1] = streaks[i+2] = shade;
-        streaks[i+3] = 255;
-        data[i] = 128 + grain * 32 + pit * 18;
-        data[i + 1] = 151 + grain * 48 + pit * 26;
-        data[i + 3] = 255;
-      }
-    }
-    const finish = trackTex(new THREE.DataTexture(data, width, height));
-    finish.generateMipmaps = true;
-    finish.minFilter = THREE.LinearMipmapLinearFilter;
-    finish.magFilter = THREE.LinearFilter;
-    finish.needsUpdate = true;
-    const brushed = trackTex(new THREE.DataTexture(streaks, width, height));
-    brushed.generateMipmaps = true;
-    brushed.minFilter = THREE.LinearMipmapLinearFilter;
-    brushed.magFilter = THREE.LinearFilter;
-    brushed.needsUpdate = true;
-    slatMat.map = brushed;
-    slatMat.color.set('#484b4e');
-    slatMat.metalness = 0.72;
-    slatMat.roughness = 1;
-    slatMat.roughnessMap = finish;
-    slatMat.bumpMap = finish;
-    slatMat.bumpScale = 0.012;
-  }
+    ? new RoundedBoxGeometry(0.42, 5, 0.12, 2, 0.015)
+    : new THREE.BoxGeometry(0.16, slatHeight, 0.62));
+  const slatMat = trackMat(steelWings ? brushedWall(trackTex) : new THREE.MeshStandardMaterial({
+    color: '#222222', roughness: 0.65, metalness: 0.25, envMapIntensity: 0.85,
+  }));
 
   const angles: number[] = [];
   const slatsPerWing = 28;
@@ -357,6 +314,7 @@ export function createAmphitheaterArchitecture(steelWings = false): Amphitheater
 
   const slatMesh = new THREE.InstancedMesh(slatGeo, slatMat, angles.length);
   const dummy = new THREE.Object3D();
+  dummy.scale.y = slatHeight / slatGeo.parameters.height;
   const slatR = 10.65;
   angles.forEach((a, idx) => {
     const sx = Math.sin(a) * slatR;
@@ -365,7 +323,7 @@ export function createAmphitheaterArchitecture(steelWings = false): Amphitheater
     dummy.rotation.set(0, -a + Math.sign(a) * 0.22, 0);
     dummy.updateMatrix();
     if (steelWings) {
-      const shade = 0.91 + 0.09 * Math.sin(idx * 7.31);
+      const shade = 1 + 0.08 * Math.sin(idx * 7.31);
       slatMesh.setColorAt(idx, new THREE.Color(shade, shade, shade));
     }
     slatMesh.setMatrixAt(idx, dummy.matrix);
@@ -378,7 +336,7 @@ export function createAmphitheaterArchitecture(steelWings = false): Amphitheater
     color: '#08090a', metalness: 0.68, roughness: 0.44,
   }));
   const trimHeight = 0.105;
-  const slatTop = AMPHITHEATER_FLOOR_Y + 3.28 + slatGeo.parameters.height / 2;
+  const slatTop = AMPHITHEATER_FLOOR_Y + 3.28 + slatHeight / 2;
   const slatFoot = AMPHITHEATER_FLOOR_Y;
   const margin = 0.014;
   for (const start of [-Math.PI / 2 - angleMax, -Math.PI / 2 + angleMin]) {
