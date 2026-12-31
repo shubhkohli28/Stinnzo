@@ -48,6 +48,7 @@ function loadTemplate(url: string) {
 export async function loadCachedGlbClone(url: string, maxAnisotropy = 4): Promise<THREE.Group> {
   const template = await loadTemplate(url);
   const clone = template.clone(true);
+  applyTextureQuality(clone, maxAnisotropy);
   // Orient the two displays on their stands without touching the loaded scene.
   if (url === '/models/stinnzo-x80.glb' || url === '/models/asm-pbr-metallic-roughness.glb') {
     const mount = new THREE.Group();
@@ -56,7 +57,6 @@ export async function loadCachedGlbClone(url: string, maxAnisotropy = 4): Promis
     mount.add(clone);
     return mount;
   }
-  applyTextureQuality(clone, maxAnisotropy);
   return clone;
 }
 

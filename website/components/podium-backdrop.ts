@@ -30,62 +30,14 @@ export function createPodiumBackdrop(
   plane.frustumCulled = false;
   plane.renderOrder = 1000;
   scene.add(plane);
-  scene.traverse(node => { if (node instanceof THREE.Light) node.layers.enableAll(); });
-  // The depth pass only needs the silhouette at shadow-map resolution.
-  // Keep the original index for color, picking and close-up rendering.
-  const casters: THREE.Mesh[] = [];
-  const depthSurface = new THREE.MeshBasicMaterial();
-  let worker: Worker | undefined;
-  const pending = new Map<number, THREE.Mesh>();
-  const simplifyShadow = (mesh: THREE.Mesh) => {
-    const geometry = mesh.geometry;
-    const full = geometry.index;
-    const position = geometry.getAttribute('position');
-    if (!full || full.count < 90000 || mesh instanceof THREE.SkinnedMesh ||
-        !(position instanceof THREE.BufferAttribute) || !(position.array instanceof Float32Array) ||
-        position.itemSize !== 3 || typeof Worker === 'undefined') return;
-    try {
-      if (!worker) {
-        worker = new Worker(new URL('./showroom-shadow.worker.ts', import.meta.url), { type: 'module' });
-        worker.onmessage = ({ data }: MessageEvent<{
-          id: number; indices: Uint32Array; positions: Float32Array;
-        }>) => {
-          const target = pending.get(data.id);
-          pending.delete(data.id);
-          if (!target || !data.indices.length || data.indices.length >= target.geometry.index!.count) return;
-          // Both lens and housing cast one opaque silhouette. Keep the original
-          // draw groups and cached GLB buffers untouched, even during picking.
-          const shape = new THREE.BufferGeometry();
-          shape.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
-          shape.setIndex(new THREE.BufferAttribute(data.indices, 1));
-          const caster = new THREE.Mesh(shape, depthSurface);
-          caster.layers.set(2);
-          caster.castShadow = true;
-          target.add(caster);
-          target.castShadow = false;
-          casters.push(caster);
-          shadowsDirty = true;
-        };
-        worker.onerror = () => pending.clear();
-      }
-      pending.set(mesh.id, mesh);
-      const indices = new Uint32Array(full.array);
-      const positions = position.array.slice();
-      worker.postMessage({ id: mesh.id, indices, positions }, [indices.buffer, positions.buffer]);
-    } catch {
-      // The full mesh still casts a shadow when workers are restricted.
-      pending.delete(mesh.id);
-    }
-  };
+  scene.traverse(node => {
+    if (node instanceof THREE.Light && !node.userData.staticRoomOnly) node.layers.enableAll();
+  });
   const register = (index: number) => {
     assemblies[index].modelGroup.traverse(node => {
       node.layers.enable(1);
-      if (node instanceof THREE.Mesh) {
-        node.castShadow = !node.userData.glassOverlay;
-        if (node.castShadow) simplifyShadow(node);
-      }
     });
-    // The hardware is excluded from both the room capture and the glow mask.
+    // Hardware is excluded from both the room capture and the glow mask.
     shadowsDirty = true;
   };
   assemblies.forEach((_, index) => register(index));
@@ -98,11 +50,13 @@ export function createPodiumBackdrop(
   }
 
   function render(useCache: boolean, moving: boolean, cameraMoving = false) {
-    renderer.shadowMap.needsUpdate = moving || shadowsDirty;
+    // Only bake directional shadows on load, focus change, or camera move (product contact shadows + reflections turn live).
+    void moving;
+    renderer.shadowMap.needsUpdate = shadowsDirty || cameraMoving;
     shadowsDirty = false;
     const { width, height } = renderer.domElement;
-    // Avoid a large extra allocation on very high resolution displays.
-    if (!useCache || width * height > 5000000) {
+    // Keep the static room cached across desktop & high-DPI displays up to 9 MP.
+    if (!useCache || width * height > 9000000) {
       cached = false;
       // Only fixed emitters and concentric deck cylinders contribute to bloom.
       // Keep the moving seams, models and cast shadows in the live scene.
@@ -127,9 +81,10 @@ export function createPodiumBackdrop(
         item.modelGroup.visible = false;
         item.productShadow.layers.disable(0);
       });
-      // All casters are hidden for this pass. Update shadows only on the live pass.
+      // All casters are hidden for this pass. Bake room + bloom together into saved texture once.
       renderer.shadowMap.needsUpdate = false;
       renderer.render(scene, camera);
+      lighting.composite();
       renderer.copyFramebufferToTexture(saved);
       rig.deck.visible = true;
       renderer.shadowMap.needsUpdate = true;
@@ -139,20 +94,13 @@ export function createPodiumBackdrop(
       });
       cached = true;
     }
+    // Single lightweight pass per rotating frame (bloom is already baked into the cached backdrop)
     camera.layers.set(1);
     renderer.render(scene, camera);
     camera.layers.set(0);
-    lighting.composite();
   }
 
   function dispose() {
-    worker?.terminate();
-    pending.clear();
-    for (const caster of casters) {
-      caster.removeFromParent();
-      caster.geometry.dispose();
-    }
-    depthSurface.dispose();
     lighting.dispose();
     saved?.dispose();
     plane.geometry.dispose();

@@ -2,8 +2,8 @@ import * as THREE from 'three';
 
 export function opticalGlass() {
   return new THREE.MeshPhysicalMaterial({
-    color: '#0d1822', metalness: 0.1, roughness: 0.03, reflectivity: 1,
-    clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 0.9,
+    color: '#0a0f14', metalness: 0, roughness: 0.05, reflectivity: 1,
+    clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.5,
   });
 }
 
@@ -186,10 +186,10 @@ export function createShowroomFinishes() {
         `).replace('#include <metalnessmap_fragment>', `
           #include <metalnessmap_fragment>
           float metal = smoothstep(0.25, 0.75, metalnessFactor);
-          float matte = mix(0.78, 0.88, grain);
-          float brushed = mix(0.28, 0.42, grain);
+          float matte = mix(0.76, 0.86, grain);
+          float brushed = mix(0.28, 0.36, grain);
           roughnessFactor = mix(matte, brushed, metal);
-          ${id === 'x8' ? 'if (diffuseColor.r > 1.9 * max(diffuseColor.g, diffuseColor.b)) roughnessFactor = matte;' : ''}
+          ${id === 'x8' ? 'if (diffuseColor.r > 1.9 * max(diffuseColor.g, diffuseColor.b)) roughnessFactor = 0.45;' : ''}
         `);
       };
       const glass = opticalGlass();

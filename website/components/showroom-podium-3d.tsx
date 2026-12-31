@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { createShowroomFinishes } from './showroom-finishes';
 import { createPodiumBackdrop } from './podium-backdrop';
 import { buildStudioEnvironment } from './amphitheater-stage-3d';
-import { createShowroomPodiumRig, PODIUM_SPECS } from './podium-models-3d';
+import { createShowroomPodiumRig, PODIUM_SPECS, TURNTABLE_RADIUS } from './podium-models-3d';
 import { loadCachedGlbClone, preloadShowroomGlbs } from '../lib/glb-cache';
 import styles from '../app/landing.module.css';
 
@@ -27,8 +27,7 @@ function softenX6Shell(material: THREE.MeshStandardMaterial) {
   };
 }
 
-// Preserve the original X8 texture and material maps. Limit the white softbox
-// reflection using the texture's own RGB ratios and a single brightness scale.
+// Preserve the original X8 texture and force bright red mounting pad to deep desaturated red #7d1015.
 function dimX8Panel(material: THREE.MeshStandardMaterial) {
   const image = material.map?.image as { width: number; height: number } | undefined;
   if (image?.width !== 2048 || image.height !== 2048) return;
@@ -39,10 +38,9 @@ function dimX8Panel(material: THREE.MeshStandardMaterial) {
       if (atlasPx.x >= 10.0 && atlasPx.x < 540.0 &&
           atlasPx.y >= 1419.0 && atlasPx.y < 1698.0 &&
           diffuseColor.r > 1.9 * max(diffuseColor.g, diffuseColor.b)) {
-        vec3 original = linearToOutputTexel(diffuseColor).rgb;
-        // Keep the pad's original red visible as the matte finish scatters the softbox.
-        float shade = mix(0.78, 1.0, min(1.0, gl_FragColor.r / max(original.r, 0.001)));
-        gl_FragColor.rgb = original * (0.85 * shade);
+        vec3 deepRed = vec3(0.490, 0.063, 0.082);
+        float shade = mix(0.74, 1.0, clamp(gl_FragColor.r * 1.15, 0.0, 1.0));
+        gl_FragColor.rgb = deepRed * shade;
       }
     `);
   };
@@ -77,8 +75,8 @@ export default function ShowroomPodium3D({ active = true, preview }: {
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
     const sync = () => {
-      // A shared motion preview can explicitly opt in without changing OS settings.
-      reducedMotion.current = preference.matches && new URLSearchParams(location.search).get('motion') !== 'on';
+      // Allow explicit opt-out only via ?motion=off so the showroom orbit runs smoothly by default.
+      reducedMotion.current = new URLSearchParams(location.search).get('motion') === 'off';
       scheduleResumeRef.current?.();
     };
     sync();
@@ -138,9 +136,8 @@ export default function ShowroomPodium3D({ active = true, preview }: {
     const compactView = window.matchMedia('(max-width: 768px), (max-width: 1024px) and (pointer: coarse) and (hover: none)');
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.toneMappingExposure = 1.15;
+    renderer.shadowMap.enabled = false;
     renderer.shadowMap.autoUpdate = false;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -156,56 +153,64 @@ export default function ShowroomPodium3D({ active = true, preview }: {
 
     // Query the device before queuing the environment bake. A late WebGL
     // capability query can block the main thread until the GPU catches up.
-    const maxAnisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
+    const maxAnisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
 
     // Studio IBL with overhead softbox lightformers so dark metal & glass products shine clearly
     const environment = buildStudioEnvironment(renderer);
     scene.environment = environment.texture;
-    scene.environmentIntensity = 0.15;
+    scene.environmentIntensity = 0.62;
 
-    // Balanced architectural showroom lighting rig + cool back-row key fill
-    const ambient = new THREE.AmbientLight('#fff0df', 0.16);
-    const frontSculpt = new THREE.DirectionalLight('#fff6e9', 0.72);
-    frontSculpt.position.set(0, 3.6, 11.0);
-    const backRowCoolKey = new THREE.DirectionalLight('#e9edf5', 0.36);
-    backRowCoolKey.position.set(0, 4.2, 6.0);
-    scene.add(ambient, frontSculpt, backRowCoolKey);
+    // Streamlined 4-light rig for smooth 60fps orbit across ~930K GLB triangles
+    // (replaces 11 live per-pixel lights on layer 1 while preserving clean separation & sheen)
+    const hemi = new THREE.HemisphereLight('#f2f5fa', '#121418', 0.42);
+    const frontSculpt = new THREE.DirectionalLight('#ffffff', 1.05);
+    frontSculpt.position.set(0, 4.0, 9.5);
+    scene.add(hemi, frontSculpt);
 
-    // Wide soft warm-white overhead wash across concrete floor & curved amphitheater deck
-    const stageWash = new THREE.SpotLight('#fcfaf6', 69, 26, 0.92, 1.0, 1.35);
-    stageWash.position.set(0, 6.8, 6.6);
-    stageWash.target.position.set(0, -1.5, -1.6);
-    scene.add(stageWash, stageWash.target);
-
-    // One broad softbox covers the full swept path, including the rear arc.
-    const key = new THREE.SpotLight('#fafafa', 185, 24, 0.98, 0.55, 1.45);
-    key.position.set(0, 6.3, 2.2);
+    // Primary broad overhead softbox covering the full turntable arc
+    const key = new THREE.SpotLight('#ffffff', 180, 24, 0.98, 0.6, 1.45);
+    key.position.set(0, 6.2, 2.5);
     key.target.position.set(0, -1.3, 0);
-    key.castShadow = true;
-    // Include the shadow-only meshes without exposing them to the display camera.
-    key.shadow.camera.layers.enable(2);
-    key.shadow.radius = 4;
-    key.shadow.mapSize.set(1024, 1024);
-    key.shadow.bias = -0.0003;
-    key.shadow.normalBias = 0.012;
+    key.castShadow = false;
     scene.add(key, key.target);
-    const kicker = new THREE.DirectionalLight('#fffdf7', 0.36);
-    kicker.position.set(-4, 3, -5);
-    scene.add(kicker);
 
-    // Soft rear slat cove uplights pulled away from individual slats so lower walls fade smoothly
-    const wingLimeL = new THREE.PointLight('#e8f1ff', 2.4, 12, 2);
-    wingLimeL.position.set(-7.6, -0.25, -4.8);
-    const wingLimeR = new THREE.PointLight('#e8f1ff', 2.4, 12, 2);
-    wingLimeR.position.set(7.6, -0.25, -4.8);
-    scene.add(wingLimeL, wingLimeR);
+    // Focused overhead hero spotlight aimed squarely at the front-most turntable slot
+    const heroFrontSpot = new THREE.SpotLight('#ffffff', 95, 18, 0.44, 0.85, 1.45);
+    heroFrontSpot.position.set(0, 5.2, 5.4);
+    heroFrontSpot.target.position.set(0, -1.0, TURNTABLE_RADIUS);
+    heroFrontSpot.castShadow = false;
+    scene.add(heroFrontSpot, heroFrontSpot.target);
 
-    // Match the visible ceiling fixtures with warm, feathered architectural light pools.
+    // Soft white spotlight from ceiling ring aimed at STINNZO logo center (bright behind logo, dark at corners)
+    const logoSpot = new THREE.SpotLight('#ffffff', 18, 12, 0.6, 1, 1.5);
+    logoSpot.position.set(0, 4.35, -3.6);
+    logoSpot.target.position.set(0, 2.54, -7.45);
+    logoSpot.userData.staticRoomOnly = true;
+    logoSpot.target.userData.staticRoomOnly = true;
+    scene.add(logoSpot, logoSpot.target);
+
+    // Subtle white point light in front of logo to spill softly onto the matte center wall
+    const logoSpill = new THREE.PointLight('#ffffff', 2, 4, 2);
+    logoSpill.position.set(0, 2.54, -6.55);
+    logoSpill.userData.staticRoomOnly = true;
+    scene.add(logoSpill);
+
+    // Mirrored high rear slat cove lights (layer 0 only — zero floor hotspot, zero cost on turning GLBs)
+    for (const side of [-1, 1]) {
+      const wingLight = new THREE.PointLight('#ffffff', 12.0, 16, 1.6);
+      wingLight.position.set(side * 7.2, 2.2, -3.8);
+      wingLight.userData.staticRoomOnly = true;
+      scene.add(wingLight);
+    }
+
+    // Match the visible ceiling fixtures with pure white architectural wall pools (cached room only)
     for (const x of [-3.9, 0, 3.9]) {
       const z = x === 0 ? -6.9 : -5.45;
-      const light = new THREE.SpotLight('#fff9f3', 40, 12, 0.68, 1.0, 2);
+      const light = new THREE.SpotLight('#ffffff', 40, 12, 0.68, 1.0, 2);
       light.position.set(x, 4.38, z);
       light.target.position.set(x * 1.12, -0.1, -7.6);
+      light.userData.staticRoomOnly = true;
+      light.target.userData.staticRoomOnly = true;
       scene.add(light, light.target);
     }
     const rig = createShowroomPodiumRig(renderer);
@@ -223,7 +228,7 @@ export default function ShowroomPodium3D({ active = true, preview }: {
     const resize = () => {
       const width = host.clientWidth || window.innerWidth;
       const height = host.clientHeight || window.innerHeight;
-      const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+      const ratio = Math.min(window.devicePixelRatio || 1, width >= 1400 ? 1.25 : 1.5);
       if (width === viewportW && height === viewportH && pixelRatio === ratio) return;
       pixelRatio = ratio;
       framedIndex = -1;
@@ -340,6 +345,7 @@ export default function ShowroomPodium3D({ active = true, preview }: {
     let initialized = false;
     let wasCompact = compactView.matches;
     let gliding = false;
+    let lastHoverPick = -Infinity;
 
     // During a phone reveal only the selected deck is visible. Defer
     // the other models' setup (including GPU reflections) until handoff.
@@ -385,8 +391,8 @@ export default function ShowroomPodium3D({ active = true, preview }: {
         !reducedMotion.current;
       if (turning) {
         const revolution = 2 * Math.PI;
-        // Use elapsed visible time so dropped frames never change the orbit speed.
-        rig.deck.rotation.y = (rig.deck.rotation.y + frameSeconds * revolution / 44) % revolution;
+        const orbitStep = Math.min(frameSeconds, 0.1);
+        rig.deck.rotation.y = (rig.deck.rotation.y + orbitStep * revolution / 18) % revolution;
       }
       let moving = turning || (!compact && entryProgress < 1);
       const posAlpha = 1 - Math.exp(-7.2 * frameSeconds);
@@ -404,9 +410,11 @@ export default function ShowroomPodium3D({ active = true, preview }: {
         const riseOffset = (1 - easeReveal) * -2.6;
 
         item.root.position.copy(item.spec.homePos).applyMatrix4(orbit);
+        // Keep every product flush on the obsidian turntable surface (no floating lift).
+        const frontFactor = THREE.MathUtils.clamp((item.root.position.z / TURNTABLE_RADIUS - 0.35) / 0.65, 0, 1);
         item.root.position.y += compact ? 0 : riseOffset;
 
-        const targetScale = 1 + item.hoverAmount * 0.04;
+        const targetScale = 1 + frontFactor * 0.04 + item.hoverAmount * 0.03;
         const nextScale = THREE.MathUtils.lerp(item.root.scale.x, targetScale, posAlpha);
         item.root.scale.setScalar(compact ? 1 : nextScale);
 
@@ -417,6 +425,12 @@ export default function ShowroomPodium3D({ active = true, preview }: {
         item.modelGroup.rotation.y = compact && focus ? 0 :
           Math.atan2(-item.root.position.x, 12.58 - item.root.position.z);
         item.productShadow.rotation.z = item.modelGroup.rotation.y;
+        item.castShadowPlane.rotation.z = item.modelGroup.rotation.y;
+        item.reflectionPlane.rotation.z = item.modelGroup.rotation.y;
+        // Offset soft cast shadow outward (0.22 units) away from ceiling center light as carousel turns.
+        const dist = Math.hypot(item.root.position.x, item.root.position.z) || 1;
+        item.castShadowPlane.position.x = (item.root.position.x / dist) * 0.22;
+        item.castShadowPlane.position.z = (item.root.position.z / dist) * 0.22;
       });
 
       // Measure at neutral yaw in product space. Hover scale and the turntable
@@ -472,9 +486,10 @@ export default function ShowroomPodium3D({ active = true, preview }: {
         backdrop.invalidate();
       }
 
-      // Pick against the current transforms even when the mouse stays still.
+      // Throttle hover raycasts during continuous orbit so turning never stalls on CPU matrix walks.
       if (!compact && !focus && activePropRef.current && pointerNdc.x !== 99 &&
-          (pointerDirty || turning || gliding)) {
+          (pointerDirty || ((turning || gliding) && now - lastHoverPick >= 120))) {
+        lastHoverPick = now;
         for (const target of hoverTargets) target.updateWorldMatrix(true, true);
         const nextIdx = pick(hoverTargets);
         if (nextIdx !== hoveredIdxRef.current) {
@@ -577,23 +592,52 @@ export default function ShowroomPodium3D({ active = true, preview }: {
           );
           model.traverse((child) => {
             child.userData.podiumIndex = podiumIndex;
-            // Keep the two uploaded displays exactly as authored.
-            if ((id === 'x6' || id === 'x8') && child instanceof THREE.Mesh) {
-              const original = Array.isArray(child.material) ? child.material : [child.material];
-              const mats = original.map(mat => {
-                if (!(mat instanceof THREE.MeshStandardMaterial)) return mat;
-                const local = mat.clone();
-                correctedMaterials.push(local);
+            if (!(child instanceof THREE.Mesh)) return;
+            const original = Array.isArray(child.material) ? child.material : [child.material];
+            const isRear = id === 'asm' || id === 'x8';
+            const depthScale = isRear ? 0.9 : 1.0;
+            const mats = original.map(mat => {
+              if (!(mat instanceof THREE.MeshStandardMaterial)) return mat;
+              const local = mat.clone();
+              correctedMaterials.push(local);
+              // Force any pure-red GLB material to deep desaturated red #7d1015
+              if (local.color.r > 0.45 && local.color.g < 0.25 && local.color.b < 0.25) {
+                local.color.set('#7d1015');
+                local.roughness = 0.45;
+              }
+              // Lift pure black bezel/bodies to #161719 / #1e1f21 so edges catch crisp highlights
+              if (local.color.r < 0.04 && local.color.g < 0.04 && local.color.b < 0.04) {
+                local.color.set(id === 'x80' || id === 'asm' ? '#161719' : '#1e1f21');
+              }
+              if (id === 'x6' || id === 'x8') {
                 local.emissive.setHex(0x000000);
                 local.emissiveIntensity = 0;
-                local.roughness = Math.max(local.roughness, 0.36);
-                local.envMapIntensity = 0.9;
+                local.roughness = Math.max(local.roughness, 0.45);
+                local.metalness = Math.max(local.metalness, 0.1);
+                local.envMapIntensity = 0.72 * depthScale;
                 if (id === 'x6') softenX6Shell(local);
                 if (id === 'x8') dimX8Panel(local);
-                return local;
-              });
-              child.material = Array.isArray(child.material) ? mats : mats[0];
-            }
+              } else {
+                const isScreen = local.emissiveIntensity > 0 || /screen|display|glass|ui/i.test(local.name || child.name);
+                if (local.emissiveIntensity > 0) {
+                  local.emissiveIntensity *= 0.765 * depthScale;
+                }
+                if (isScreen) {
+                  local.roughness = 0.15;
+                  local.envMapIntensity = 1.4 * depthScale;
+                } else if (local.metalness > 0.6) {
+                  local.metalness = 0.9;
+                  local.roughness = 0.32;
+                  local.envMapIntensity = 1.0 * depthScale;
+                } else {
+                  local.roughness = 0.35;
+                  local.metalness = Math.max(0.1, local.metalness);
+                  local.envMapIntensity = 0.7 * depthScale;
+                }
+              }
+              return local;
+            });
+            child.material = Array.isArray(child.material) ? mats : mats[0];
           });
 
           assembly.modelGroup.clear();
