@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { showroomX80Material } from '../lib/x80-display';
 import { createShowroomFinishes } from './showroom-finishes';
 import { createPodiumBackdrop } from './podium-backdrop';
 import { buildStudioEnvironment } from './amphitheater-stage-3d';
@@ -211,7 +210,6 @@ export default function ShowroomPodium3D({ active = true, preview }: {
     }
     const rig = createShowroomPodiumRig(renderer);
     const finishes = createShowroomFinishes();
-    rig.assemblies.forEach(item => finishes.highlightProduct(item.modelGroup));
     scene.add(rig.root);
     const backdrop = createPodiumBackdrop(renderer, scene, camera, rig);
 
@@ -544,6 +542,7 @@ export default function ShowroomPodium3D({ active = true, preview }: {
     const foregroundGlbs: { id: string; url: string; widthRatio: number }[] = [
       { id: 'x6', url: '/models/stinnzo-x6.glb', widthRatio: 1.24 },
       { id: 'x80', url: '/models/stinnzo-x80.glb', widthRatio: 1.58 },
+      { id: 'asm', url: '/models/asm-pbr-metallic-roughness.glb', widthRatio: 1.65 },
       { id: 'x8', url: '/models/stinnzo-x8.glb', widthRatio: 1.22 },
     ];
     const loadedForeground = new Set<string>();
@@ -577,14 +576,15 @@ export default function ShowroomPodium3D({ active = true, preview }: {
           );
           model.traverse((child) => {
             child.userData.podiumIndex = podiumIndex;
-            if (child instanceof THREE.Mesh) {
+            // Keep the two uploaded displays exactly as authored.
+            if ((id === 'x6' || id === 'x8') && child instanceof THREE.Mesh) {
               const original = Array.isArray(child.material) ? child.material : [child.material];
               const mats = original.map(mat => {
                 if (!(mat instanceof THREE.MeshStandardMaterial)) return mat;
-                const local = id === 'x80' ? showroomX80Material(mat) : mat.clone();
+                const local = mat.clone();
                 correctedMaterials.push(local);
                 local.emissive.setHex(0x000000);
-                if (id !== 'x80') local.emissiveIntensity = 0;
+                local.emissiveIntensity = 0;
                 local.roughness = Math.max(local.roughness, 0.36);
                 local.envMapIntensity = 0.9;
                 if (id === 'x6') softenX6Shell(local);
@@ -599,13 +599,12 @@ export default function ShowroomPodium3D({ active = true, preview }: {
           assembly.modelGroup.position.set(0, 0, 0);
           assembly.modelGroup.add(model);
           assembly.fitShadow(bounds.getSize(size).multiply(assembly.modelGroup.scale));
-          if (id === 'x80') assembly.modelGroup.add(finishes.glare, finishes.speakers);
           if (id === 'x6' || id === 'x8') {
             model.traverse(node => {
               if (node instanceof THREE.Mesh) finishes.finishCamera(node, id);
             });
+            finishes.highlightProduct(assembly.modelGroup);
           }
-          finishes.highlightProduct(assembly.modelGroup);
           backdrop.register(podiumIndex);
           if (framedIndex === podiumIndex) framedIndex = -1;
           loadedForeground.add(id);

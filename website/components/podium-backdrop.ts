@@ -11,15 +11,6 @@ export function createPodiumBackdrop(
 ) {
   const { assemblies } = rig;
   rig.deck.traverse(node => node.layers.enable(1));
-  // The five rear contact planes share a material and never overlap.
-  // Keep the originals for uncached frames, raycasting and mobile close-ups.
-  const rear = assemblies.filter(a => a.spec.tier !== 'fg');
-  const contact = rear[0].productShadow;
-  const contacts = new THREE.InstancedMesh(contact.geometry, contact.material, rear.length);
-  contacts.layers.set(1);
-  contacts.frustumCulled = false;
-  contacts.matrixAutoUpdate = false;
-  scene.add(contacts);
   const lighting = createShowroomLighting(renderer, camera, rig);
   let shadowsDirty = true;
   let saved: THREE.FramebufferTexture | undefined;
@@ -144,15 +135,6 @@ export function createPodiumBackdrop(
       });
       cached = true;
     }
-    contacts.count = 0;
-    for (const item of rear) {
-      item.productShadow.layers.disable(1);
-      if (!item.root.visible) continue;
-      item.productShadow.updateWorldMatrix(true, false);
-      contacts.setMatrixAt(contacts.count++, item.productShadow.matrixWorld);
-    }
-    contacts.visible = contacts.count > 0;
-    contacts.instanceMatrix.needsUpdate = true;
     camera.layers.set(1);
     renderer.render(scene, camera);
     camera.layers.set(0);
@@ -169,8 +151,6 @@ export function createPodiumBackdrop(
     depthSurface.dispose();
     lighting.dispose();
     saved?.dispose();
-    contacts.dispose();
-    scene.remove(contacts);
     plane.geometry.dispose();
     plane.material.dispose();
     scene.remove(plane);
