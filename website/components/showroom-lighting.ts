@@ -32,16 +32,14 @@ export function createShowroomLighting(renderer: THREE.WebGLRenderer, camera: TH
     lights.add(copy);
     sources.push({ source, copy });
   };
-  // The three silver top trims are reflective and stay out of both LED passes.
-  const silverTops = new Set(rig.assemblies.filter(a => a.spec.tier === 'fg').map(a => a.haloMesh));
   rig.root.traverse(node => {
-    if (!(node instanceof THREE.Mesh) || silverTops.has(node)) return;
+    if (!(node instanceof THREE.Mesh)) return;
     if (node.geometry instanceof THREE.TorusGeometry && node.material.emissive?.getHex()) {
       add(node, node.material.emissive.clone().multiplyScalar(node.position.y < 4 ? 2 : 1.4));
     } else if (node.parent === rig.brandLogo) {
       add(node, node.material.emissive.clone().multiplyScalar(node.material.color.g > node.material.color.r * 1.2 ? 1.8 * 1.25 : 1.29));
     } else if (node.geometry instanceof THREE.CylinderGeometry) {
-      if (rig.assemblies.some(item => item.podiumGroup === node.parent)) add(node);
+      if (node.parent === rig.deck) add(node);
     }
   });
   const hdr = renderer.extensions.has('EXT_color_buffer_float');
@@ -85,31 +83,16 @@ export function createShowroomLighting(renderer: THREE.WebGLRenderer, camera: TH
     bloom.render(renderer, mask, mask, 0, false);
     renderer.setRenderTarget(null);
   }
-  const cores = new THREE.Scene();
-  const coreMaterial = new THREE.MeshBasicMaterial({ color: 0xc6ff00, toneMapped: false, depthWrite: false });
-  const coresBySource = rig.assemblies.filter(item => !silverTops.has(item.haloMesh)).map(item => {
-    const mesh = new THREE.Mesh(item.haloMesh.geometry, coreMaterial);
-    mesh.matrixAutoUpdate = false;
-    cores.add(mesh);
-    return { item, mesh };
-  });
   function composite() {
     if (!bloom) return;
     const auto = renderer.autoClear;
     renderer.autoClear = false;
     quad.render(renderer);
-    for (const { item, mesh } of coresBySource) {
-      mesh.visible = item.root.visible;
-      mesh.matrix.copy(item.haloMesh.matrixWorld);
-      mesh.matrixWorldNeedsUpdate = true;
-    }
-    renderer.render(cores, camera);
     renderer.autoClear = auto;
   }
   function dispose() {
     geometry.forEach(g => g.dispose());
     materials.forEach(m => m.dispose());
-    coreMaterial.dispose();
     quad.dispose();
     glow.dispose();
     bloom?.dispose();

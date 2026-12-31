@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { configureX80Display } from './x80-display';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -32,13 +31,6 @@ function loadTemplate(url: string) {
     promise = loader
       .loadAsync(url)
       .then(({ scene }) => {
-        if (url === '/models/stinnzo-x80.glb') {
-          scene.traverse(node => {
-            if (node instanceof THREE.Mesh && node.material instanceof THREE.MeshStandardMaterial) {
-              configureX80Display(node.material);
-            }
-          });
-        }
         scene.updateMatrixWorld(true);
         return scene;
       })
@@ -56,9 +48,15 @@ function loadTemplate(url: string) {
 export async function loadCachedGlbClone(url: string, maxAnisotropy = 4): Promise<THREE.Group> {
   const template = await loadTemplate(url);
   const clone = template.clone(true);
-  // The X80 ships face-up. Orient the clone before either viewer measures it.
-  if (url === '/models/stinnzo-x80.glb') clone.rotation.x = Math.PI / 2;
   applyTextureQuality(clone, maxAnisotropy);
+  // Orient the two displays on their stands without touching the loaded scene.
+  if (url === '/models/stinnzo-x80.glb' || url === '/models/asm-pbr-metallic-roughness.glb') {
+    const mount = new THREE.Group();
+    mount.rotation.x = url === '/models/stinnzo-x80.glb' ? Math.PI / 2 : -Math.PI / 2;
+    mount.rotateOnWorldAxis(new THREE.Vector3(0, 0, 1), Math.PI);
+    mount.add(clone);
+    return mount;
+  }
   return clone;
 }
 
@@ -67,5 +65,6 @@ export function preloadShowroomGlbs() {
   if (typeof window === 'undefined') return;
   void loadTemplate('/models/stinnzo-x6.glb').catch(() => {});
   void loadTemplate('/models/stinnzo-x80.glb').catch(() => {});
+  void loadTemplate('/models/asm-pbr-metallic-roughness.glb').catch(() => {});
   void loadTemplate('/models/stinnzo-x8.glb').catch(() => {});
 }

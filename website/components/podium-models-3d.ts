@@ -1,14 +1,11 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { opticalGlass, screenGlare } from './showroom-finishes';
 import { SVGLoader } from 'three/addons/loaders/SVGLoader.js';
 import {
+  AMPHITHEATER_CENTER_Z,
   AMPHITHEATER_FLOOR_Y,
+  applyPlanarFloorUvs,
   createAmphitheaterArchitecture,
-  makeContactShadowTexture,
 } from './amphitheater-stage-3d';
-
-export type PodiumTier = 'fg' | 'mid' | 'bg';
 
 export type PodiumModelSpec = {
   id: string;
@@ -17,13 +14,12 @@ export type PodiumModelSpec = {
   category: string;
   tagline: string;
   href: string;
-  tier: PodiumTier;
   homePos: THREE.Vector3;
   labelOffset: THREE.Vector3;
   homeScale: number;
   homeYaw: number;
   podiumRadius: number;
-  podiumHeight: number;
+
 };
 
 export type PodiumAssembly = {
@@ -31,10 +27,12 @@ export type PodiumAssembly = {
   root: THREE.Group;
   turntable: THREE.Group;
   podiumGroup: THREE.Group;
-  haloMesh: THREE.Mesh;
+
   hitTarget: THREE.Mesh;
   modelGroup: THREE.Group;
   productShadow: THREE.Mesh;
+  castShadowPlane: THREE.Mesh;
+  reflectionPlane: THREE.Mesh;
   fitShadow: (size: THREE.Vector3) => void;
   refreshReflection?: () => void;
   hoverAmount: number;
@@ -43,6 +41,7 @@ export type PodiumAssembly = {
 export type PodiumStageRig = {
   root: THREE.Group;
   assemblies: PodiumAssembly[];
+  deck: THREE.Group;
   brandLogo: THREE.Group;
   mistSprites: THREE.Sprite[];
   hitTargets: THREE.Mesh[];
@@ -81,8 +80,14 @@ const STINNZO_LOGO_PATHS: { d: string; x: number; accent?: boolean }[] = [
   },
 ];
 
+const deckY = AMPHITHEATER_FLOOR_Y + 0.72;
+export const TURNTABLE_RADIUS = 4.18;
+function slot(degrees: number) {
+  const angle = THREE.MathUtils.degToRad(degrees);
+  return new THREE.Vector3(TURNTABLE_RADIUS * Math.sin(angle), deckY, TURNTABLE_RADIUS * Math.cos(angle));
+}
+
 export const PODIUM_SPECS: PodiumModelSpec[] = [
-  // Foreground tier (lowest wide circular risers on main concrete floor y = -2.10)
   {
     id: 'x6',
     name: 'Stinnzo X6 Dashcam',
@@ -90,13 +95,11 @@ export const PODIUM_SPECS: PodiumModelSpec[] = [
     category: '4K DASHCAM',
     tagline: 'Compact front-facing 4K dashcam with precision optical lens & vent cooling.',
     href: '/products',
-    tier: 'fg',
-    homePos: new THREE.Vector3(-3.55, AMPHITHEATER_FLOOR_Y + 0.46, 1.45),
+    homePos: slot(-90),
     labelOffset: new THREE.Vector3(0, 1.5, 0),
     homeScale: 1.0,
     homeYaw: 0.26,
     podiumRadius: 1.48,
-    podiumHeight: 0.46,
   },
   {
     id: 'x80',
@@ -105,13 +108,11 @@ export const PODIUM_SPECS: PodiumModelSpec[] = [
     category: 'FLAGSHIP ANDROID DISPLAY',
     tagline: 'Dual-rotary diamond control deck with wide-angle smart cockpit interface.',
     href: '/products',
-    tier: 'fg',
-    homePos: new THREE.Vector3(0, AMPHITHEATER_FLOOR_Y + 0.4, 2.35),
+    homePos: slot(0),
     labelOffset: new THREE.Vector3(0, 1.15, 0),
     homeScale: 1.0,
     homeYaw: 0,
     podiumRadius: 1.32,
-    podiumHeight: 0.4,
   },
   {
     id: 'x8',
@@ -120,319 +121,26 @@ export const PODIUM_SPECS: PodiumModelSpec[] = [
     category: 'TRI-CHANNEL DASHCAM',
     tagline: 'Multi-angle cabin & highway recorder with twin articulated side pods.',
     href: '/products',
-    tier: 'fg',
-    homePos: new THREE.Vector3(3.55, AMPHITHEATER_FLOOR_Y + 0.46, 1.45),
+    homePos: slot(90),
     labelOffset: new THREE.Vector3(0, 1.54, 0),
     homeScale: 1.0,
     homeYaw: -0.26,
     podiumRadius: 1.48,
-    podiumHeight: 0.46,
-  },
-  // Midground tier (center hero behind X80 + curved flanking pair)
-  {
-    id: 'wedge-cam',
-    name: 'Stinnzo Stealth Wedge Cam',
-    shortLabel: 'Stealth Wedge Cam',
-    category: 'FLUSH WINDSHIELD CAM',
-    tagline: 'Low-profile OEM wedge architecture with hidden USB-C routing.',
-    href: '/products',
-    tier: 'mid',
-    homePos: new THREE.Vector3(0, -0.58, -2.9),
-    labelOffset: new THREE.Vector3(0, 1.04, 0),
-    homeScale: 0.96,
-    homeYaw: -0.08,
-    podiumRadius: 1.12,
-    podiumHeight: 1.22,
   },
   {
-    id: 'dual-swivel',
-    name: 'Stinnzo Twin-Lens Recorder',
-    shortLabel: 'Twin-Lens Recorder',
-    category: 'CABIN + ROAD CAM',
-    tagline: 'Articulated twin wide-angle pods with live flip preview.',
+    id: 'asm',
+    name: 'Stinnzo Crystal',
+    shortLabel: 'Crystal',
+    category: 'STINNZO DISPLAY',
+    tagline: 'Crystal cockpit display with dual rotary controls.',
     href: '/products',
-    tier: 'mid',
-    homePos: new THREE.Vector3(-2.65, -0.1, -3.55),
-    labelOffset: new THREE.Vector3(0, 1.16, 0),
-    homeScale: 0.92,
-    homeYaw: 0.24,
-    podiumRadius: 1.02,
-    podiumHeight: 1.36,
-  },
-  {
-    id: 'moto-pod',
-    name: 'Stinnzo Smart Pod Display',
-    shortLabel: 'Smart Pod Display',
-    category: 'COMPACT CARPLAY SCREEN',
-    tagline: 'Weatherproof articulated mount with instant wireless CarPlay.',
-    href: '/products',
-    tier: 'mid',
-    homePos: new THREE.Vector3(2.65, -0.1, -3.55),
-    labelOffset: new THREE.Vector3(0, 1.28, 0),
-    homeScale: 0.94,
-    homeYaw: -0.24,
-    podiumRadius: 1.02,
-    podiumHeight: 1.36,
-  },
-  // Background highest outer tier flanking the STINNZO logo
-  {
-    id: 'component-audio',
-    name: 'Stinnzo Carbon Acoustics',
-    shortLabel: 'Carbon Acoustics',
-    category: 'COMPONENT AUDIO',
-    tagline: 'Woven composite woofer cone paired with silk-dome tweeter.',
-    href: '/products',
-    tier: 'bg',
-    homePos: new THREE.Vector3(-5.35, 0.52, -4.25),
-    labelOffset: new THREE.Vector3(0, 1.74, 0),
-    homeScale: 0.95,
-    homeYaw: 0.34,
-    podiumRadius: 1.08,
-    podiumHeight: 1.64,
-  },
-  {
-    id: 'fog-projector',
-    name: 'Stinnzo Bi-LED Projector Pod',
-    shortLabel: 'Bi-LED Projector',
-    category: 'AUXILIARY OPTICS',
-    tagline: 'Dual precision glass projector barrels with finned cooling.',
-    href: '/products',
-    tier: 'bg',
-    homePos: new THREE.Vector3(5.35, 0.52, -4.25),
-    labelOffset: new THREE.Vector3(0, 1.02, 0),
-    homeScale: 0.92,
-    homeYaw: -0.32,
-    podiumRadius: 1.08,
-    podiumHeight: 1.64,
+    homePos: slot(180),
+    labelOffset: new THREE.Vector3(0, 1.4, 0),
+    homeScale: 1,
+    homeYaw: 0,
+    podiumRadius: 1.4,
   },
 ];
-
-function createRoundedPlateGeometry(
-  width: number,
-  height: number,
-  radius: number,
-  depth: number,
-  bevel = 0.03
-): THREE.ExtrudeGeometry {
-  const hw = width / 2;
-  const hh = height / 2;
-  const shape = new THREE.Shape();
-  shape.moveTo(-hw + radius, -hh);
-  shape.lineTo(hw - radius, -hh);
-  shape.quadraticCurveTo(hw, -hh, hw, -hh + radius);
-  shape.lineTo(hw, hh - radius);
-  shape.quadraticCurveTo(hw, hh, hw - radius, hh);
-  shape.lineTo(-hw + radius, hh);
-  shape.quadraticCurveTo(-hw, hh, -hw, hh - radius);
-  shape.lineTo(-hw, -hh + radius);
-  shape.quadraticCurveTo(-hw, -hh, -hw + radius, -hh);
-
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth,
-    steps: 1,
-    bevelEnabled: true,
-    bevelThickness: bevel,
-    bevelSize: bevel,
-    bevelSegments: 3,
-  });
-  geo.center();
-  return geo;
-}
-
-export function makeAndroidScreenTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 768;
-  canvas.height = 384;
-  const ctx = canvas.getContext('2d')!;
-
-  ctx.fillStyle = '#090b10';
-  ctx.fillRect(0, 0, 768, 384);
-
-  // Left vertical touch controls rail
-  ctx.fillStyle = '#0f1218';
-  ctx.fillRect(0, 0, 62, 384);
-  ctx.strokeStyle = 'rgba(245,245,240,0.35)';
-  ctx.lineWidth = 2;
-  const iconsY = [46, 108, 170, 240, 304];
-  iconsY.forEach((y, i) => {
-    ctx.fillStyle = 'rgba(245,245,240,0.7)';
-    ctx.font = '600 18px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(['⏻', '⌂', '↩', '+', '−'][i], 31, y + 6);
-  });
-
-  // Map terrain area
-  const mapGrad = ctx.createLinearGradient(62, 0, 520, 320);
-  mapGrad.addColorStop(0, '#162118');
-  mapGrad.addColorStop(1, '#0d1117');
-  ctx.fillStyle = mapGrad;
-  ctx.fillRect(68, 12, 456, 302);
-
-  // Topographic grid lines
-  ctx.strokeStyle = 'rgba(183,216,0,0.14)';
-  ctx.lineWidth = 1;
-  for (let x = 90; x < 510; x += 48) {
-    ctx.beginPath();
-    ctx.moveTo(x, 12);
-    ctx.lineTo(x - 36, 314);
-    ctx.stroke();
-  }
-  for (let y = 40; y < 310; y += 44) {
-    ctx.beginPath();
-    ctx.moveTo(68, y);
-    ctx.lineTo(524, y);
-    ctx.stroke();
-  }
-
-  // Glowing lime navigation path
-  ctx.strokeStyle = '#B7D800';
-  ctx.lineWidth = 8;
-  ctx.lineCap = 'round';
-  ctx.shadowColor = '#B7D800';
-  ctx.shadowBlur = 18;
-  ctx.beginPath();
-  ctx.moveTo(276, 290);
-  ctx.bezierCurveTo(250, 210, 340, 175, 296, 118);
-  ctx.bezierCurveTo(260, 74, 340, 42, 360, 22);
-  ctx.stroke();
-  ctx.shadowBlur = 0;
-
-  // Navigation chevron
-  ctx.fillStyle = '#B7D800';
-  ctx.beginPath();
-  ctx.moveTo(276, 220);
-  ctx.lineTo(294, 260);
-  ctx.lineTo(276, 250);
-  ctx.lineTo(258, 260);
-  ctx.closePath();
-  ctx.fill();
-
-  // Right media & equalizer panel
-  ctx.fillStyle = '#11141c';
-  ctx.fillRect(536, 12, 216, 302);
-  ctx.fillStyle = '#1a2314';
-  ctx.fillRect(560, 28, 168, 116);
-  for (let b = 0; b < 14; b++) {
-    const h = 22 + Math.abs(Math.sin(b * 0.8)) * 66;
-    ctx.fillStyle = b % 3 === 0 ? '#B7D800' : 'rgba(183,216,0,0.45)';
-    ctx.fillRect(574 + b * 10, 134 - h, 6, h);
-  }
-  ctx.fillStyle = '#F5F5F0';
-  ctx.font = '700 22px Arial, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('⏮   ⏸   ⏭', 644, 198);
-  ctx.fillStyle = '#252a36';
-  ctx.fillRect(568, 238, 152, 6);
-  ctx.fillStyle = '#B7D800';
-  ctx.fillRect(568, 238, 92, 6);
-
-  // Bottom app dock + STINNZO mark
-  ctx.fillStyle = '#0c0e14';
-  ctx.fillRect(68, 322, 684, 52);
-  ['▲', '📞', '⊞', '🎵', '⚙'].forEach((glyph, idx) => {
-    ctx.fillStyle = idx === 0 ? '#B7D800' : '#EAEAE4';
-    ctx.font = '600 20px Arial, sans-serif';
-    ctx.fillText(glyph, 160 + idx * 124, 355);
-  });
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function makeRoadScreenTexture(accentTint: string): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 320;
-  const ctx = canvas.getContext('2d')!;
-
-  const sky = ctx.createLinearGradient(0, 0, 0, 180);
-  sky.addColorStop(0, '#102438');
-  sky.addColorStop(1, '#31546b');
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, 512, 320);
-
-  // Mountains
-  ctx.fillStyle = '#182b2e';
-  ctx.beginPath();
-  ctx.moveTo(0, 175);
-  ctx.lineTo(130, 86);
-  ctx.lineTo(245, 162);
-  ctx.lineTo(370, 74);
-  ctx.lineTo(512, 175);
-  ctx.closePath();
-  ctx.fill();
-
-  // Highway asphalt
-  ctx.fillStyle = '#14171d';
-  ctx.beginPath();
-  ctx.moveTo(0, 320);
-  ctx.lineTo(210, 175);
-  ctx.lineTo(302, 175);
-  ctx.lineTo(512, 320);
-  ctx.closePath();
-  ctx.fill();
-
-  // Center lime lane ribbon
-  ctx.strokeStyle = accentTint;
-  ctx.lineWidth = 6;
-  ctx.setLineDash([18, 12]);
-  ctx.beginPath();
-  ctx.moveTo(256, 320);
-  ctx.lineTo(256, 176);
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  // Left CarPlay dock
-  ctx.fillStyle = 'rgba(10,12,16,0.88)';
-  ctx.fillRect(0, 0, 62, 320);
-  ['#B7D800', '#F5F5F0', '#38BDF8'].forEach((c, i) => {
-    ctx.fillStyle = c;
-    ctx.fillRect(16, 46 + i * 74, 30, 30);
-  });
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function makeMistTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d')!;
-  const grad = ctx.createRadialGradient(128, 128, 6, 128, 128, 126);
-  grad.addColorStop(0, 'rgba(183, 216, 0, 0.24)');
-  grad.addColorStop(0.45, 'rgba(154, 186, 10, 0.08)');
-  grad.addColorStop(1, 'rgba(10, 10, 15, 0)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 256, 256);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function makeBadgeTexture(text = 'STINNZO'): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 64;
-  const ctx = canvas.getContext('2d')!;
-  ctx.font = '700 28px Arial, sans-serif';
-  ctx.textBaseline = 'middle';
-  const prefix = text.slice(0, -1);
-  const last = text.slice(-1);
-  const prefixWidth = ctx.measureText(prefix).width;
-  const lastWidth = ctx.measureText(last).width;
-  const startX = (256 - (prefixWidth + lastWidth)) * 0.5;
-  ctx.textAlign = 'left';
-  ctx.fillStyle = '#EAEAE4';
-  ctx.fillText(prefix, startX, 32);
-  ctx.fillStyle = '#B7D800';
-  ctx.fillText(last, startX + prefixWidth + 1, 32);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
 
 // A small, blurred view from below projects the base of the actual hardware
 // onto its deck. Only run on model load and WebGL context restoration.
@@ -485,7 +193,6 @@ export function createShowroomPodiumRig(renderer: THREE.WebGLRenderer): PodiumSt
     return t;
   };
 
-  // Build architectural tiered amphitheater room
 
 
   // Fine vertical brushed-metal roughness: subtle studio reflections, not a noisy texture.
@@ -508,374 +215,21 @@ export function createShowroomPodiumRig(renderer: THREE.WebGLRenderer): PodiumSt
   brushedRoughness.repeat.set(2, 1);
   brushedRoughness.anisotropy = 4;
 
-  // Shared materials matching brushed dark gunmetal, anodized aluminum, optical glass, and LED accents
-  const obsidianPodiumMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: '#15181e',
-      metalness: 0.34,
-      roughness: 0.86,
-      roughnessMap: brushedRoughness,
-      envMapIntensity: 0.52,
-    })
-  );
-  const podiumRecessMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: '#111316',
-      metalness: 0.55,
-      roughness: 0.52,
-      envMapIntensity: 0.45,
-    })
-  );
-  const podiumDeckMat = trackMat(new THREE.MeshPhysicalMaterial({
-    color: '#161616', roughness: 0.18, metalness: 0.36,
-    clearcoat: 0.18, clearcoatRoughness: 0.22, envMapIntensity: 0.36,
-  }));
-  const sideMat = trackMat(new THREE.MeshStandardMaterial({
-    vertexColors: true, roughness: 0.4, metalness: 0.34, envMapIntensity: 0.52,
-  }));
-  // One continuous gradient across the cap and column, even at the LED gap.
-  const topShade = new THREE.Color('#1e1e1e');
-  const baseShade = new THREE.Color('#050505');
-  function pedestalSide(top: number, bottom: number, height: number, y: number, total: number) {
-    const geo = trackGeo(new THREE.CylinderGeometry(top, bottom, height, 56));
-    const positions = geo.getAttribute('position');
-    const colors = new Float32Array(positions.count * 3);
-    const shade = new THREE.Color();
-    for (let i = 0; i < positions.count; i++) {
-      const t = THREE.MathUtils.clamp(-(y + positions.getY(i)) / total, 0, 1);
-      shade.lerpColors(topShade, baseShade, t).toArray(colors, i * 3);
-    }
-    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    const side = new THREE.Mesh(geo, sideMat);
-    side.position.y = y;
-    return side;
-  }
-  // Retain the original front bevel's finish on all eight edges.
-  const rimMat = trackMat(new THREE.MeshPhysicalMaterial({
-    color: '#070809', roughness: 0.25, metalness: 0.58,
-    clearcoat: 0.34, clearcoatRoughness: 0.27, envMapIntensity: 0.36,
-  }));
-  const darkMetalMat = trackMat(
-    new THREE.MeshPhysicalMaterial({
-      color: '#393c42',
-      metalness: 0.72,
-      roughness: 0.32,
-      clearcoat: 0.6,
-      envMapIntensity: 1.28,
-    })
-  );
-  const gunmetalMat = trackMat(
-    new THREE.MeshPhysicalMaterial({
-      color: '#5a6270',
-      metalness: 0.84,
-      roughness: 0.22,
-      clearcoat: 0.65,
-      envMapIntensity: 1.3,
-    })
-  );
-  const chromeMat = trackMat(
-    new THREE.MeshPhysicalMaterial({
-      color: '#cfd4dc',
-      metalness: 0.84,
-      roughness: 0.28,
-      clearcoat: 0.45,
-      envMapIntensity: 0.9,
-    })
-  );
-  // One shared, material-local directional rim. It cannot illuminate the wall
-  // or enter the renderer's frozen shadow maps.
-  const rimDirection = new THREE.Vector3(-0.72, 1, -0.36).normalize();
-  const rimRadiance = new THREE.Color('#e0eeff').multiplyScalar(0.54);
-  const rearRim: THREE.Material['onBeforeCompile'] = shader => {
-    shader.uniforms.rimDirection = { value: rimDirection };
-    shader.uniforms.rimRadiance = { value: rimRadiance };
-    shader.fragmentShader = `
-      uniform vec3 rimDirection;
-      uniform vec3 rimRadiance;
-    ` + shader.fragmentShader.replace('#include <opaque_fragment>', `
-      vec3 rimL = mat3(viewMatrix) * rimDirection;
-      float grazing = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
-      float bevel = smoothstep(0.25, 0.94, grazing);
-      outgoingLight += rimRadiance * bevel * max(dot(normal, rimL), 0.0);
-      #include <opaque_fragment>
-    `);
-  };
-  darkMetalMat.onBeforeCompile = gunmetalMat.onBeforeCompile = rearRim;
-  const redStripMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: '#b82525',
-      metalness: 0.12,
-      roughness: 0.75,
-      emissive: new THREE.Color(0x000000),
-      emissiveIntensity: 0,
-    })
-  );
-  const lensGlassMat = trackMat(opticalGlass());
-
-  const roadTex = trackTex(makeRoadScreenTexture('#B7D800'));
-  const badgeTex = trackTex(makeBadgeTexture('STINNZO'));
-  const badgeMat = trackMat(new THREE.MeshBasicMaterial({ map: badgeTex, transparent: true }));
-  const roadScreenMat = trackMat(new THREE.MeshBasicMaterial({ map: roadTex, color: 0xbfbfbf, toneMapped: true }));
-
-  function addScreenGlare(screen: THREE.Mesh<THREE.PlaneGeometry>) {
-    const { width, height } = screen.geometry.parameters;
-    const glare = screenGlare(width, height);
-    trackGeo(glare.geometry);
-    trackMat(glare.material);
-    trackTex(glare.material.map!);
-    screen.add(glare);
-  }
-
-  const addBadge = (group: THREE.Group, x: number, y: number, z: number, width: number) => {
-    const plane = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(width, width * 0.25)), badgeMat);
-    plane.position.set(x, y, z);
-    group.add(plane);
-  };
-
-  // Helper builders for each of the 8 real 3D hardware products
-  const buildModelById = (id: string): THREE.Group => {
-    const g = new THREE.Group();
-
-    if (id === 'x6' || id === 'x80' || id === 'x8') {
-      // Leave empty until stinnzo-x6.glb / stinnzo-x80.glb / stinnzo-x8.glb mount so no old mesh flashes.
-      return g;
-    } else if (id === 'wedge-cam') {
-      const shape = new THREE.Shape();
-      shape.moveTo(-0.55, -0.35);
-      shape.lineTo(0.55, -0.35);
-      shape.lineTo(0.55, 0.12);
-      shape.lineTo(-0.32, 0.42);
-      shape.lineTo(-0.55, 0.42);
-      shape.closePath();
-      const bodyGeo = trackGeo(
-        new THREE.ExtrudeGeometry(shape, {
-          depth: 1.28,
-          bevelEnabled: true,
-          bevelThickness: 0.04,
-          bevelSize: 0.03,
-          bevelSegments: 3,
-        })
-      );
-      bodyGeo.center();
-      bodyGeo.rotateY(Math.PI / 2);
-      // Local normals keep the two brushed highlights on the same edges
-      // as the box turns. The badge and bright circular insert stay separate.
-      const anodized = trackMat(darkMetalMat.clone());
-      anodized.onBeforeCompile = shader => {
-        shader.uniforms.faceColor = { value: new THREE.Color('#111111') };
-        shader.vertexShader = 'varying vec3 boxNormal;\n' + shader.vertexShader.replace(
-          '#include <beginnormal_vertex>', `
-            #include <beginnormal_vertex>
-            boxNormal = normal;
-          `);
-        shader.fragmentShader = 'varying vec3 boxNormal; uniform vec3 faceColor;\n' + shader.fragmentShader
-          .replace('#include <color_fragment>', `
-            #include <color_fragment>
-            vec3 localN = normalize(boxNormal);
-            diffuseColor.rgb = mix(diffuseColor.rgb, faceColor, smoothstep(0.6, 0.99, localN.z));
-          `)
-          .replace('#include <opaque_fragment>', `
-            float rim = max(localN.y, -localN.x);
-            outgoingLight += vec3(0.15, 0.17, 0.19) * smoothstep(0.15, 0.7, rim) * smoothstep(0.0, 0.38, localN.z);
-            #include <opaque_fragment>
-          `);
-      };
-      const body = new THREE.Mesh(bodyGeo, anodized);
-      const redMount = new THREE.Mesh(
-        trackGeo(new THREE.BoxGeometry(1.12, 0.06, 0.58)),
-        redStripMat
-      );
-      redMount.position.set(0, 0.22, 0.15);
-      redMount.rotation.x = 0.34;
-      const lens = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.18, 0.2, 0.14, 24)),
-        chromeMat
-      );
-      lens.rotation.x = Math.PI / 2;
-      lens.position.set(0.36, -0.1, 0.55);
-      const glass = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.14, 0.14, 0.04, 24)),
-        lensGlassMat
-      );
-      glass.rotation.x = Math.PI / 2;
-      glass.position.set(0.36, -0.1, 0.62);
-      g.add(body, redMount, lens, glass);
-      addBadge(g, -0.12, -0.16, 0.61, 0.44);
-      g.position.y = 0.42;
-    } else if (id === 'component-audio') {
-      const sculptureFinish = (source: THREE.MeshStandardMaterial) => {
-        const finish = trackMat(source.clone());
-        finish.onBeforeCompile = rearRim;
-        finish.metalness = 0.9;
-        finish.roughness = 0.25;
-        finish.roughnessMap = finish.metalnessMap = null;
-        return finish;
-      };
-      const wooferRing = new THREE.Mesh(
-        trackGeo(new THREE.TorusGeometry(0.68, 0.1, 20, 40)),
-        sculptureFinish(darkMetalMat)
-      );
-      const cone = new THREE.Mesh(
-        trackGeo(new THREE.ConeGeometry(0.62, 0.32, 32, 1, true)),
-        sculptureFinish(gunmetalMat)
-      );
-      cone.rotation.x = -Math.PI / 2;
-      cone.position.z = -0.06;
-      const dustCap = new THREE.Mesh(
-        trackGeo(new THREE.SphereGeometry(0.22, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.48)),
-        sculptureFinish(obsidianPodiumMat)
-      );
-      dustCap.rotation.x = Math.PI / 2;
-      dustCap.position.z = -0.05;
-      const tweeter = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.24, 0.27, 0.24, 24)),
-        sculptureFinish(darkMetalMat)
-      );
-      tweeter.rotation.x = Math.PI / 2;
-      tweeter.position.set(-0.56, -0.44, 0.26);
-      const dome = new THREE.Mesh(
-        trackGeo(new THREE.SphereGeometry(0.14, 16, 12)),
-        sculptureFinish(chromeMat)
-      );
-      dome.position.set(-0.56, -0.44, 0.35);
-      g.add(wooferRing, cone, dustCap, tweeter, dome);
-      addBadge(g, 0, 0, 0.14, 0.38);
-      g.position.y = 0.8;
-    } else if (id === 'dual-swivel') {
-      const bar = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.22, 0.22, 1.48, 24)),
-        darkMetalMat
-      );
-      bar.rotation.z = Math.PI / 2;
-      const leftPod = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.17, 0.19, 0.28, 24)),
-        gunmetalMat
-      );
-      leftPod.rotation.x = Math.PI / 2;
-      leftPod.position.set(-0.58, 0, 0.18);
-      const rightPod = leftPod.clone();
-      rightPod.position.x = 0.58;
-      const screenMount = new THREE.Mesh(
-        trackGeo(createRoundedPlateGeometry(0.96, 0.62, 0.06, 0.1, 0.02)),
-        darkMetalMat
-      );
-      screenMount.position.set(0, 0.48, -0.02);
-      screenMount.rotation.x = -0.18;
-      const preview = new THREE.Mesh(
-        trackGeo(new THREE.PlaneGeometry(0.84, 0.5)),
-        roadScreenMat
-      );
-      preview.position.set(0, 0.48, 0.055);
-      preview.rotation.x = -0.18;
-      addScreenGlare(preview);
-      g.add(bar, leftPod, rightPod, screenMount, preview);
-      addBadge(g, 0, 0, 0.24, 0.42);
-      g.position.y = 0.26;
-    } else if (id === 'moto-pod') {
-      const arm = new THREE.Mesh(
-        trackGeo(new THREE.BoxGeometry(0.2, 0.55, 0.22)),
-        gunmetalMat
-      );
-      arm.position.set(0, 0.28, -0.12);
-      const clamp = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.18, 0.22, 0.24, 20)),
-        darkMetalMat
-      );
-      clamp.position.set(0, 0.1, -0.12);
-      const screenBody = new THREE.Mesh(
-        trackGeo(createRoundedPlateGeometry(1.38, 0.84, 0.1, 0.16, 0.025)),
-        darkMetalMat
-      );
-      screenBody.position.set(0, 0.66, 0.05);
-      const display = new THREE.Mesh(
-        trackGeo(new THREE.PlaneGeometry(1.22, 0.7)),
-        roadScreenMat
-      );
-      display.position.set(0, 0.66, 0.156);
-      addScreenGlare(display);
-      g.add(arm, clamp, screenBody, display);
-      g.position.y = 0.06;
-    } else {
-      // fog-projector
-      const housing = new THREE.Mesh(
-        trackGeo(createRoundedPlateGeometry(1.62, 0.72, 0.16, 0.62, 0.03)),
-        darkMetalMat
-      );
-      [-0.4, 0.4].forEach((cx) => {
-        const barrel = new THREE.Mesh(
-          trackGeo(new THREE.CylinderGeometry(0.3, 0.32, 0.25, 28)),
-          chromeMat
-        );
-        barrel.rotation.x = Math.PI / 2;
-        barrel.position.set(cx, 0, 0.26);
-        const optic = new THREE.Mesh(
-          trackGeo(new THREE.SphereGeometry(0.24, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.46)),
-          lensGlassMat
-        );
-        optic.rotation.x = Math.PI / 2;
-        optic.position.set(cx, 0, 0.26);
-        g.add(barrel, optic);
-      });
-      g.add(housing);
-    }
-
-    // Ground every procedural model flush on top of its pedestal surface (y = 0.024)
-    if (g.children.length > 0) {
-      g.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(g);
-      if (Number.isFinite(box.min.y)) {
-        g.position.y += 0.024 - box.min.y;
-      }
-    }
-
-    // Merge rigid siblings only within one rotating product. Each shared
-    // finish stays intact and the model group remains the picking target.
-    const parts = new Map<THREE.Material, THREE.Mesh[]>();
-    for (const mesh of g.children) {
-      if (!(mesh instanceof THREE.Mesh) || mesh.children.length || Array.isArray(mesh.material) ||
-          mesh.material.transparent || !mesh.geometry.index) continue;
-      const list = parts.get(mesh.material) ?? [];
-      list.push(mesh);
-      parts.set(mesh.material, list);
-    }
-    for (const [material, meshes] of parts) {
-      if (meshes.length < 2) continue;
-      const copies = meshes.map(mesh => mesh.geometry.clone().applyMatrix4(mesh.matrix));
-      const merged = mergeGeometries(copies);
-      copies.forEach(copy => copy.dispose());
-      if (!merged) continue;
-      g.remove(...meshes);
-      g.add(new THREE.Mesh(trackGeo(merged), material));
-    }
-    return g;
-  };
-
-  // Soft contact shadow texture reused under every product & foreground riser
-  const contactShadowTex = trackTex(makeContactShadowTexture());
-  const contactShadowMat = trackMat(
-    new THREE.MeshBasicMaterial({
-      map: contactShadowTex,
-      transparent: true,
-      opacity: 0.55,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-    })
-  );
   // Match the wide hardware bases instead of losing contact at the ends
   // of an ellipse. The feather stays inside the existing rotating footprint.
   const reflectionTargets: THREE.WebGLRenderTarget[] = [];
-  function frontContactMaterial() {
+  function frontContactMaterial(specOpacity = 0.6) {
     const target = new THREE.WebGLRenderTarget(128, 64, {
       generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter,
     });
     reflectionTargets.push(target);
     const footprint = new THREE.Vector2(1, 1);
+    const opacityUniform = { value: specOpacity };
     const material = trackMat(new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, premultipliedAlpha: true,
       polygonOffset: true, polygonOffsetFactor: -1,
       uniforms: {
-        opacity: { value: 0.72 }, footprint: { value: footprint }, hardware: { value: target.texture },
+        opacity: opacityUniform, footprint: { value: footprint }, hardware: { value: target.texture },
       },
       vertexShader: `
         varying vec2 deck;
@@ -890,46 +244,271 @@ export function createShowroomPodiumRig(renderer: THREE.WebGLRenderer): PodiumSt
         uniform float opacity;
         uniform sampler2D hardware;
         void main() {
-          float fade = 1.0 - smoothstep(0.67, 0.86, length(deck));
-          vec2 p = deck / footprint;
-          float contact = opacity * (1.0 - smoothstep(0.50, 0.93, length(p * p)));
+          float fade = 1.0 - smoothstep(0.68, 0.90, length(deck));
+          // Tight dark core elongated left-right following the hardware base, soft blur outward
+          vec2 p = vec2(deck.x / max(footprint.x * 1.08, 0.35), deck.y / max(footprint.y * 0.85, 0.25));
+          float core = 1.0 - smoothstep(0.28, 0.92, length(p));
+          float contact = opacity * core;
           vec3 reflected = textureLod(hardware, vec2(deck.x, -deck.y) * 0.5 + 0.5, 2.35).rgb;
-          gl_FragColor = vec4(0.085 * sqrt(reflected) * (1.0 - contact), contact) * fade;
+          gl_FragColor = vec4(0.14 * sqrt(reflected) * (1.0 - contact), contact) * fade;
         }
       `,
     }));
-    return { target, footprint, material };
+    return { target, footprint, material, opacityUniform };
   }
-  const floorShadowMat = trackMat(
-    new THREE.MeshBasicMaterial({
-      map: trackTex(makeContactShadowTexture(true)),
-      transparent: true,
-      opacity: 0.6,
-      depthWrite: false,
-    })
-  );
-
-  const silverTopMat = trackMat(new THREE.MeshStandardMaterial({
-    color: '#b8bec6', emissive: '#b8bec6', emissiveIntensity: 0.08,
-    metalness: 0.72, roughness: 0.48, roughnessMap: brushedRoughness,
-  }));
-  const limeSkirtMat = trackMat(new THREE.MeshStandardMaterial({
-    color: 0x000000, emissive: '#B7D800', emissiveIntensity: 1,
-    metalness: 1, roughness: 1, envMapIntensity: 0, toneMapped: false,
-  }));
-  const haloMaterial = trackMat(new THREE.MeshStandardMaterial({
-    color: 0x000000, emissive: 0xc6ff00, emissiveIntensity: 2,
-    metalness: 1, roughness: 1, envMapIntensity: 0, toneMapped: false,
-  }));
-  haloMaterial.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
-      outgoingLight = totalEmissiveRadiance / max(1.0, totalEmissiveRadiance.g);
-      #include <opaque_fragment>
-    `);
+  // Soft noise maps for platform top (roughness 0.35–0.55, repeat 6×6) and brushed rim (0.30–0.45)
+  const stageSize = 256;
+  const stageRoughCanvas = document.createElement('canvas');
+  const stageNormalCanvas = document.createElement('canvas');
+  const rimRoughCanvas = document.createElement('canvas');
+  stageRoughCanvas.width = stageNormalCanvas.width = stageSize;
+  stageRoughCanvas.height = stageNormalCanvas.height = stageSize;
+  rimRoughCanvas.width = 512;
+  rimRoughCanvas.height = 64;
+  const srCtx = stageRoughCanvas.getContext('2d')!;
+  const snCtx = stageNormalCanvas.getContext('2d')!;
+  const rrCtx = rimRoughCanvas.getContext('2d')!;
+  let stSeed = 51423;
+  const stRand = () => (stSeed = (Math.imul(stSeed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const srImg = srCtx.createImageData(stageSize, stageSize);
+  const stHeights = new Float32Array(stageSize * stageSize);
+  for (let i = 0; i < stageSize * stageSize; i++) {
+    const n = stRand();
+    stHeights[i] = n;
+    // Direct roughness encoding 0.42–0.60 -> 107–153 (average ~0.50 with roughness: 1.0)
+    const v = Math.round(107 + n * 46);
+    srImg.data[i * 4] = srImg.data[i * 4 + 1] = srImg.data[i * 4 + 2] = v;
+    srImg.data[i * 4 + 3] = 255;
+  }
+  srCtx.putImageData(srImg, 0, 0);
+  const snImg = snCtx.createImageData(stageSize, stageSize);
+  for (let y = 0; y < stageSize; y++) {
+    for (let x = 0; x < stageSize; x++) {
+      const xm = (x + stageSize - 1) % stageSize;
+      const xp = (x + 1) % stageSize;
+      const ym = (y + stageSize - 1) % stageSize;
+      const yp = (y + 1) % stageSize;
+      const dx = (stHeights[y * stageSize + xp] - stHeights[y * stageSize + xm]) * 0.7;
+      const dy = (stHeights[yp * stageSize + x] - stHeights[ym * stageSize + x]) * 0.7;
+      const invLen = 1 / Math.hypot(dx, dy, 1);
+      const i = (y * stageSize + x) * 4;
+      snImg.data[i] = Math.round((-dx * invLen * 0.5 + 0.5) * 255);
+      snImg.data[i + 1] = Math.round((-dy * invLen * 0.5 + 0.5) * 255);
+      snImg.data[i + 2] = Math.round((invLen * 0.5 + 0.5) * 255);
+      snImg.data[i + 3] = 255;
+    }
+  }
+  snCtx.putImageData(snImg, 0, 0);
+  // Brushed horizontal metal roughness for rim (0.30–0.45 -> 77–115)
+  rrCtx.fillStyle = 'rgb(96,96,96)';
+  rrCtx.fillRect(0, 0, 512, 64);
+  for (let y = 0; y < 64; y++) {
+    const rv = Math.round(77 + stRand() * 38);
+    rrCtx.fillStyle = `rgb(${rv},${rv},${rv})`;
+    rrCtx.fillRect(0, y, 512, 1);
+  }
+  const wrapStageTex = (canvas: HTMLCanvasElement, rx = 6, ry = 6) => {
+    const tex = trackTex(new THREE.CanvasTexture(canvas));
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(rx, ry);
+    tex.anisotropy = 4;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    return tex;
   };
-  const tubeRadius = 0.028;
+  const stageRoughMap = wrapStageTex(stageRoughCanvas, 6, 6);
+  const stageNormalMap = wrapStageTex(stageNormalCanvas, 6, 6);
+  const rimRoughMap = wrapStageTex(rimRoughCanvas, 4, 1);
+
+  // Subtle additive teal/blue screen spill texture for front display grounding
+  const spillCanvas = document.createElement('canvas');
+  spillCanvas.width = spillCanvas.height = 128;
+  const spCtx = spillCanvas.getContext('2d')!;
+  const spGrad = spCtx.createRadialGradient(64, 64, 4, 64, 64, 62);
+  spGrad.addColorStop(0.0, 'rgba(90, 175, 225, 0.95)');
+  spGrad.addColorStop(0.45, 'rgba(65, 130, 180, 0.38)');
+  spGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+  spCtx.fillStyle = spGrad;
+  spCtx.fillRect(0, 0, 128, 128);
+  const screenSpillTex = trackTex(new THREE.CanvasTexture(spillCanvas));
+  screenSpillTex.colorSpace = THREE.SRGBColorSpace;
+
+  // Tight rounded-rect contact core shadow texture (0.85 center -> 0.55 mid -> 0 edge)
+  const makeRoundedRectShadowTexture = () => {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 128;
+    const ctx = c.getContext('2d')!;
+    ctx.clearRect(0, 0, c.width, c.height);
+    for (let y = 0; y < c.height; y++) {
+      for (let x = 0; x < c.width; x++) {
+        const nx = (x / (c.width - 1)) * 2 - 1;
+        const ny = (y / (c.height - 1)) * 2 - 1;
+        const qx = Math.max(Math.abs(nx) - 0.45, 0);
+        const qy = Math.max(Math.abs(ny) - 0.22, 0);
+        const d = Math.hypot(qx / 0.55, qy / 0.78);
+        let alpha = 0;
+        if (d < 0.5) {
+          alpha = 0.85 + (0.55 - 0.85) * (d / 0.5);
+        } else if (d < 1.0) {
+          alpha = 0.55 * (1 - (d - 0.5) / 0.5);
+        }
+        ctx.fillStyle = `rgba(0,0,0,${alpha.toFixed(3)})`;
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+    const tex = trackTex(new THREE.CanvasTexture(c));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  };
+  const contactCoreTex = makeRoundedRectShadowTexture();
+
+  // Soft wide cast shadow texture (0.45 center fading smoothly to 0 at edge)
+  const castCanvas = document.createElement('canvas');
+  castCanvas.width = castCanvas.height = 128;
+  const ccCtx = castCanvas.getContext('2d')!;
+  const ccGrad = ccCtx.createRadialGradient(64, 64, 2, 64, 64, 62);
+  ccGrad.addColorStop(0.0, 'rgba(0,0,0,0.45)');
+  ccGrad.addColorStop(0.55, 'rgba(0,0,0,0.20)');
+  ccGrad.addColorStop(1.0, 'rgba(0,0,0,0)');
+  ccCtx.fillStyle = ccGrad;
+  ccCtx.fillRect(0, 0, 128, 128);
+  const castShadowTex = trackTex(new THREE.CanvasTexture(castCanvas));
+  castShadowTex.colorSpace = THREE.SRGBColorSpace;
+
+  // A stationary recessed light and a single rotating dark metal + stone stage platter.
+  const deck = new THREE.Group();
+  deck.position.y = deckY;
+  root.add(deck);
+  const radius = 5.55;
+  const trimSide = trackMat(new THREE.MeshStandardMaterial({
+    color: '#2e3134', vertexColors: true, metalness: 0.85, roughness: 1.0,
+    roughnessMap: rimRoughMap, envMapIntensity: 0.9, emissive: '#000000', emissiveIntensity: 0,
+  }));
+  const trimTop = trackMat(new THREE.MeshStandardMaterial({
+    color: '#464a50', metalness: 0.88, roughness: 0.32,
+    roughnessMap: rimRoughMap, envMapIntensity: 1.05, emissive: '#000000', emissiveIntensity: 0,
+  }));
+  const surface = trackMat(new THREE.MeshPhysicalMaterial({
+    color: '#191a1c', vertexColors: true, roughness: 1.0, metalness: 0.05,
+    clearcoat: 0.12, clearcoatRoughness: 0.6,
+    roughnessMap: stageRoughMap, normalMap: stageNormalMap,
+    normalScale: new THREE.Vector2(0.05, 0.05),
+    envMapIntensity: 0.35,
+  }));
+  const edge = trackMat(new THREE.MeshStandardMaterial({
+    color: '#151617', roughness: 0.42, metalness: 0.56, envMapIntensity: 0.28,
+  }));
+  const body = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(radius, radius, 0.61, 160)), edge);
+  body.position.y = -0.34;
+  // Thinner rim (0.042) with vertex-color AO gradient darkening lower half toward #151617
+  const plateGeo = trackGeo(new THREE.CylinderGeometry(radius, radius, 0.042, 160));
+  const pPos = plateGeo.getAttribute('position');
+  const pNorm = plateGeo.getAttribute('normal');
+  const pColors = new Float32Array(pPos.count * 3);
+  for (let i = 0; i < pPos.count; i++) {
+    const ny = pNorm.getY(i);
+    if (ny > 0.5) {
+      pColors[i * 3] = pColors[i * 3 + 1] = pColors[i * 3 + 2] = 1.0;
+    } else {
+      const h = THREE.MathUtils.clamp((pPos.getY(i) + 0.021) / 0.042, 0, 1);
+      const ao = 0.42 + 0.58 * h;
+      pColors[i * 3] = pColors[i * 3 + 1] = pColors[i * 3 + 2] = ao;
+    }
+  }
+  plateGeo.setAttribute('color', new THREE.BufferAttribute(pColors, 3));
+  const plate = new THREE.Mesh(plateGeo, [trimSide, trimTop, edge]);
+  plate.position.y = -0.004;
+  // Radial AO baked into top disc: center #1e1f21 -> edge near rim #121314 (no uniform grey wash)
+  const topGeo = trackGeo(new THREE.CircleGeometry(radius - 0.14, 160));
+  const tPos = topGeo.getAttribute('position');
+  const tColors = new Float32Array(tPos.count * 3);
+  const topR = radius - 0.14;
+  for (let i = 0; i < tPos.count; i++) {
+    const d = Math.min(1, Math.hypot(tPos.getX(i), tPos.getY(i)) / topR);
+    const falloff = 1.0 - 0.42 * d * d;
+    tColors[i * 3] = tColors[i * 3 + 1] = tColors[i * 3 + 2] = falloff;
+  }
+  topGeo.setAttribute('color', new THREE.BufferAttribute(tColors, 3));
+  const top = new THREE.Mesh(topGeo, surface);
+  top.rotation.x = -Math.PI / 2;
+  top.position.y = 0.022;
+  top.renderOrder = 0;
+  top.receiveShadow = true;
+  deck.add(body, plate, top);
+  const join = trackMat(new THREE.MeshBasicMaterial({
+    color: '#101011', transparent: true, opacity: 0.6, toneMapped: false,
+  }));
+  const seam = trackGeo(new THREE.BoxGeometry(0.0072, 0.003, radius - 2.72));
+  const seams = new THREE.InstancedMesh(seam, join, 8);
+  const line = new THREE.Object3D();
+  for (let i = 0; i < seams.count; i++) {
+    const a = (i + 0.5) * Math.PI / 4;
+    line.rotation.y = a;
+    line.position.set(4.19 * Math.sin(a), 0.022, 4.19 * Math.cos(a));
+    line.updateMatrix();
+    seams.setMatrixAt(i, line.matrix);
+  }
+  deck.add(seams);
+  const hub = new THREE.Mesh(trackGeo(new THREE.RingGeometry(2.764, 2.776, 128)), join);
+  hub.rotation.x = -Math.PI / 2;
+  hub.position.y = 0.023;
+  deck.add(hub);
+  const led = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(radius + 0.005, 0.033, 10, 180)),
+    trackMat(new THREE.MeshStandardMaterial({ color: 0, emissive: '#B7D800', toneMapped: false })));
+  led.rotation.x = Math.PI / 2;
+  led.position.y = AMPHITHEATER_FLOOR_Y + 0.063;
+  root.add(led);
+  // Platform AO ring on floor (inner edge 0.70 -> outer 0, above floor layer)
+  const platformAo = new THREE.Mesh(
+    trackGeo(new THREE.RingGeometry(radius, radius + 0.9, 128)),
+    trackMat(new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, depthTest: true, polygonOffset: true, polygonOffsetFactor: -2,
+      uniforms: { innerR: { value: radius }, outerR: { value: radius + 0.9 } },
+      vertexShader: `varying vec2 local;
+        void main(){ local = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
+      fragmentShader: `varying vec2 local; uniform float innerR; uniform float outerR;
+        void main(){
+          float r = length(local);
+          float t = clamp((r - innerR) / (outerR - innerR), 0.0, 1.0);
+          float frontFactor = clamp(local.y / max(r, 0.001) * -0.5 + 0.5, 0.0, 1.0);
+          float edgeStrength = mix(0.70, 0.52, frontFactor);
+          float alpha = edgeStrength * pow(1.0 - t, 1.5);
+          gl_FragColor = vec4(0.0, 0.0, 0.0, alpha);
+        }`,
+    }))
+  );
+  platformAo.rotation.x = -Math.PI / 2;
+  platformAo.position.y = AMPHITHEATER_FLOOR_Y + 0.015;
+  platformAo.renderOrder = 5;
+  platformAo.frustumCulled = false;
+  platformAo.layers.enable(1);
+  root.add(platformAo);
+
+  // Uneven directional neon spill on floor only (0.25 front-center, 0.13 sides, 0.08 back -> 0 at +1.1 units)
+  const spill = new THREE.Mesh(trackGeo(new THREE.RingGeometry(radius, radius + 1.1, 160)),
+    trackMat(new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending,
+      uniforms: { innerR: { value: radius }, outerR: { value: radius + 1.1 } },
+      vertexShader: `varying vec2 local;
+        void main(){ local = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
+      fragmentShader: `varying vec2 local; uniform float innerR; uniform float outerR;
+        void main(){
+          float r = length(local);
+          float t = clamp((r - innerR) / (outerR - innerR), 0.0, 1.0);
+          float front = clamp(-local.y / max(r, 0.001), -1.0, 1.0);
+          float dirOpacity = front >= 0.0 ? mix(0.13, 0.25, front) : mix(0.13, 0.08, -front);
+          float alpha = dirOpacity * pow(1.0 - t, 2.0);
+          gl_FragColor = vec4(vec3(0.718, 0.847, 0.0) * alpha, 1.0);
+        }`,
+    })));
+  spill.rotation.x = -Math.PI / 2;
+  spill.position.y = AMPHITHEATER_FLOOR_Y + 0.01;
+  spill.renderOrder = 6;
+  spill.frustumCulled = false;
+  root.add(spill);
   const shadowPlane = trackGeo(new THREE.PlaneGeometry(1, 1));
-  // Build all 8 architectural cylindrical pedestals + hardware assemblies
   const assemblies: PodiumAssembly[] = [];
   const hitTargets: THREE.Mesh[] = [];
 
@@ -942,105 +521,140 @@ export function createShowroomPodiumRig(renderer: THREE.WebGLRenderer): PodiumSt
     const podiumGroup = new THREE.Group();
 
     const r = spec.podiumRadius;
-    const h = spec.podiumHeight;
+    const isRear = spec.id === 'asm' || spec.id === 'x8';
+    const shadowScale = isRear ? 0.9 : 1.0;
 
-    // Subtle matte recessed pedestal top deck (surface top sits at y = 0.022)
-    const topDeck = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(r * 0.96, r, 0.044, 56)),
-      [rimMat, podiumDeckMat, podiumDeckMat]
-    );
-    topDeck.position.y = 0;
-    topDeck.receiveShadow = true;
+    // Layer 2: Soft directional cast shadow (1.6× footprint, offset outward 0.22 from platform center)
+    const castMat = trackMat(new THREE.MeshBasicMaterial({
+      color: '#000000',
+      map: castShadowTex,
+      transparent: true,
+      opacity: 1.0 * shadowScale,
+      depthWrite: false,
+      depthTest: true,
+      toneMapped: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    }));
+    const castShadowPlane = new THREE.Mesh(shadowPlane, castMat);
+    castShadowPlane.rotation.x = -Math.PI / 2;
+    castShadowPlane.position.y = 0.042;
+    castShadowPlane.renderOrder = 10;
+    castShadowPlane.frustumCulled = false;
+    castShadowPlane.userData.ignoreHover = true;
+    castShadowPlane.layers.enable(1);
+    podiumGroup.add(castShadowPlane);
 
-    let haloMesh: THREE.Mesh;
-
-    if (spec.tier === 'fg') {
-      // Wide low cylindrical body + recessed lime base ring + subtle warm-white top rim ring
-      const lowerBody = pedestalSide(r * 0.985, r * 1.01, h - 0.03, -(h - 0.03) / 2 - 0.02, h);
-
-      const baseSkirt = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(r * 1.01, r * 1.03, 0.05, 56)),
-        podiumRecessMat
-      );
-      baseSkirt.position.y = -h + 0.02;
-
-      const limeSkirtRing = new THREE.Mesh(
-        trackGeo(new THREE.TorusGeometry(r * 1.012, 0.015, 12, 72)),
-        limeSkirtMat
-      );
-      limeSkirtRing.rotation.x = Math.PI / 2;
-      limeSkirtRing.position.y = -h + 0.03;
-
-      haloMesh = new THREE.Mesh(
-        trackGeo(new THREE.TorusGeometry(r * 0.89, tubeRadius, 10, 72)),
-        silverTopMat
-      );
-      haloMesh.rotation.x = Math.PI / 2;
-      haloMesh.scale.set(1, 1, 0.28);
-      haloMesh.position.y = 0.022;
-
-      const floorShadow = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(r * 1.3, 44)), floorShadowMat);
-      floorShadow.rotation.x = -Math.PI / 2;
-      floorShadow.position.y = -h + 0.004;
-      floorShadow.userData.ignoreHover = true;
-
-      podiumGroup.add(topDeck, lowerBody, baseSkirt, limeSkirtRing, floorShadow);
-    } else {
-      // Mid/back cylindrical riser with top cap slab + deeply recessed #a3e635 mid-ring slot + stepped plinth
-      const capHeight = 0.14;
-      const upperCap = pedestalSide(r * 0.985, r * 1.005, capHeight - 0.04, -capHeight / 2, h);
-
-      const grooveCore = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(r * 0.935, r * 0.935, 0.068, 48)),
-        podiumRecessMat
-      );
-      grooveCore.position.y = -capHeight - 0.012;
-
-      const mainColumnH = h - capHeight - 0.02;
-      const mainColumn = pedestalSide(r * 0.998, r * 1.01, mainColumnH, -capHeight - 0.036 - mainColumnH / 2, h);
-
-      const plinth = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(r * 1.02, r * 1.045, 0.07, 48)),
-        podiumRecessMat
-      );
-      plinth.position.y = -h - 0.025;
-      mainColumn.castShadow = plinth.castShadow = true;
-
-      haloMesh = new THREE.Mesh(
-        trackGeo(new THREE.TorusGeometry(r * 0.958, tubeRadius, 10, 72)),
-        haloMaterial
-      );
-      haloMesh.rotation.x = Math.PI / 2;
-      haloMesh.position.y = -capHeight - 0.008;
-
-      podiumGroup.add(topDeck, upperCap, grooveCore, mainColumn, plinth);
-    }
-
-    // Soft contact shadow directly under each product on top of the pedestal
-    const front = spec.tier === 'fg' ? frontContactMaterial() : null;
-    const productShadow = new THREE.Mesh(shadowPlane, front?.material ?? contactShadowMat);
+    // Layer 3: Tight rounded-rect contact core shadow directly under base (1.15× width, 1.0× depth)
+    const coreMat = trackMat(new THREE.MeshBasicMaterial({
+      color: '#000000',
+      map: contactCoreTex,
+      transparent: true,
+      opacity: 1.0 * shadowScale,
+      depthWrite: false,
+      depthTest: true,
+      toneMapped: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    }));
+    const productShadow = new THREE.Mesh(shadowPlane, coreMat);
     productShadow.rotation.x = -Math.PI / 2;
-    productShadow.position.y = 0.0235;
+    productShadow.position.y = 0.047;
+    productShadow.renderOrder = 11;
+    productShadow.frustumCulled = false;
     productShadow.userData.ignoreHover = true;
     productShadow.layers.enable(1);
     podiumGroup.add(productShadow);
 
-    const modelGroup = buildModelById(spec.id);
+    // Layer 1: Subtle additive screen light spill (0.9× width, 0.5 depth, opacity 0.07 max)
+    let spillDisc: THREE.Mesh | null = null;
+    if (spec.id === 'x80' || spec.id === 'asm') {
+      spillDisc = new THREE.Mesh(
+        shadowPlane,
+        trackMat(
+          new THREE.MeshBasicMaterial({
+            map: screenSpillTex,
+            transparent: true,
+            opacity: 0.07 * shadowScale,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+            polygonOffset: true,
+            polygonOffsetFactor: -1,
+          })
+        )
+      );
+      spillDisc.rotation.x = -Math.PI / 2;
+      spillDisc.position.set(0, 0.028, 0.24);
+      spillDisc.renderOrder = 9;
+      spillDisc.frustumCulled = false;
+      spillDisc.userData.ignoreHover = true;
+      spillDisc.layers.enable(1);
+      podiumGroup.add(spillDisc);
+    }
+
+    // Layer 0 (renderOrder 8): Baked underside reflection on the glossy obsidian deck (0 cost per rotating frame)
+    const refTarget = new THREE.WebGLRenderTarget(128, 64, {
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+    });
+    reflectionTargets.push(refTarget);
+    const reflectionMat = trackMat(
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        depthTest: true,
+        blending: THREE.AdditiveBlending,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        uniforms: {
+          hardware: { value: refTarget.texture },
+          strength: { value: isRear ? 0.24 : 0.30 },
+        },
+        vertexShader: `
+          varying vec2 deck;
+          void main() {
+            deck = uv * 2.0 - 1.0;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          varying vec2 deck;
+          uniform sampler2D hardware;
+          uniform float strength;
+          void main() {
+            float fade = 1.0 - smoothstep(0.45, 0.94, length(deck));
+            vec3 reflected = textureLod(hardware, vec2(deck.x, -deck.y) * 0.5 + 0.5, 1.8).rgb;
+            gl_FragColor = vec4(sqrt(max(reflected, vec3(0.0))) * strength * fade, 1.0);
+          }
+        `,
+      })
+    );
+    const reflectionPlane = new THREE.Mesh(shadowPlane, reflectionMat);
+    reflectionPlane.rotation.x = -Math.PI / 2;
+    reflectionPlane.position.y = 0.025;
+    reflectionPlane.renderOrder = 8;
+    reflectionPlane.frustumCulled = false;
+    reflectionPlane.userData.ignoreHover = true;
+    reflectionPlane.layers.enable(1);
+    podiumGroup.add(reflectionPlane);
+
+    const modelGroup = new THREE.Group();
     modelGroup.scale.setScalar(spec.homeScale);
-    const refreshReflection = front ? () => {
+    const refreshReflection = () => {
       const model = modelGroup.children[0];
-      if (model instanceof THREE.Group) bakeDeckReflection(renderer, model, r, front.target);
-    } : undefined;
-    const fitShadow = (size: THREE.Vector3) => {
-      if (front) {
-        front.footprint.set(size.x, size.z).multiplyScalar(1.3 / (2 * r));
-        productShadow.scale.set(2 * r, 2 * r, 1);
-        refreshReflection?.();
-      } else {
-        productShadow.scale.set(size.x * 1.3, size.z * 1.3, 1);
-      }
+      if (model instanceof THREE.Group) bakeDeckReflection(renderer, model, r, refTarget);
     };
-    if (!front) fitShadow(new THREE.Box3().setFromObject(modelGroup).getSize(new THREE.Vector3()));
+    const fitShadow = (size: THREE.Vector3) => {
+      const w = Math.max(size.x, r * 0.95);
+      const d = Math.max(size.z, r * 0.72);
+      productShadow.scale.set(w * 1.15, d * 1.0, 1);
+      castShadowPlane.scale.set(w * 1.6, d * 1.6, 1);
+      reflectionPlane.scale.set(w * 1.25, d * 1.35, 1);
+      if (spillDisc) spillDisc.scale.set(w * 0.9, 0.5, 1);
+      refreshReflection();
+    };
     modelGroup.rotation.y = spec.homeYaw;
 
     // Tag all product & pedestal meshes with podiumIndex for exact front-most raycast hover
@@ -1057,7 +671,7 @@ export function createShowroomPodiumRig(renderer: THREE.WebGLRenderer): PodiumSt
     hitTarget.position.y = 0.65;
     hitTarget.userData.podiumIndex = idx;
 
-    turntable.add(podiumGroup, haloMesh, modelGroup, hitTarget);
+    turntable.add(podiumGroup, modelGroup, hitTarget);
     root.add(assemblyRoot);
 
     podiumGroup.traverse((child) => {
@@ -1073,46 +687,65 @@ export function createShowroomPodiumRig(renderer: THREE.WebGLRenderer): PodiumSt
       root: assemblyRoot,
       turntable,
       podiumGroup,
-      haloMesh,
       hitTarget,
       modelGroup,
       productShadow,
+      castShadowPlane,
+      reflectionPlane,
       fitShadow,
       refreshReflection,
       hoverAmount: 0,
     });
   });
 
-  const architecture = createAmphitheaterArchitecture(assemblies.filter(item => item.spec.tier !== 'fg'));
+  const architecture = createAmphitheaterArchitecture(true);
   root.add(architecture.group);
+  // Keep the floor within reach of the moving cast shadows live when the
+  // distant room is cached, using world-aligned planar UVs to match the main floor.
+  const apronGeo = trackGeo(new THREE.RingGeometry(radius - 0.15, 8.2, 160));
+  applyPlanarFloorUvs(apronGeo);
+  const apronPos = apronGeo.getAttribute('position');
+  const apronUv = apronGeo.getAttribute('uv');
+  for (let i = 0; i < apronPos.count; i++) {
+    apronUv.setY(i, (apronPos.getY(i) + AMPHITHEATER_CENTER_Z) / 6.5);
+  }
+  apronUv.needsUpdate = true;
+  const apron = new THREE.Mesh(apronGeo, architecture.floor.material);
+  apron.rotation.x = -Math.PI / 2;
+  apron.position.y = architecture.floor.position.y;
+  apron.receiveShadow = true;
+  apron.layers.set(1);
+  root.add(apron);
+  led.layers.enable(1);
+  spill.layers.enable(1);
 
   // Prominent centered 3D STINNZO wall logo clearly in front of the curved back wall (zero clipping)
   const brandLogo = new THREE.Group();
   const loader = new SVGLoader();
   const whiteLogoMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: '#d8dcdf',
+      color: '#ffffff',
       metalness: 0.08,
       roughness: 0.3,
-      emissive: new THREE.Color('#d8dcdf'),
-      emissiveIntensity: 0.32,
+      emissive: new THREE.Color('#ffffff'),
+      emissiveIntensity: 1.6,
       envMapIntensity: 0.25,
-      toneMapped: true,
+      toneMapped: false,
     })
   );
   const limeLogoMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: '#9be02e',
+      color: '#e5fc80',
       metalness: 0.06,
       roughness: 0.36,
-      emissive: new THREE.Color('#9be02e'),
+      emissive: new THREE.Color('#e5fc80'),
       emissiveIntensity: 1.65 * 1.25,
       envMapIntensity: 0.15,
       toneMapped: true,
     })
   );
 
-  const logoScale = 0.0094;
+  const logoScale = 0.0091;
   STINNZO_LOGO_PATHS.forEach((glyph) => {
     const doc = loader.parse(`<svg xmlns="http://www.w3.org/2000/svg"><path d="${glyph.d}" /></svg>`);
     const shapes = doc.paths.flatMap((p) => p.toShapes());
@@ -1136,12 +769,13 @@ export function createShowroomPodiumRig(renderer: THREE.WebGLRenderer): PodiumSt
     mesh.position.set((glyph.x - 295) * logoScale + cx, 0, 0);
     brandLogo.add(mesh);
   });
-  brandLogo.position.set(0, 2.52, -6.38);
+  brandLogo.position.set(0, 2.54, -7.15);
   root.add(brandLogo);
 
   const mistSprites: THREE.Sprite[] = [];
 
   const dispose = () => {
+    seams.dispose();
     architecture.dispose();
     reflectionTargets.forEach(target => target.dispose());
     for (const g of geometries) g.dispose();
@@ -1152,10 +786,10 @@ export function createShowroomPodiumRig(renderer: THREE.WebGLRenderer): PodiumSt
   return {
     root,
     assemblies,
+    deck,
     brandLogo,
     mistSprites,
     hitTargets,
     dispose,
   };
 }
-

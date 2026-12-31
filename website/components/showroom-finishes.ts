@@ -2,8 +2,8 @@ import * as THREE from 'three';
 
 export function opticalGlass() {
   return new THREE.MeshPhysicalMaterial({
-    color: '#0d1822', metalness: 0.1, roughness: 0.03, reflectivity: 1,
-    clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 0.9,
+    color: '#0a0f14', metalness: 0, roughness: 0.05, reflectivity: 1,
+    clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.5,
   });
 }
 
@@ -121,68 +121,13 @@ function microRoughness() {
   return texture;
 }
 
-export function screenGlare(width: number, height: number) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d')!;
-  const light = ctx.createLinearGradient(156, 256, 284, 0);
-  for (const [stop, alpha] of [[0, 0], [0.32, 0], [0.4, 1], [0.47, 0.82], [0.78, 0], [1, 0]]) {
-    light.addColorStop(stop, `rgba(255,255,255,${alpha})`);
-  }
-  ctx.fillStyle = light;
-  ctx.fillRect(0, 0, 512, 256);
-  const map = new THREE.CanvasTexture(canvas);
-  const material = new THREE.MeshBasicMaterial({
-    map, transparent: true, opacity: 0.07, depthWrite: false, toneMapped: false,
-  });
-  const plane = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
-  plane.position.z = 0.002;
-  plane.userData.ignoreHover = true;
-  plane.userData.glassOverlay = true;
-  plane.raycast = () => {};
-  const eye = new THREE.Vector3();
-  plane.onBeforeRender = (_renderer, _scene, camera) => {
-    plane.worldToLocal(camera.getWorldPosition(eye));
-    map.offset.x = THREE.MathUtils.clamp(0.56 * eye.x / Math.max(eye.z, 0.1), -0.23, 0.23);
-    map.offset.y = THREE.MathUtils.clamp(0.15 * eye.y / Math.max(eye.z, 0.1), -0.08, 0.08);
-  };
-  return plane;
-}
-
 export function createShowroomFinishes() {
   const noise = microRoughness();
   const coatings: THREE.MeshPhysicalMaterial[] = [];
-  const glare = screenGlare(1.68, 0.946);
-  glare.position.set(0.002, 0.705, 0.08903 + 0.002);
-
-  // X80 coordinates are in normalized product space, including its 0.025 lift.
-  // The original lip is at z = 0.2195, with a 0.133 inner radius.
-  const speakers = new THREE.Group();
-  const coneGeometry = new THREE.LatheGeometry([
-    new THREE.Vector2(0.133, 0.186), new THREE.Vector2(0.123, 0.188),
-    new THREE.Vector2(0.113, 0.183), new THREE.Vector2(0.106, 0.178),
-    new THREE.Vector2(0.042, 0.15), new THREE.Vector2(0, 0.15),
-  ], 40);
-  coneGeometry.rotateX(Math.PI / 2);
-  const coneMaterial = new THREE.MeshStandardMaterial({ color: '#151515', roughness: 0.6 });
-  const domeGeometry = new THREE.SphereGeometry(0.043, 24, 12);
-  const domeMaterial = new THREE.MeshStandardMaterial({ color: '#191919', roughness: 0.32, metalness: 0.18 });
-  for (const x of [-0.81843, 0.81843]) {
-    const cone = new THREE.Mesh(coneGeometry, coneMaterial);
-    cone.position.set(x, 0.22437 + 0.025, 0);
-    const dome = new THREE.Mesh(domeGeometry, domeMaterial);
-    dome.position.z = 0.15;
-    dome.scale.z = 0.6;
-    cone.add(dome);
-    speakers.add(cone);
-  }
   const adjusted = new WeakSet<THREE.MeshStandardMaterial>();
 
   const geometries: THREE.BufferGeometry[] = [];
   return {
-    glare,
-    speakers,
     highlightProduct(group: THREE.Group) {
       group.traverse(node => {
         if (!(node instanceof THREE.Mesh)) return;
@@ -241,10 +186,10 @@ export function createShowroomFinishes() {
         `).replace('#include <metalnessmap_fragment>', `
           #include <metalnessmap_fragment>
           float metal = smoothstep(0.25, 0.75, metalnessFactor);
-          float matte = mix(0.78, 0.88, grain);
-          float brushed = mix(0.28, 0.42, grain);
+          float matte = mix(0.76, 0.86, grain);
+          float brushed = mix(0.28, 0.36, grain);
           roughnessFactor = mix(matte, brushed, metal);
-          ${id === 'x8' ? 'if (diffuseColor.r > 1.9 * max(diffuseColor.g, diffuseColor.b)) roughnessFactor = matte;' : ''}
+          ${id === 'x8' ? 'if (diffuseColor.r > 1.9 * max(diffuseColor.g, diffuseColor.b)) roughnessFactor = 0.45;' : ''}
         `);
       };
       const glass = opticalGlass();
@@ -262,15 +207,8 @@ export function createShowroomFinishes() {
       if (geometry) geometries.push(geometry);
     },
     dispose() {
-      coneGeometry.dispose();
-      coneMaterial.dispose();
-      domeGeometry.dispose();
-      domeMaterial.dispose();
       noise.dispose();
       coatings.forEach(material => material.dispose());
-      glare.geometry.dispose();
-      glare.material.map?.dispose();
-      glare.material.dispose();
       geometries.forEach(geometry => geometry.dispose());
     },
   };

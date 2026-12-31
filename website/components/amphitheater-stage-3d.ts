@@ -1,3 +1,5 @@
+import { brushedWall } from './brushed-wall';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as THREE from 'three';
 
 export const AMPHITHEATER_CENTER_Z = 3.2;
@@ -95,18 +97,289 @@ function makeWingSlatBacklightTexture(): THREE.CanvasTexture {
   canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
 
-  // Even, gentle upward lime-green grazing wash along the lower slat cove (~35% softer)
+  // Smooth architectural grazing wash rising from the lower cove behind the brushed fins
   const grad = ctx.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0.0, 'rgba(17, 18, 20, 0)');
-  grad.addColorStop(0.58, 'rgba(17, 18, 20, 0)');
-  grad.addColorStop(0.85, 'rgba(255, 198, 140, 0.07)');
-  grad.addColorStop(1.0, 'rgba(255, 198, 140, 0.19)');
+  grad.addColorStop(0.0, 'rgba(220, 224, 232, 0.05)');
+  grad.addColorStop(0.22, 'rgba(17, 18, 20, 0)');
+  grad.addColorStop(0.62, 'rgba(17, 18, 20, 0)');
+  grad.addColorStop(0.86, 'rgba(235, 236, 230, 0.09)');
+  grad.addColorStop(1.0, 'rgba(242, 240, 232, 0.24)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 256, 256);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+function makeLogoBackdropHaloTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  const grad = ctx.createRadialGradient(256, 128, 12, 256, 128, 240);
+  grad.addColorStop(0.0, 'rgba(225, 230, 228, 0.16)');
+  grad.addColorStop(0.38, 'rgba(200, 212, 195, 0.08)');
+  grad.addColorStop(0.75, 'rgba(180, 190, 185, 0.02)');
+  grad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 512, 256);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeHonedConcreteTextures() {
+  const size = 512;
+  const colorCanvas = document.createElement('canvas');
+  const roughCanvas = document.createElement('canvas');
+  const normalCanvas = document.createElement('canvas');
+  colorCanvas.width = roughCanvas.width = normalCanvas.width = size;
+  colorCanvas.height = roughCanvas.height = normalCanvas.height = size;
+  const cCtx = colorCanvas.getContext('2d')!;
+  const rCtx = roughCanvas.getContext('2d')!;
+  const nCtx = normalCanvas.getContext('2d')!;
+
+  // Large soft matte concrete roughness blotches (0.45–0.65 -> 115–166), repeat (4, 4)
+  cCtx.fillStyle = 'rgb(218,218,220)';
+  cCtx.fillRect(0, 0, size, size);
+  rCtx.fillStyle = 'rgb(140,140,140)';
+  rCtx.fillRect(0, 0, size, size);
+
+  let seed = 48271;
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+
+  for (let i = 0; i < 140; i++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const rad = 48 + rand() * 140;
+    const light = rand() > 0.5;
+    const shade = light ? 230 : 196;
+    const cGrad = cCtx.createRadialGradient(x, y, 0, x, y, rad);
+    cGrad.addColorStop(0, `rgba(${shade},${shade},${shade},0.12)`);
+    cGrad.addColorStop(1, 'rgba(218,218,220,0)');
+    cCtx.fillStyle = cGrad;
+    cCtx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+
+    const rShade = light ? 115 : 166;
+    const rGrad = rCtx.createRadialGradient(x, y, 0, x, y, rad);
+    rGrad.addColorStop(0, `rgba(${rShade},${rShade},${rShade},0.28)`);
+    rGrad.addColorStop(1, 'rgba(140,140,140,0)');
+    rCtx.fillStyle = rGrad;
+    rCtx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+
+  // Subtle dark stone tile seams (#0a0a0a, thin 1px)
+  cCtx.strokeStyle = 'rgba(10,10,10,0.45)';
+  cCtx.lineWidth = 1;
+  rCtx.strokeStyle = 'rgb(166,166,166)';
+  rCtx.lineWidth = 1;
+  for (const offset of [0, size / 2]) {
+    cCtx.beginPath();
+    cCtx.moveTo(offset, 0);
+    cCtx.lineTo(offset, size);
+    cCtx.moveTo(0, offset);
+    cCtx.lineTo(size, offset);
+    cCtx.stroke();
+    rCtx.beginPath();
+    rCtx.moveTo(offset, 0);
+    rCtx.lineTo(offset, size);
+    rCtx.moveTo(0, offset);
+    rCtx.lineTo(size, offset);
+    rCtx.stroke();
+  }
+
+  const wrap = (canvas: HTMLCanvasElement, isColor: boolean) => {
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(4, 4);
+    tex.anisotropy = 4;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  };
+
+  return {
+    colorMap: wrap(colorCanvas, true),
+    roughnessMap: wrap(roughCanvas, false),
+  };
+}
+
+// Fine matte microcement panel texture for center STINNZO back wall (no brushed lines)
+function makeMicrocementWallTextures() {
+  const size = 256;
+  const roughCanvas = document.createElement('canvas');
+  const normalCanvas = document.createElement('canvas');
+  roughCanvas.width = normalCanvas.width = size;
+  roughCanvas.height = normalCanvas.height = size;
+  const rCtx = roughCanvas.getContext('2d')!;
+  const nCtx = normalCanvas.getContext('2d')!;
+
+  let seed = 31337;
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+
+  // Roughness variation strictly between 0.55 (140) and 0.75 (191)
+  const rImg = rCtx.createImageData(size, size);
+  const heights = new Float32Array(size * size);
+  for (let i = 0; i < size * size; i++) {
+    const n = rand();
+    heights[i] = n;
+    const v = Math.round(140 + n * 51);
+    rImg.data[i * 4] = v;
+    rImg.data[i * 4 + 1] = v;
+    rImg.data[i * 4 + 2] = v;
+    rImg.data[i * 4 + 3] = 255;
+  }
+  rCtx.putImageData(rImg, 0, 0);
+
+  const nImg = nCtx.createImageData(size, size);
+  const strength = 0.8;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const xm = (x + size - 1) % size;
+      const xp = (x + 1) % size;
+      const ym = (y + size - 1) % size;
+      const yp = (y + 1) % size;
+      const dx = (heights[y * size + xp] - heights[y * size + xm]) * strength;
+      const dy = (heights[yp * size + x] - heights[ym * size + x]) * strength;
+      const nz = 1.0;
+      const invLen = 1 / Math.hypot(dx, dy, nz);
+      const i = (y * size + x) * 4;
+      nImg.data[i] = Math.round((-dx * invLen * 0.5 + 0.5) * 255);
+      nImg.data[i + 1] = Math.round((-dy * invLen * 0.5 + 0.5) * 255);
+      nImg.data[i + 2] = Math.round((nz * invLen * 0.5 + 0.5) * 255);
+      nImg.data[i + 3] = 255;
+    }
+  }
+  nCtx.putImageData(nImg, 0, 0);
+
+  const wrap = (canvas: HTMLCanvasElement) => {
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(4, 2);
+    tex.anisotropy = 4;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    return tex;
+  };
+
+  return {
+    roughnessMap: wrap(roughCanvas),
+    normalMap: wrap(normalCanvas),
+  };
+}
+
+// Photo-authentic directional brushed anodized titanium/gunmetal panel texture (zero painted grid lines)
+function makeBrushedMetalPanelTextures() {
+  const width = 512;
+  const height = 512;
+  const colorCanvas = document.createElement('canvas');
+  const roughCanvas = document.createElement('canvas');
+  const normalCanvas = document.createElement('canvas');
+  colorCanvas.width = roughCanvas.width = normalCanvas.width = width;
+  colorCanvas.height = roughCanvas.height = normalCanvas.height = height;
+  const cCtx = colorCanvas.getContext('2d')!;
+  const rCtx = roughCanvas.getContext('2d')!;
+  const nCtx = normalCanvas.getContext('2d')!;
+
+  let seed = 8191;
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+
+  // Silky vertical hairline brushed strokes + subtle broad satin sheen gradient
+  const baseGrad = cCtx.createLinearGradient(0, 0, width, height);
+  baseGrad.addColorStop(0.0, 'rgb(52,55,60)');
+  baseGrad.addColorStop(0.5, 'rgb(64,67,73)');
+  baseGrad.addColorStop(1.0, 'rgb(48,51,56)');
+  cCtx.fillStyle = baseGrad;
+  cCtx.fillRect(0, 0, width, height);
+
+  rCtx.fillStyle = 'rgb(96,96,96)';
+  rCtx.fillRect(0, 0, width, height);
+
+  // Broad soft metallic mill-sheen variation
+  for (let i = 0; i < 64; i++) {
+    const x = rand() * width;
+    const w = 18 + rand() * 54;
+    const bright = rand() > 0.5;
+    const alpha = 0.03 + rand() * 0.04;
+    cCtx.fillStyle = bright ? `rgba(118,124,134,${alpha})` : `rgba(22,24,27,${alpha})`;
+    cCtx.fillRect(x, 0, w, height);
+    rCtx.fillStyle = bright ? `rgba(74,74,74,${alpha * 2})` : `rgba(138,138,138,${alpha * 2})`;
+    rCtx.fillRect(x, 0, w, height);
+  }
+
+  // Fine continuous directional brushed aluminum grain (no snow speckles)
+  for (let x = 0; x < width; x++) {
+    const s = (rand() - 0.5) * 18;
+    const r = Math.max(20, Math.min(130, 60 + s));
+    const alpha = 0.14 + rand() * 0.14;
+    cCtx.fillStyle = `rgba(${r},${r + 2},${r + 5},${alpha})`;
+    cCtx.fillRect(x, 0, 1, height);
+
+    const rg = Math.max(62, Math.min(146, 98 - s * 1.4));
+    rCtx.fillStyle = `rgba(${rg},${rg},${rg},0.22)`;
+    rCtx.fillRect(x, 0, 1, height);
+  }
+
+  // Subtle horizontal brushed micro-breaks for realistic rolled-metal finish
+  for (let i = 0; i < 900; i++) {
+    const x = rand() * width;
+    const y = rand() * height;
+    const len = 18 + rand() * 90;
+    const v = 42 + Math.floor(rand() * 44);
+    cCtx.fillStyle = `rgba(${v},${v + 1},${v + 3},0.09)`;
+    cCtx.fillRect(x, y, 1, len);
+  }
+
+  const src = cCtx.getImageData(0, 0, width, height).data;
+  const nImg = nCtx.createImageData(width, height);
+  const strength = 1.1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const xm = (x + width - 1) % width;
+      const xp = (x + 1) % width;
+      const dx = (src[(y * width + xp) * 4] - src[(y * width + xm) * 4]) / 255 * strength;
+      const nz = 1.0;
+      const invLen = 1 / Math.hypot(dx, nz);
+      const i = (y * width + x) * 4;
+      nImg.data[i] = Math.round((-dx * invLen * 0.5 + 0.5) * 255);
+      nImg.data[i + 1] = 128;
+      nImg.data[i + 2] = Math.round((nz * invLen * 0.5 + 0.5) * 255);
+      nImg.data[i + 3] = 255;
+    }
+  }
+  nCtx.putImageData(nImg, 0, 0);
+
+  const wrap = (canvas: HTMLCanvasElement, isColor: boolean) => {
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(1, 2);
+    tex.anisotropy = 4;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  };
+
+  return {
+    colorMap: wrap(colorCanvas, true),
+    roughnessMap: wrap(roughCanvas, false),
+    normalMap: wrap(normalCanvas, false),
+  };
+}
+
+export function applyPlanarFloorUvs(geometry: THREE.BufferGeometry, tileSize = 6.5) {
+  const pos = geometry.getAttribute('position');
+  const uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    uv[i * 2] = pos.getX(i) / tileSize;
+    uv[i * 2 + 1] = pos.getY(i) / tileSize;
+  }
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
 }
 
 export function makeContactShadowTexture(baseRing = false): THREE.CanvasTexture {
@@ -135,11 +408,12 @@ export function makeContactShadowTexture(baseRing = false): THREE.CanvasTexture 
 }
 
 export type AmphitheaterArchitectureRig = {
+  floor: THREE.Mesh<THREE.CircleGeometry, THREE.MeshPhysicalMaterial>;
   group: THREE.Group;
   dispose: () => void;
 };
 
-export function createAmphitheaterArchitecture(plinths: { root: THREE.Group; spec: { podiumRadius: number } }[]): AmphitheaterArchitectureRig {
+export function createAmphitheaterArchitecture(steelWings = false): AmphitheaterArchitectureRig {
   const group = new THREE.Group();
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
@@ -158,18 +432,19 @@ export function createAmphitheaterArchitecture(plinths: { root: THREE.Group; spe
     return t;
   };
 
-  // Smooth black floor. Only studio lighting and the environment drive the sheen.
+  // Locked ultra-matte dark floor so no light can create a blown white patch or mirror sheen
   const floorMat = trackMat(
     new THREE.MeshPhysicalMaterial({
-      color: '#050505',
-      roughness: 0.25,
-      metalness: 0.1,
-      clearcoat: 0.8,
-      clearcoatRoughness: 0.2,
-      envMapIntensity: 1.15,
+      color: '#0d0e0f',
+      metalness: 0,
+      roughness: 0.8,
+      envMapIntensity: 0.15,
+      clearcoat: 0,
+      specularIntensity: 0.2,
     })
   );
   const floorGeo = trackGeo(new THREE.CircleGeometry(15.2, 84));
+  applyPlanarFloorUvs(floorGeo);
   const floor = new THREE.Mesh(floorGeo, floorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(0, AMPHITHEATER_FLOOR_Y, AMPHITHEATER_CENTER_Z);
@@ -179,7 +454,7 @@ export function createAmphitheaterArchitecture(plinths: { root: THREE.Group; spe
   // Architectural dark charcoal & gunmetal materials
   const matteWallMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: '#111214',
+      color: steelWings ? '#0a0a0a' : '#131313',
       roughness: 0.84,
       metalness: 0.12,
       envMapIntensity: 0.35,
@@ -189,7 +464,7 @@ export function createAmphitheaterArchitecture(plinths: { root: THREE.Group; spe
 
   const centerPanelMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: '#171a21',
+      color: '#161616',
       roughness: 0.72,
       metalness: 0.18,
       envMapIntensity: 0.45,
@@ -197,106 +472,59 @@ export function createAmphitheaterArchitecture(plinths: { root: THREE.Group; spe
     })
   );
 
-  // Keep the faces near black beneath the spotlights. The separate edge
-  // strips define the tiers, and the treads still carry the plinth shadows.
-  const stepRiserMat = trackMat(new THREE.MeshBasicMaterial({
-    color: '#060708', side: THREE.DoubleSide, toneMapped: false,
-  }));
-  const stepTreadMat = trackMat(new THREE.MeshBasicMaterial({
-    color: '#0d0e10', side: THREE.DoubleSide, toneMapped: false,
-  }));
-
-  const footprints = plinths.map(() => new THREE.Vector3());
-  stepTreadMat.onBeforeRender = () => {
-    plinths.forEach(({root, spec}, i) => {
-      footprints[i].set(root.position.x, root.position.z, root.visible ? spec.podiumRadius * root.scale.x : -1);
-    });
-  };
-  stepTreadMat.onBeforeCompile = shader => {
-    shader.uniforms.footprints = { value: footprints };
-    shader.vertexShader = 'varying vec2 treadXZ;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', `
-        #include <begin_vertex>
-        treadXZ = (modelMatrix * vec4(position, 1.0)).xz;
-      `);
-    shader.fragmentShader = `varying vec2 treadXZ;
-      uniform vec3 footprints[${footprints.length}];\n` +
-      shader.fragmentShader.replace('#include <opaque_fragment>', `
-        for (int i = 0; i < ${footprints.length}; ++i) {
-          if (footprints[i].z <= 0.0) continue;
-          float distanceToBase = distance(treadXZ, footprints[i].xy) - footprints[i].z;
-          outgoingLight *= mix(0.4, 1.0, smoothstep(0.06, 0.3, distanceToBase / footprints[i].z));
-        }
-        #include <opaque_fragment>
-      `);
-  };
-
-  // 2. Three sweeping curved amphitheater step tiers
-  const arcHalfAngle = 0.64 * Math.PI;
-  const arcLength = arcHalfAngle * 2;
-  const cylThetaStart = Math.PI - arcHalfAngle;
-  // RingGeometry sweeps counter-clockwise from +X; align arc center along -Z (floor.rotation.x = -PI/2 maps +Y to -Z)
-  const ringThetaStart = Math.PI / 2 - arcHalfAngle;
-
-  const steps: { innerR: number; outerR: number; topY: number; height: number }[] = [
-    { innerR: 5.55, outerR: 6.7, topY: AMPHITHEATER_FLOOR_Y + 0.34, height: 0.34 },
-    { innerR: 6.7, outerR: 8.2, topY: AMPHITHEATER_FLOOR_Y + 0.68, height: 0.34 },
-    { innerR: 8.2, outerR: 11.25, topY: AMPHITHEATER_FLOOR_Y + 1.02, height: 0.34 },
-  ];
-
-  const edgeMat = trackMat(new THREE.MeshBasicMaterial({
-    color: '#2a2a2a', transparent: true, opacity: 0.4, depthWrite: false,
-    vertexColors: true, toneMapped: false,
-  }));
-  steps.forEach((step) => {
-    // Riser cylinder facing inward toward the pit
-    const riser = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(step.innerR, step.innerR, step.height, 84, 1, true, cylThetaStart, arcLength)),
-      stepRiserMat
-    );
-    riser.position.set(0, step.topY - step.height / 2, AMPHITHEATER_CENTER_Z);
-    group.add(riser);
-
-    // Step tread surface
-    const tread = new THREE.Mesh(
-      trackGeo(new THREE.RingGeometry(step.innerR - 0.04, step.outerR, 84, 1, ringThetaStart, arcLength)),
-      stepTreadMat
-    );
-    tread.rotation.x = -Math.PI / 2;
-    tread.position.set(0, step.topY, AMPHITHEATER_CENTER_Z);
-    tread.receiveShadow = true;
-    group.add(tread);
-
-    // Overhanging bullnose edge lip
-    const bullnose = new THREE.Mesh(
-      trackGeo(new THREE.TorusGeometry(step.innerR - 0.015, 0.032, 10, 96, arcLength)),
-      stepRiserMat
-    );
-    bullnose.rotation.x = Math.PI / 2;
-    bullnose.rotation.z = Math.PI / 2 - arcHalfAngle;
-    bullnose.position.set(0, step.topY - 0.012, AMPHITHEATER_CENTER_Z);
-    group.add(bullnose);
-
-    // Fade each guide into the dark tread toward the back of the room.
-    const arc = arcHalfAngle - 0.68;
-    for (const start of [ringThetaStart, Math.PI / 2 + 0.68]) {
-      const edgeGeo = trackGeo(new THREE.TorusGeometry(step.innerR - 0.044, 0.009, 6, 40, arc));
-      const uv = edgeGeo.getAttribute('uv');
-      const rgba = new THREE.BufferAttribute(new Float32Array(uv.count * 4), 4);
-      for (let i = 0; i < uv.count; i++) {
-        const u = uv.getX(i);
-        const distanceFromBack = start === ringThetaStart ? 1 - u : u;
-        rgba.setXYZW(i, 1, 1, 1, THREE.MathUtils.smoothstep(distanceFromBack, 0, 0.55));
+  if (steelWings) {
+    // Broad mill-scale mottling, directional abrasion and recessed joints
+    // share the same UV coordinates across the curved rear bay.
+    const w = 1024, h = 768;
+    const pigment = new Uint8Array(w * h * 4);
+    const surface = new Uint8Array(w * h * 4);
+    let state = 2731;
+    const rand = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296 - 0.5;
+    const field = (sx: number, sy: number) => {
+      const columns = Math.ceil(w / sx) + 1;
+      const values = Float32Array.from({ length: columns * (Math.ceil(h / sy) + 1) }, rand);
+      return (x: number, y: number) => {
+        const i = Math.floor(x / sx) + columns * Math.floor(y / sy);
+        const u = (x % sx) / sx, v = (y % sy) / sy;
+        return (values[i] * (1-u) + values[i+1] * u) * (1-v) +
+          (values[i+columns] * (1-u) + values[i+columns+1] * u) * v;
+      };
+    };
+    const cloud = field(81, 97), oxide = field(13, 18), brush = field(2, 75);
+    const byte = (n: number) => Math.min(255, Math.max(0, n));
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = 4 * (y * w + x);
+        const u = (x + 128) % 256, v = (y + 192) % 384;
+        const edge = Math.min(u, 255-u, v, 383-v);
+        const grain = brush(x,y), fleck = rand();
+        const wear = cloud(x,y) * 28 + oxide(x,y) * 20 + grain * 30 + fleck * 22;
+        const shade = edge < 2 ? 42 : edge < 5 ? 228 : 168 + wear + 14 * Math.cos(Math.floor((x+128)/256)*4);
+        pigment[i] = pigment[i+1] = pigment[i+2] = byte(shade);
+        surface[i] = byte(edge < 2 ? 8 : 148 + grain * 42 + fleck * 34);
+        surface[i+1] = byte(172 - wear * 1.9);
+        surface[i+3] = pigment[i+3] = 255;
       }
-      edgeGeo.setAttribute('color', rgba);
-      const edge = new THREE.Mesh(edgeGeo, edgeMat);
-      edge.rotation.set(-Math.PI / 2, 0, start);
-      edge.position.set(0, step.topY + 0.006, AMPHITHEATER_CENTER_Z);
-      group.add(edge);
     }
-  });
+    const map = (pixels: Uint8Array) => {
+      const texture = trackTex(new THREE.DataTexture(pixels, w, h));
+      texture.anisotropy = 8;
+      texture.generateMipmaps = true;
+      texture.minFilter = THREE.LinearMipmapLinearFilter;
+      texture.magFilter = THREE.LinearFilter;
+      texture.needsUpdate = true;
+      return texture;
+    };
+    centerPanelMat.color.set('#52565d');
+    centerPanelMat.map = map(pigment);
+    centerPanelMat.roughnessMap = centerPanelMat.bumpMap = map(surface);
+    centerPanelMat.roughness = 0.92;
+    centerPanelMat.metalness = 0.68;
+    centerPanelMat.envMapIntensity = 0.95;
+    centerPanelMat.bumpScale = 0.032;
+  }
 
-  // 3. Curved matte-charcoal outer rear wall enclosing the amphitheater (set deep so logo sits far clear)
+  // Curved outer wall shell enclosing the amphitheater (behind fins & panels)
   const wallR = 11.4;
   const wallH = 7.8;
   const wallArc = 1.42 * Math.PI;
@@ -304,24 +532,55 @@ export function createAmphitheaterArchitecture(plinths: { root: THREE.Group; spe
     trackGeo(new THREE.CylinderGeometry(wallR, wallR, wallH, 84, 1, true, Math.PI - wallArc / 2, wallArc)),
     matteWallMat
   );
-  backWall.position.set(0, AMPHITHEATER_FLOOR_Y + wallH / 2 + 0.9, AMPHITHEATER_CENTER_Z);
+  backWall.position.set(0, AMPHITHEATER_FLOOR_Y + wallH / 2, AMPHITHEATER_CENTER_Z);
   group.add(backWall);
 
-  // Smooth dark architectural center panel framing the STINNZO wall logo (center z = -7.65)
+  // Matte dark microcement center panel behind the STINNZO logo
+  const wallTex = makeMicrocementWallTextures();
+  trackTex(wallTex.roughnessMap);
+  trackTex(wallTex.normalMap);
   const centerBayArc = 0.27 * Math.PI;
   const centerBay = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(10.85, 10.85, 6.2, 48, 1, true, Math.PI - centerBayArc / 2, centerBayArc)),
-    centerPanelMat
+    trackGeo(new THREE.CylinderGeometry(10.85, 10.85, 6.8, 64, 1, true, Math.PI - centerBayArc / 2, centerBayArc)),
+    trackMat(
+      new THREE.MeshPhysicalMaterial({
+        color: '#1c1e20',
+        metalness: 0.1,
+        roughness: 0.65,
+        roughnessMap: wallTex.roughnessMap,
+        normalMap: wallTex.normalMap,
+        normalScale: new THREE.Vector2(0.15, 0.15),
+        envMapIntensity: 0.5,
+        side: THREE.BackSide,
+      })
+    )
   );
-  centerBay.position.set(0, AMPHITHEATER_FLOOR_Y + 3.9, AMPHITHEATER_CENTER_Z);
+  centerBay.position.set(0, AMPHITHEATER_FLOOR_Y + 3.4, AMPHITHEATER_CENTER_Z);
   group.add(centerBay);
 
-  // Subtle upward lime-green grazing wash behind the left & right slatted acoustic wings
+  // Two subtle dark vertical seam grooves where center panel meets the slat walls (#0a0a0a, width 0.02)
+  const seamGrooveMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: '#0a0a0a',
+    })
+  );
+  for (const dir of [-1, 1]) {
+    const a = dir * (centerBayArc / 2);
+    const px = Math.sin(a) * 10.78;
+    const pz = AMPHITHEATER_CENTER_Z - Math.cos(a) * 10.78;
+    const groove = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.02, 6.78, 0.08)), seamGrooveMat);
+    groove.position.set(px, AMPHITHEATER_FLOOR_Y + 3.39, pz);
+    groove.rotation.y = -a;
+    group.add(groove);
+  }
+
+  // Subtle upward warm grazing wash behind the left & right slatted acoustic wings
   const wingGlowTex = trackTex(makeWingSlatBacklightTexture());
   const wingWashMat = trackMat(
     new THREE.MeshBasicMaterial({
       map: wingGlowTex,
       transparent: true,
+      opacity: 0.92,
       depthWrite: false,
       side: THREE.BackSide,
       blending: THREE.AdditiveBlending,
@@ -340,16 +599,28 @@ export function createAmphitheaterArchitecture(plinths: { root: THREE.Group; spe
     group.add(wash);
   }
 
-  // 4. Vertical 3D ribbed dark charcoal acoustic fins along both curved wings (1 InstancedMesh draw call)
-  const slatGeo = trackGeo(new THREE.BoxGeometry(0.14, 5.8, 0.62));
-  const slatMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: '#23282f',
-      roughness: 0.65,
-      metalness: 0.25,
-      envMapIntensity: 0.85,
-    })
-  );
+  // Rigid, uniform straight metal plates (depth 0.14, bevel radius 0.01, smoothness 2).
+  const slatHeight = 6.5;
+  const slatGeo = trackGeo(steelWings
+    ? new RoundedBoxGeometry(0.345, slatHeight, 0.14, 2, 0.01)
+    : new THREE.BoxGeometry(0.16, slatHeight, 0.62));
+  if (steelWings) {
+    // The recessed returns receive less bounce light than the brushed faces.
+    const positions = slatGeo.getAttribute('position');
+    const normals = slatGeo.getAttribute('normal');
+    const colors = new THREE.BufferAttribute(new Float32Array(positions.count * 3), 3);
+    for (let i = 0; i < positions.count; i++) {
+      const face = Math.max(0, normals.getZ(i));
+      // Calibrate recess gradient to the actual 0.14 plate depth (-0.07 to +0.07)
+      const recess = THREE.MathUtils.smoothstep(positions.getZ(i), -0.07, 0.07);
+      const shade = 0.14 + 0.30 * recess + 0.56 * face;
+      colors.setXYZ(i, shade, shade, shade);
+    }
+    slatGeo.setAttribute('color', colors);
+  }
+  const slatMat = trackMat(steelWings ? brushedWall(trackTex) : new THREE.MeshStandardMaterial({
+    color: '#222222', roughness: 0.65, metalness: 0.25, envMapIntensity: 0.85,
+  }));
 
   const angles: number[] = [];
   const slatsPerWing = 28;
@@ -361,26 +632,39 @@ export function createAmphitheaterArchitecture(plinths: { root: THREE.Group; spe
   }
 
   const slatMesh = new THREE.InstancedMesh(slatGeo, slatMat, angles.length);
+  const plateVars = new Float32Array(angles.length * 2);
+  let pSeed = 9187;
+  const pRand = () => (pSeed = (Math.imul(pSeed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const dummy = new THREE.Object3D();
   const slatR = 10.65;
   angles.forEach((a, idx) => {
     const sx = Math.sin(a) * slatR;
     const sz = AMPHITHEATER_CENTER_Z - Math.cos(a) * slatR;
-    dummy.position.set(sx, AMPHITHEATER_FLOOR_Y + 3.65, sz);
-    dummy.rotation.set(0, -a + Math.sign(a) * 0.22, 0);
+    dummy.position.set(sx, AMPHITHEATER_FLOOR_Y + 3.28, sz);
+    const tilt = steelWings ? 0.18 : 0.22;
+    dummy.rotation.set(0, -a + Math.sign(a) * tilt, 0);
     dummy.updateMatrix();
+    if (steelWings) {
+      slatMesh.setColorAt(idx, new THREE.Color(1, 1, 1));
+      // x: randomized texture offset.x; y: normalized roughness variation (0.38–0.48)
+      plateVars[idx * 2] = pRand() * 2.0;
+      plateVars[idx * 2 + 1] = pRand();
+    }
     slatMesh.setMatrixAt(idx, dummy.matrix);
   });
+  if (steelWings) {
+    slatGeo.setAttribute('aPlateVar', new THREE.InstancedBufferAttribute(plateVars, 2));
+  }
   slatMesh.instanceMatrix.needsUpdate = true;
   group.add(slatMesh);
 
-  // Follow the slats' curvature. The upper tread conceals the bottom of each fin.
+  // Follow the slats' curvature. Finish the fins at floor level.
   const trimMat = trackMat(new THREE.MeshStandardMaterial({
     color: '#08090a', metalness: 0.68, roughness: 0.44,
   }));
   const trimHeight = 0.105;
-  const slatTop = AMPHITHEATER_FLOOR_Y + 3.65 + slatGeo.parameters.height / 2;
-  const slatFoot = steps[steps.length - 1].topY;
+  const slatTop = AMPHITHEATER_FLOOR_Y + 3.28 + slatHeight / 2;
+  const slatFoot = AMPHITHEATER_FLOOR_Y;
   const margin = 0.014;
   for (const start of [-Math.PI / 2 - angleMax, -Math.PI / 2 + angleMin]) {
     const end = start + angleMax - angleMin;
@@ -399,18 +683,22 @@ export function createAmphitheaterArchitecture(plinths: { root: THREE.Group; spe
     }
   }
 
-  // 5. Sweeping curved ceiling soffit cove & circular overhead LED ring
+  // 5. Sweeping curved ceiling soffit cove & recessed circular overhead LED ring
   const soffitMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: '#131518',
-      roughness: 0.62,
-      metalness: 0.35,
-      envMapIntensity: 0.5,
+      color: '#0a0a0b',
+      roughness: 0.6,
+      metalness: 0.15,
+      envMapIntensity: 0.2,
       side: THREE.DoubleSide,
     })
   );
   const ceilingCenterZ = -1.85;
   const ceilingY = 4.52;
+  const canopy = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(6.12, 96)), soffitMat);
+  canopy.rotation.x = Math.PI / 2;
+  canopy.position.set(0, ceilingY + 0.39, ceilingCenterZ);
+  group.add(canopy);
 
   const outerSoffit = new THREE.Mesh(
     trackGeo(new THREE.RingGeometry(6.1, 12.6, 84)),
@@ -427,11 +715,28 @@ export function createAmphitheaterArchitecture(plinths: { root: THREE.Group; spe
   innerCoveDrop.position.set(0, ceilingY + 0.19, ceilingCenterZ);
   group.add(innerCoveDrop);
 
+  // Subtle warm grazing glow inside the circular ceiling pocket so the LED ring feels recessed
+  const coveBounce = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(6.07, 6.07, 0.36, 84, 1, true)),
+    trackMat(
+      new THREE.MeshBasicMaterial({
+        map: wingGlowTex,
+        transparent: true,
+        opacity: 0.48,
+        depthWrite: false,
+        side: THREE.BackSide,
+        blending: THREE.AdditiveBlending,
+      })
+    )
+  );
+  coveBounce.position.set(0, ceilingY + 0.16, ceilingCenterZ);
+  group.add(coveBounce);
+
   const overheadLedMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: '#f5ebd6',
-      emissive: new THREE.Color('#f5ebd6'),
-      emissiveIntensity: 1.4,
+      color: '#ffffff',
+      emissive: new THREE.Color('#ffffff'),
+      emissiveIntensity: 2.2,
       roughness: 0.24,
       metalness: 0,
       toneMapped: false,
@@ -444,6 +749,22 @@ export function createAmphitheaterArchitecture(plinths: { root: THREE.Group; spe
       #include <opaque_fragment>
     `);
   };
+  // Dark recessed ceiling ring housing sitting just above & around the light ring
+  const housingRing = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(6.24, 0.13, 14, 120)),
+    trackMat(
+      new THREE.MeshStandardMaterial({
+        color: '#0a0a0b',
+        roughness: 0.6,
+        metalness: 0.2,
+        envMapIntensity: 0.2,
+      })
+    )
+  );
+  housingRing.rotation.x = Math.PI / 2;
+  housingRing.position.set(0, ceilingY + 0.04, ceilingCenterZ);
+  group.add(housingRing);
+
   const overheadRing = new THREE.Mesh(
     trackGeo(new THREE.TorusGeometry(6.18, 0.055, 14, 120)),
     overheadLedMat
@@ -479,10 +800,11 @@ export function createAmphitheaterArchitecture(plinths: { root: THREE.Group; spe
   }
 
   const dispose = () => {
+    slatMesh.dispose();
     for (const g of geometries) g.dispose();
     for (const m of materials) m.dispose();
     for (const t of textures) t.dispose();
   };
 
-  return { group, dispose };
+  return { group, floor, dispose };
 }

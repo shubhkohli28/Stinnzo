@@ -2,7 +2,6 @@
 
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildProduct } from '../app/products/product-model';
 import { loadCachedGlbClone } from '../lib/glb-cache';
@@ -55,16 +54,9 @@ export default function ProductsHero3D({ activeId }: { activeId: SpotlightProduc
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
-    camera.position.set(0, 0.72, 7.2);
-
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableZoom = false;
-    controls.enablePan = false;
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.08;
-    controls.minPolarAngle = Math.PI / 2 - 0.48;
-    controls.maxPolarAngle = Math.PI / 2 + 0.18;
-    controls.target.set(0, 0.02, 0);
+    camera.position.set(0, 0.72, 7.0);
+    const lookTarget = new THREE.Vector3(0, 0.02, 0);
+    camera.lookAt(lookTarget);
 
     let rafId = 0;
     let inView = true;
@@ -77,13 +69,8 @@ export default function ProductsHero3D({ activeId }: { activeId: SpotlightProduc
       renderer.setSize(w, h, false);
       camera.aspect = w / Math.max(h, 1);
       const targetDist = camera.aspect < 1.1 ? 8.4 : 7.0;
-      const dir = camera.position.clone().sub(controls.target);
-      if (dir.lengthSq() > 0.0001) {
-        dir.normalize().multiplyScalar(targetDist);
-        camera.position.copy(controls.target).add(dir);
-      } else {
-        camera.position.set(0, 0.72, targetDist);
-      }
+      camera.position.set(0, 0.72, targetDist);
+      camera.lookAt(lookTarget);
       camera.updateProjectionMatrix();
       requestRender();
     };
@@ -159,14 +146,58 @@ export default function ProductsHero3D({ activeId }: { activeId: SpotlightProduc
     let ownsActiveResources = false;
     let entryProgress = 0;
 
+    // Only the product rotates when dragged; camera and pedestal plate stay fixed.
+    let targetYaw = 0;
+    let currentYaw = 0;
+    let dragging = false;
+    let lastPointerX = 0;
+    const dom = renderer.domElement;
+    dom.style.cursor = 'grab';
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      dragging = true;
+      lastPointerX = e.clientX;
+      dom.style.cursor = 'grabbing';
+      try {
+        dom.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore if pointer capture isn't supported.
+      }
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (!dragging) return;
+      const dx = e.clientX - lastPointerX;
+      lastPointerX = e.clientX;
+      targetYaw += dx * 0.011;
+      requestRender();
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      if (!dragging) return;
+      dragging = false;
+      dom.style.cursor = 'grab';
+      try {
+        dom.releasePointerCapture(e.pointerId);
+      } catch {
+        // Ignore release errors.
+      }
+    };
+
+    dom.addEventListener('pointerdown', onPointerDown);
+    dom.addEventListener('pointermove', onPointerMove);
+    dom.addEventListener('pointerup', onPointerUp);
+    dom.addEventListener('pointercancel', onPointerUp);
+
     let lastNow = performance.now();
     const visibility = new IntersectionObserver(([entry]) => {
       inView = entry.isIntersecting;
-      if (inView) requestRender();
+      if (inView) {
+        lastNow = performance.now();
+        requestRender();
+      }
     });
     visibility.observe(host);
-    controls.addEventListener('change', requestRender);
-    renderer.domElement.addEventListener('webglcontextrestored', requestRender);
+    dom.addEventListener('webglcontextrestored', requestRender);
 
     function animate(now: number) {
       rafId = 0;
@@ -174,22 +205,31 @@ export default function ProductsHero3D({ activeId }: { activeId: SpotlightProduc
       const dt = Math.min(Math.max((now - lastNow) * 0.001, 0.001), 0.05);
       lastNow = now;
 
+      let needsNext = false;
       if (activeModel) {
         if (entryProgress < 1) {
           entryProgress = Math.min(1, entryProgress + dt * 2.4);
+          needsNext = true;
         }
         const ease = 1 - Math.pow(1 - entryProgress, 3);
         turntable.scale.setScalar(0.88 + 0.12 * ease);
         turntable.position.y = (1 - ease) * -0.18;
       }
 
-      // OrbitControls emits change events until damping has settled.
-      if (activeModel && entryProgress < 1) requestRender();
-      controls.update();
-      renderer.render(scene, camera);
-      if (entryProgress === 1 && !renderer.domElement.dataset.model) {
-        renderer.domElement.dataset.model = activeId;
+      const yawAlpha = 1 - Math.exp(-12 * dt);
+      currentYaw = THREE.MathUtils.lerp(currentYaw, targetYaw, yawAlpha);
+      if (Math.abs(targetYaw - currentYaw) > 0.0004) {
+        needsNext = true;
+      } else {
+        currentYaw = targetYaw;
       }
+      turntable.rotation.y = currentYaw;
+
+      renderer.render(scene, camera);
+      if (entryProgress === 1 && !dom.dataset.model) {
+        dom.dataset.model = activeId;
+      }
+      if (needsNext) requestRender();
     }
 
     const loadActiveModel = async () => {
@@ -236,9 +276,11 @@ export default function ProductsHero3D({ activeId }: { activeId: SpotlightProduc
       cancelAnimationFrame(rafId);
       observer.disconnect();
       visibility.disconnect();
-      controls.removeEventListener('change', requestRender);
-      renderer.domElement.removeEventListener('webglcontextrestored', requestRender);
-      controls.dispose();
+      dom.removeEventListener('pointerdown', onPointerDown);
+      dom.removeEventListener('pointermove', onPointerMove);
+      dom.removeEventListener('pointerup', onPointerUp);
+      dom.removeEventListener('pointercancel', onPointerUp);
+      dom.removeEventListener('webglcontextrestored', requestRender);
 
       if (activeModel && ownsActiveResources) {
         const resources = new Set<{ dispose: () => void }>();
