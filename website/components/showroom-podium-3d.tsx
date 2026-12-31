@@ -259,7 +259,7 @@ export default function ShowroomPodium3D({ active = true, preview }: {
     };
     let pointerDirty = false;
 
-    const tmpTargetPos = new THREE.Vector3();
+    const orbit = new THREE.Matrix4();
     const tmpLabelPos = new THREE.Vector3();
 
     const readPointer = (e: MouseEvent) => {
@@ -392,6 +392,8 @@ export default function ShowroomPodium3D({ active = true, preview }: {
       const posAlpha = 1 - Math.exp(-7.2 * frameSeconds);
       const hoverAlpha = 1 - Math.exp(-9.2 * dt);
 
+      // Apply one rigid rotation to all four mounts, always from their home positions.
+      orbit.makeRotationY(rig.deck.rotation.y);
       rig.assemblies.forEach((item, idx) => {
         const isHovered = !turning && !compact && hoveredIdxRef.current === idx;
         item.hoverAmount = compact ? 0 : THREE.MathUtils.lerp(item.hoverAmount, Number(isHovered), hoverAlpha);
@@ -401,9 +403,8 @@ export default function ShowroomPodium3D({ active = true, preview }: {
         const easeReveal = 1 - Math.pow(1 - localReveal, 3);
         const riseOffset = (1 - easeReveal) * -2.6;
 
-        tmpTargetPos.copy(item.spec.homePos).applyAxisAngle(rig.root.up, rig.deck.rotation.y);
-        tmpTargetPos.y += compact ? 0 : riseOffset;
-        item.root.position.copy(tmpTargetPos);
+        item.root.position.copy(item.spec.homePos).applyMatrix4(orbit);
+        item.root.position.y += compact ? 0 : riseOffset;
 
         const targetScale = 1 + item.hoverAmount * 0.04;
         const nextScale = THREE.MathUtils.lerp(item.root.scale.x, targetScale, posAlpha);
@@ -449,7 +450,7 @@ export default function ShowroomPodium3D({ active = true, preview }: {
       destination.x += currentParallax.x * (focus ? 0.16 : 0.31);
       destination.y += currentParallax.y * (focus ? 0.075 : 0.11);
       const aim = focus ? center : heroTarget;
-      const blend = !initialized || reducedMotion.current ? 1 : 1 - Math.exp(-6.8 * dt);
+      const blend = !initialized || reducedMotion.current ? 1 : 1 - Math.exp(-6.8 * frameSeconds);
       initialized = true;
       camera.position.lerp(destination, blend);
       lookTarget.lerp(aim, blend);
@@ -630,6 +631,7 @@ export default function ShowroomPodium3D({ active = true, preview }: {
       (entries) => {
         const entry = entries[0];
         if (!entry || entry.boundingClientRect.height === 0) return;
+        if (entry.isIntersecting && !isInViewRef.current) lastNow = performance.now();
         isInViewRef.current = entry.isIntersecting;
         if (entry.isIntersecting) scheduleLoop();
       },

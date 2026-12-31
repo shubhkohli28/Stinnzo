@@ -18,16 +18,17 @@ export function createPodiumBackdrop(
   let glowReady = false;
   const plane = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms: { frame: { value: null } },
-    depthTest: false,
+    // Fill only samples left uncovered by the opaque deck and products.
+    depthTest: true,
     depthWrite: false,
     toneMapped: false,
-    vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    vertexShader: 'void main() { gl_Position = vec4(position.xy, 1.0, 1.0); }',
     // Captured pixels already include exposure, tone mapping and output conversion.
     fragmentShader: 'uniform sampler2D frame; void main() { gl_FragColor = texelFetch(frame, ivec2(gl_FragCoord.xy), 0); }',
   }));
   plane.layers.disable(0);
   plane.frustumCulled = false;
-  plane.renderOrder = -1000;
+  plane.renderOrder = 1000;
   scene.add(plane);
   scene.traverse(node => { if (node instanceof THREE.Light) node.layers.enableAll(); });
   // The depth pass only needs the silhouette at shadow-map resolution.
@@ -84,7 +85,8 @@ export function createPodiumBackdrop(
         if (node.castShadow) simplifyShadow(node);
       }
     });
-    invalidate();
+    // The hardware is excluded from both the room capture and the glow mask.
+    shadowsDirty = true;
   };
   assemblies.forEach((_, index) => register(index));
   plane.layers.enable(1);
@@ -125,6 +127,8 @@ export function createPodiumBackdrop(
         item.modelGroup.visible = false;
         item.productShadow.layers.disable(0);
       });
+      // All casters are hidden for this pass. Update shadows only on the live pass.
+      renderer.shadowMap.needsUpdate = false;
       renderer.render(scene, camera);
       renderer.copyFramebufferToTexture(saved);
       rig.deck.visible = true;

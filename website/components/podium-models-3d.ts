@@ -90,7 +90,7 @@ export const PODIUM_SPECS: PodiumModelSpec[] = [
     category: '4K DASHCAM',
     tagline: 'Compact front-facing 4K dashcam with precision optical lens & vent cooling.',
     href: '/products',
-    homePos: slot(-48),
+    homePos: slot(-90),
     labelOffset: new THREE.Vector3(0, 1.5, 0),
     homeScale: 1.0,
     homeYaw: 0.26,
@@ -116,7 +116,7 @@ export const PODIUM_SPECS: PodiumModelSpec[] = [
     category: 'TRI-CHANNEL DASHCAM',
     tagline: 'Multi-angle cabin & highway recorder with twin articulated side pods.',
     href: '/products',
-    homePos: slot(48),
+    homePos: slot(90),
     labelOffset: new THREE.Vector3(0, 1.54, 0),
     homeScale: 1.0,
     homeYaw: -0.26,
@@ -275,13 +275,16 @@ export function createShowroomPodiumRig(renderer: THREE.WebGLRenderer): PodiumSt
   deck.add(body, plate, top);
   const join = trackMat(new THREE.MeshBasicMaterial({ color: '#090908', toneMapped: false }));
   const seam = trackGeo(new THREE.BoxGeometry(0.012, 0.003, radius - 2.72));
-  for (let i = 0; i < 8; i++) {
-    const line = new THREE.Mesh(seam, join);
+  const seams = new THREE.InstancedMesh(seam, join, 8);
+  const line = new THREE.Object3D();
+  for (let i = 0; i < seams.count; i++) {
     const a = (i + 0.5) * Math.PI / 4;
     line.rotation.y = a;
     line.position.set(4.19 * Math.sin(a), 0.022, 4.19 * Math.cos(a));
-    deck.add(line);
+    line.updateMatrix();
+    seams.setMatrixAt(i, line.matrix);
   }
+  deck.add(seams);
   const hub = new THREE.Mesh(trackGeo(new THREE.RingGeometry(2.76, 2.78, 128)), join);
   hub.rotation.x = -Math.PI / 2;
   hub.position.y = 0.023;
@@ -446,6 +449,7 @@ export function createShowroomPodiumRig(renderer: THREE.WebGLRenderer): PodiumSt
   const mistSprites: THREE.Sprite[] = [];
 
   const dispose = () => {
+    seams.dispose();
     architecture.dispose();
     reflectionTargets.forEach(target => target.dispose());
     for (const g of geometries) g.dispose();

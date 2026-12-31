@@ -28,10 +28,16 @@ function wallEnvironment() {
     const row = city[y >> 2];
     for (let x = 0; x < width; x++) {
       const angle = ((x + 0.5) / width - 0.5) * 2 * Math.PI;
-      const strip = strips.find(s => elevation < s.elevation && Math.abs(angle - s.azimuth) < s.halfAngle);
+      // Diffusers soften the edges of the reflected strips on narrow bevels.
+      let light = 0;
+      for (const strip of strips) {
+        const across = Math.abs(angle - strip.azimuth) / strip.halfAngle;
+        const along = elevation / strip.elevation;
+        light += strip.radiance * 0.22 * Math.exp(-0.07 * across * across - 2 * along * along);
+      }
       const i = (y * width + x) * 4;
       for (let c = 0; c < 3; c++) {
-        pixels[i + c] = half(strip ? strip.radiance : row[(x >> 2) * 3 + c] * 0.00035);
+        pixels[i + c] = half(light + row[(x >> 2) * 3 + c] * 0.00019);
       }
       pixels[i + 3] = half(1);
     }
@@ -82,12 +88,24 @@ export function brushedWall(track: <T extends THREE.Texture>(texture: T) => T) {
   }
   const map = tile(color);
   map.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.MeshPhysicalMaterial({
-    color: '#2a2c2e', metalness: 0.95, roughness: 0.38,
-    envMap: track(wallEnvironment()), envMapIntensity: 1.45,
-    anisotropy: 1, anisotropyRotation: Math.PI / 2,
-    clearcoat: 0.15, clearcoatRoughness: 0.45,
+  const aluminum = new THREE.MeshPhysicalMaterial({
+    vertexColors: true, color: '#34373a', metalness: 0.88, roughness: 0.51,
+    envMap: track(wallEnvironment()), envMapIntensity: 1.1,
+    anisotropy: 0.58, anisotropyRotation: Math.PI / 2,
+    clearcoat: 0.05, clearcoatRoughness: 0.56,
     map, roughnessMap: tile(rough), normalMap: tile(normal),
-    normalScale: new THREE.Vector2(0.4, 0.4),
+    normalScale: new THREE.Vector2(0.24, 0.24),
   });
+  // The studio lights are unshadowed on the fixed room. Attenuate their
+  // specular contribution inside the grooves, including grazing reflections
+  // that a base-color map alone cannot suppress on metallic surfaces.
+  aluminum.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      float openness = smoothstep(0.15, 0.93, vColor.r);
+      vec3 wallLight = outgoingLight * mix(0.065, 0.78, openness);
+      outgoingLight = wallLight / (1.0 + wallLight * mix(28.0, 8.0, openness));
+      #include <opaque_fragment>
+    `);
+  };
+  return aluminum;
 }

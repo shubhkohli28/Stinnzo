@@ -226,8 +226,8 @@ export function createAmphitheaterArchitecture(steelWings = false): Amphitheater
         const u = (x + 128) % 256, v = (y + 192) % 384;
         const edge = Math.min(u, 255-u, v, 383-v);
         const grain = brush(x,y), fleck = rand();
-        const wear = cloud(x,y) * 32 + oxide(x,y) * 23 + grain * 24 + fleck * 28;
-        const shade = edge < 2 ? 68 : edge < 4 ? 235 : 177 + wear + 7 * Math.cos(Math.floor((x+128)/256)*4);
+        const wear = cloud(x,y) * 14 + oxide(x,y) * 10 + grain * 16 + fleck * 14;
+        const shade = edge < 2 ? 94 : edge < 4 ? 198 : 174 + wear + 4 * Math.cos(Math.floor((x+128)/256)*4);
         pigment[i] = pigment[i+1] = pigment[i+2] = byte(shade);
         surface[i] = byte(edge < 2 ? 15 : 148 + grain * 26 + fleck * 22);
         surface[i+1] = byte(162 - wear * 1.4);
@@ -247,7 +247,7 @@ export function createAmphitheaterArchitecture(steelWings = false): Amphitheater
     centerPanelMat.roughnessMap = centerPanelMat.bumpMap = map(surface);
     centerPanelMat.roughness = 1;
     centerPanelMat.metalness = 0.49;
-    centerPanelMat.bumpScale = 0.022;
+    centerPanelMat.bumpScale = 0.012;
   }
 
   // 3. Curved matte-charcoal outer rear wall enclosing the amphitheater (set deep so logo sits far clear)
@@ -297,8 +297,21 @@ export function createAmphitheaterArchitecture(steelWings = false): Amphitheater
   // Preserve the full floor-to-trim span and the existing instanced draw.
   const slatHeight = 6.5;
   const slatGeo = trackGeo(steelWings
-    ? new RoundedBoxGeometry(0.42, 5, 0.12, 2, 0.015)
+    ? new RoundedBoxGeometry(0.345, slatHeight, 0.49, 3, 0.032)
     : new THREE.BoxGeometry(0.16, slatHeight, 0.62));
+  if (steelWings) {
+    // The recessed returns receive less bounce light than the brushed faces.
+    const positions = slatGeo.getAttribute('position');
+    const normals = slatGeo.getAttribute('normal');
+    const colors = new THREE.BufferAttribute(new Float32Array(positions.count * 3), 3);
+    for (let i = 0; i < positions.count; i++) {
+      const face = Math.max(0, normals.getZ(i));
+      const recess = THREE.MathUtils.smoothstep(positions.getZ(i), -0.12, 0.24);
+      const shade = 0.12 + 0.34 * recess + 0.54 * face;
+      colors.setXYZ(i, shade, shade, shade);
+    }
+    slatGeo.setAttribute('color', colors);
+  }
   const slatMat = trackMat(steelWings ? brushedWall(trackTex) : new THREE.MeshStandardMaterial({
     color: '#222222', roughness: 0.65, metalness: 0.25, envMapIntensity: 0.85,
   }));
@@ -314,13 +327,13 @@ export function createAmphitheaterArchitecture(steelWings = false): Amphitheater
 
   const slatMesh = new THREE.InstancedMesh(slatGeo, slatMat, angles.length);
   const dummy = new THREE.Object3D();
-  dummy.scale.y = slatHeight / slatGeo.parameters.height;
   const slatR = 10.65;
   angles.forEach((a, idx) => {
     const sx = Math.sin(a) * slatR;
     const sz = AMPHITHEATER_CENTER_Z - Math.cos(a) * slatR;
     dummy.position.set(sx, AMPHITHEATER_FLOOR_Y + 3.28, sz);
-    dummy.rotation.set(0, -a + Math.sign(a) * 0.22, 0);
+    const tilt = steelWings ? 0.18 + 0.012 * Math.sin(idx * 3.73) : 0.22;
+    dummy.rotation.set(0, -a + Math.sign(a) * tilt, 0);
     dummy.updateMatrix();
     if (steelWings) {
       const shade = 1 + 0.08 * Math.sin(idx * 7.31);
