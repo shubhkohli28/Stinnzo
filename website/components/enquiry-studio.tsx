@@ -556,7 +556,7 @@ export default function EnquiryStudio() {
     <LazyMotion features={domAnimation}>
       <div aria-hidden="true" className="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
       <Image
-        src="/image.png"
+        src="/image.webp"
         alt=""
         fill
         priority

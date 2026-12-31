@@ -36,7 +36,7 @@ test('showroom studios render and switch', async ({ page }, info) => {
 });
 
 test('critical assets are served', async ({ request }) => {
-  for (const path of ['/STINNZO-Experience.html', '/cabin/stinnzo-sedan.glb', '/models/stinnzo-x80.glb', '/image.png']) {
+  for (const path of ['/STINNZO-Experience.html', '/cabin/stinnzo-sedan.glb', '/models/stinnzo-x80.glb', '/image.webp']) {
     const response = await request.get(path);
     expect(response.ok(), path).toBeTruthy();
     expect((await response.body()).length, path).toBeGreaterThan(100);
